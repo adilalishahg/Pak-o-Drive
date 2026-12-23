@@ -1,3 +1,4 @@
+﻿import { isAdminAuthenticated } from '@/lib/adminAuth';
 import { NextRequest, NextResponse } from 'next/server';
 import {
   generateAdminAiExecutiveResponse,
@@ -10,6 +11,7 @@ import { detectActionWithAI, executeAdminAction } from '@/lib/adminActionEngine'
 import { analyzeProductImageWithAI } from '@/lib/visionAiEngine';
 
 export async function GET(req: NextRequest) {
+  if (!(await isAdminAuthenticated())) { return NextResponse.json({ success: false, error: 'Unauthorized: Admin session required.' }, { status: 401 }); }
   try {
     const url = new URL(req.url);
     const auditPath = url.searchParams.get('auditPath');
@@ -55,6 +57,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  if (!(await isAdminAuthenticated())) { return NextResponse.json({ success: false, error: 'Unauthorized: Admin session required.' }, { status: 401 }); }
   try {
     const body = await req.json();
     const { message, history, targetSeoUrl, competitorUrl, actionConfirmation, image } = body;

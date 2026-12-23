@@ -1,3 +1,4 @@
+﻿import { isAdminAuthenticated } from '@/lib/adminAuth';
 import { NextRequest, NextResponse } from 'next/server';
 import { generateTrendingIntelligence } from '@/lib/intelligenceEngine';
 import { sendAdminDailyTrendsDigest, getAdminWhatsAppNumber } from '@/lib/whatsappNotification';
@@ -9,6 +10,7 @@ let lastGeneratedAt: number = 0;
 const CACHE_TTL_MS = 30 * 60 * 1000; // 30 minutes cache
 
 export async function GET(req: NextRequest) {
+  if (!(await isAdminAuthenticated())) { return NextResponse.json({ success: false, error: 'Unauthorized: Admin session required.' }, { status: 401 }); }
   try {
     const forceRefresh = req.nextUrl.searchParams.get('refresh') === 'true';
     const limitParam = req.nextUrl.searchParams.get('limit');
@@ -44,6 +46,7 @@ export async function GET(req: NextRequest) {
 }
 
 export async function POST(req: NextRequest) {
+  if (!(await isAdminAuthenticated())) { return NextResponse.json({ success: false, error: 'Unauthorized: Admin session required.' }, { status: 401 }); }
   try {
     const body = await req.json().catch(() => ({}));
     const action = body.action || 'send_whatsapp';

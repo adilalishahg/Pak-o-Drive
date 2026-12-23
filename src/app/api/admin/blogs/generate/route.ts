@@ -1,3 +1,4 @@
+﻿import { isAdminAuthenticated } from '@/lib/adminAuth';
 import { NextResponse } from 'next/server';
 import dbConnect from '@/lib/mongodb';
 import Product from '@/models/Product';
@@ -5,6 +6,7 @@ import { generateMultiAiBlogDraft } from '@/lib/multiAiBlogGenerator';
 import { resolveBlogCoverImage } from '@/lib/blogImageResolver';
 
 export async function POST(request: Request) {
+  if (!(await isAdminAuthenticated())) { return NextResponse.json({ success: false, error: 'Unauthorized: Admin session required.' }, { status: 401 }); }
   try {
     const body = await request.json();
     const { topic, keywords = [], category } = body;

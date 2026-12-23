@@ -1,3 +1,4 @@
+﻿import { isAdminAuthenticated } from '@/lib/adminAuth';
 import { NextResponse } from 'next/server';
 import { purgeCacheTags } from '@/lib/cache';
 import dbConnect from '@/lib/mongodb';
@@ -12,6 +13,7 @@ interface ParamsProps {
 }
 
 export async function GET(request: Request, { params }: ParamsProps) {
+  if (!(await isAdminAuthenticated())) { return NextResponse.json({ success: false, error: 'Unauthorized: Admin session required.' }, { status: 401 }); }
   try {
     await dbConnect();
     const { id } = await params;
@@ -35,6 +37,7 @@ export async function GET(request: Request, { params }: ParamsProps) {
 }
 
 export async function PUT(request: Request, { params }: ParamsProps) {
+  if (!(await isAdminAuthenticated())) { return NextResponse.json({ success: false, error: 'Unauthorized: Admin session required.' }, { status: 401 }); }
   try {
     await dbConnect();
     const { id } = await params;
@@ -107,6 +110,7 @@ export async function PUT(request: Request, { params }: ParamsProps) {
 }
 
 export async function DELETE(request: Request, { params }: ParamsProps) {
+  if (!(await isAdminAuthenticated())) { return NextResponse.json({ success: false, error: 'Unauthorized: Admin session required.' }, { status: 401 }); }
   try {
     await dbConnect();
     const { id } = await params;

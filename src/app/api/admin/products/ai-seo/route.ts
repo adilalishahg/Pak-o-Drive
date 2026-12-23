@@ -1,7 +1,9 @@
+﻿import { isAdminAuthenticated } from '@/lib/adminAuth';
 import { NextResponse } from 'next/server';
 import { generateAiProductSeo } from '@/lib/productSeoGenerator';
 
 export async function POST(request: Request) {
+  if (!(await isAdminAuthenticated())) { return NextResponse.json({ success: false, error: 'Unauthorized: Admin session required.' }, { status: 401 }); }
   try {
     const body = await request.json();
     const { name, price, category, subcategory, description, brand } = body;
