@@ -112,27 +112,49 @@ try {
   const cpuDelta = (getProcCpuSec(proc.pid) - cpuBefore).toFixed(3);
   console.log(`CPU_BENCH requests=60 wall_ms=${wallMs} cpu_sec=${cpuDelta}`);
 
-  // 2. Real API functional checks: search, category filter, order creation, protected admin endpoint
+  // 2. Real API functional checks: search, category filter, order creation, stock decrement, duplicate guard, protected admin endpoint
   const searchRes = await (await fetch(`${BASE}/api/products?search=Turbo`)).json();
   console.log(`API_SEARCH status=${Array.isArray(searchRes) || searchRes?.products ? 'PASS' : 'FAIL'} found=${JSON.stringify(searchRes).includes('LED Headlight Turbo H4')}`);
 
   const catRes = await fetch(`${BASE}/api/categories`);
   console.log(`API_CATEGORIES http=${catRes.status}`);
 
-  const orderRes = await fetch(`${BASE}/api/orders`, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      customerName: 'QA Buyer',
+  const targetProduct = await db.collection('products').findOne({ name: 'LED Headlight Turbo H4' });
+  const orderPayload = {
+    customerDetails: {
+      name: 'QA Buyer',
       phone: '03001234567',
       address: 'Synthetic Street 1',
       city: 'Rawalpindi',
-      items: [{ name: 'LED Headlight Turbo H4', price: 1200, quantity: 2 }],
-      totalAmount: 2400,
-      paymentMethod: 'COD',
-    }),
+    },
+    items: [
+      {
+        product: targetProduct._id.toString(),
+        productId: targetProduct._id.toString(),
+        name: targetProduct.name,
+        price: targetProduct.price,
+        quantity: 2,
+      },
+    ],
+    paymentMethod: 'COD',
+  };
+  const orderRes = await fetch(`${BASE}/api/orders`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(orderPayload),
   });
-  console.log(`API_ORDER_CREATE http=${orderRes.status}`);
+  const orderJson = await orderRes.json();
+  const orderDup = await fetch(`${BASE}/api/orders`, {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify(orderPayload),
+  });
+  const dupJson = await orderDup.json();
+  const ordersStored = await db.collection('orders').countDocuments({ 'customerDetails.phone': '03001234567' });
+  const updatedProduct = await db.collection('products').findOne({ _id: targetProduct._id });
+  console.log(
+    `API_ORDER_FLOW http=${orderRes.status} success=${orderJson.success} dupSameId=${dupJson.orderId === orderJson.orderId} ordersStored=${ordersStored} stockBefore=${targetProduct.stock} stockAfter=${updatedProduct.stock}`,
+  );
 
   // Protected admin API: 401 without session, 200 with HttpOnly session cookie
   const unauth = await fetch(`${BASE}/api/admin/products/ads-analytics`);

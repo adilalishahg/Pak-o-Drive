@@ -1,0 +1,34 @@
+# Secrets & environment files
+.env
+.env.*
+!.env.docker.example
+
+# Git & editor metadata
+.git
+.gitignore
+.github
+.vscode
+.idea
+
+# Dependencies & build output
+node_modules
+.next
+out
+coverage
+
+# Persistent local auth & logs
+.whatsapp_auth
+*.log
+npm-debug.log*
+
+# Non-runtime folders & archives
+desktop
+theme1
+_template_backup
+admin_UI
+scripts/qa
+*.zip
+*.tar.gz
+qa-shots
+test-results
+playwright-report

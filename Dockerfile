@@ -13,7 +13,8 @@ COPY . .
 ENV NEXT_TELEMETRY_DISABLED=1
 RUN npm run build
 
-FROM node:22-alpine AS runner
+# Web storefront & admin runtime (no WhatsApp worker source bundled)
+FROM node:22-alpine AS web
 WORKDIR /app
 ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
@@ -35,3 +36,24 @@ HEALTHCHECK --interval=30s --timeout=5s --start-period=20s --retries=3 \
   CMD wget -qO- http://127.0.0.1:3000/api/admin/auth >/dev/null 2>&1 || exit 1
 
 CMD ["node", "node_modules/next/dist/bin/next", "start", "-H", "0.0.0.0", "-p", "3000"]
+
+# Dedicated optional persistent WhatsApp worker stage
+FROM node:22-alpine AS worker
+WORKDIR /app
+ENV NODE_ENV=production
+ENV PORT=3001
+
+RUN addgroup --system --gid 1001 nodejs && adduser --system --uid 1001 worker \
+    && mkdir -p /app/.whatsapp_auth && chown -R worker:nodejs /app/.whatsapp_auth
+
+COPY --from=deps /app/node_modules ./node_modules
+COPY package.json ./package.json
+COPY --chown=worker:nodejs src/worker ./src/worker
+
+USER worker
+EXPOSE 3001
+
+HEALTHCHECK --interval=30s --timeout=5s --start-period=15s --retries=3 \
+  CMD wget -qO- http://127.0.0.1:3001/ >/dev/null 2>&1 || exit 1
+
+CMD ["node", "src/worker/bot.mjs"]

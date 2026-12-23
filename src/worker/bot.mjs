@@ -31,11 +31,10 @@ if (HTTP_PORT) {
 dotenv.config({ path: path.join(process.cwd(), '.env') });
 dotenv.config({ path: path.join(process.cwd(), '.env.local') });
 
-let MONGODB_URI =
-  process.env.MONGODB_URI ||
-  'mongodb://adilali:adil1234@ac-gxwgkny-shard-00-00.242lphx.mongodb.net:27017,ac-gxwgkny-shard-00-01.242lphx.mongodb.net:27017,ac-gxwgkny-shard-00-02.242lphx.mongodb.net:27017/ecommerceStore?ssl=true&replicaSet=atlas-prvdqy-shard-0&authSource=admin&appName=Cluster0';
-if (MONGODB_URI && !MONGODB_URI.includes('/ecommerceStore') && !MONGODB_URI.includes('/pakodrive')) {
-  MONGODB_URI = MONGODB_URI.replace('27017/?', '27017/ecommerceStore?');
+const MONGODB_URI = process.env.MONGODB_URI;
+if (!MONGODB_URI) {
+  console.error('[Bot] MONGODB_URI environment variable is required. Refusing to start.');
+  process.exit(1);
 }
 const AUTH_DIR = path.join(process.cwd(), '.whatsapp_auth');
 const GEMINI_API_KEY = process.env.GEMINI_API_KEY || process.env.Gemini_API_KEY || '';
