@@ -11,29 +11,38 @@ export default function AdminLoginPage() {
   const router = useRouter();
 
   useEffect(() => {
-    // If already logged in, redirect to admin panel directly
-    if (localStorage.getItem('admin_token') === 'pakodrive_admin_secret_token') {
-      router.push('/admin');
-    }
+    // Check server-verified HttpOnly session cookie
+    fetch('/api/admin/auth', { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((data) => {
+        if (data?.authenticated) router.push('/admin');
+      })
+      .catch(() => {});
   }, [router]);
 
-  const handleLogin = (e: React.FormEvent) => {
+  const handleLogin = async (e: React.FormEvent) => {
     e.preventDefault();
     setError('');
     setLoading(true);
 
-    // Simple hardcoded credentials verification
-    setTimeout(() => {
-      if (username === 'admin' && password === 'admin123') {
-        localStorage.setItem('admin_token', 'pakodrive_admin_secret_token');
-        // Set a session cookie as well
-        document.cookie = "admin_token=pakodrive_admin_secret_token; path=/; max-age=86400";
-        router.push('/admin');
-      } else {
-        setError('Invalid username or password. Hint: admin / admin123');
+    try {
+      const res = await fetch('/api/admin/auth', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ username, password }),
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok || !data?.success) {
+        setError(data?.error || 'Invalid username or password.');
         setLoading(false);
+        return;
       }
-    }, 800);
+      router.push('/admin');
+      router.refresh();
+    } catch {
+      setError('Unable to reach authentication server. Please try again.');
+      setLoading(false);
+    }
   };
 
   return (

@@ -124,21 +124,61 @@ export function useStoreChatBot() {
     }
   }, [isOpen, messages, scrollToBottom]);
 
-  // 🔄 Real-time polling for live agent WhatsApp replies
+  // 🔄 Adaptive polling for live agent WhatsApp replies
+  // Replaces continuous 2.5s polling with visibility detection, idle pause,
+  // AbortController cancellation, and exponential backoff on errors.
   useEffect(() => {
     if (!isOpen || !isMounted) return;
 
     const sId = getSessionId();
-    const interval = setInterval(async () => {
+    const ACTIVE_AGENT_INTERVAL_MS = 4000;
+    const IDLE_NO_AGENT_INTERVAL_MS = 15000;
+    const MAX_BACKOFF_MS = 60000;
+    const IDLE_TIMEOUT_MS = 180000; // Pause polling after 3 minutes of inactivity
+
+    let timer: ReturnType<typeof setTimeout> | null = null;
+    let controller: AbortController | null = null;
+    let stopped = false;
+    let errorCount = 0;
+    let lastActivity = Date.now();
+
+    const markActive = () => {
+      const wasIdle = Date.now() - lastActivity > IDLE_TIMEOUT_MS;
+      lastActivity = Date.now();
+      if (wasIdle && !stopped && !document.hidden) {
+        scheduleNext(500);
+      }
+    };
+
+    const scheduleNext = (delay: number) => {
+      if (stopped) return;
+      if (timer) clearTimeout(timer);
+      timer = setTimeout(poll, delay);
+    };
+
+    const poll = async () => {
+      if (stopped) return;
+      // Skip polling while tab is hidden or user is idle
+      if (document.hidden || Date.now() - lastActivity > IDLE_TIMEOUT_MS) {
+        return;
+      }
+
+      if (controller) controller.abort();
+      controller = new AbortController();
+
       try {
-        const res = await fetch(`/api/chat/sync?sessionId=${encodeURIComponent(sId)}`);
+        const res = await fetch(`/api/chat/sync?sessionId=${encodeURIComponent(sId)}`, {
+          signal: controller.signal,
+          cache: 'no-store',
+        });
+        if (!res.ok) throw new Error(`HTTP ${res.status}`);
         const data = await res.json();
+        errorCount = 0;
 
         if (data.success && Array.isArray(data.messages)) {
           if (data.isAgentLive) setIsAgentLive(true);
           if (data.shortCode) setShortCode(data.shortCode);
 
-          // Check if there are any new agent messages from WhatsApp
           const incomingAgentMsgs = data.messages.filter((m: any) => m.sender === 'agent');
           if (incomingAgentMsgs.length > 0) {
             setMessages((prev) => {
@@ -164,20 +204,46 @@ export function useStoreChatBot() {
                 }
               }
 
-              if (toAdd.length > 0) {
-                return [...prev, ...toAdd];
-              }
-              return prev;
+              return toAdd.length > 0 ? [...prev, ...toAdd] : prev;
             });
           }
         }
-      } catch (err) {
-        // Silent poll fail
+        const baseDelay = isAgentLive ? ACTIVE_AGENT_INTERVAL_MS : IDLE_NO_AGENT_INTERVAL_MS;
+        scheduleNext(baseDelay);
+      } catch (err: any) {
+        if (err?.name === 'AbortError' || stopped) return;
+        errorCount += 1;
+        const backoff = Math.min(MAX_BACKOFF_MS, IDLE_NO_AGENT_INTERVAL_MS * 2 ** (errorCount - 1));
+        scheduleNext(backoff);
       }
-    }, 2500);
+    };
 
-    return () => clearInterval(interval);
-  }, [isOpen, isMounted, getSessionId]);
+    const handleVisibility = () => {
+      if (document.hidden) {
+        if (timer) clearTimeout(timer);
+        if (controller) controller.abort();
+      } else {
+        lastActivity = Date.now();
+        scheduleNext(300);
+      }
+    };
+
+    window.addEventListener('pointerdown', markActive, { passive: true });
+    window.addEventListener('keydown', markActive, { passive: true });
+    document.addEventListener('visibilitychange', handleVisibility);
+
+    // Initial check when chat opens
+    scheduleNext(isAgentLive ? 1000 : 2500);
+
+    return () => {
+      stopped = true;
+      if (timer) clearTimeout(timer);
+      if (controller) controller.abort();
+      window.removeEventListener('pointerdown', markActive);
+      window.removeEventListener('keydown', markActive);
+      document.removeEventListener('visibilitychange', handleVisibility);
+    };
+  }, [isOpen, isMounted, isAgentLive, getSessionId]);
 
   const dismissPromptBadge = useCallback(() => {
     setShowPromptBadge(false);

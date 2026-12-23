@@ -1,8 +1,16 @@
+import { timingSafeEqual } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { executeAutoBlogPost } from '@/lib/autoBlogService';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 120; // 2 minutes max duration for AI generation and DB writing
+
+function isAuthorizedCron(provided: string, expected: string | undefined): boolean {
+  if (!expected || !provided) return false;
+  const a = Buffer.from(provided);
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
 
 /**
  * GET / POST /api/cron/auto-blog
@@ -23,6 +31,12 @@ export async function POST(request: Request) {
 }
 
 async function handleAutoBlog(request: Request) {
+  if (process.env.DISABLE_CRON_JOBS === 'true') {
+    return NextResponse.json(
+      { success: false, disabled: true, error: 'Auto-blog cron is disabled via DISABLE_CRON_JOBS.' },
+      { status: 503 }
+    );
+  }
   const startTime = Date.now();
 
   try {
@@ -31,14 +45,12 @@ async function handleAutoBlog(request: Request) {
     const secret = searchParams.get('secret') || (authHeader ? authHeader.replace('Bearer ', '').trim() : '');
     const cronSecret = process.env.CRON_SECRET;
 
-    // Validate secret if configured
-    if (cronSecret && secret !== cronSecret) {
-      if (process.env.NODE_ENV === 'production') {
-        return NextResponse.json(
-          { success: false, error: 'Unauthorized cron request. Invalid CRON_SECRET.' },
-          { status: 401 }
-        );
-      }
+    // Fail closed in production so missing/wrong CRON_SECRET cannot trigger AI jobs
+    if (!isAuthorizedCron(secret, cronSecret) && (process.env.NODE_ENV === 'production' || Boolean(cronSecret))) {
+      return NextResponse.json(
+        { success: false, error: 'Unauthorized cron request.' },
+        { status: 401 }
+      );
     }
 
     const hubParam = searchParams.get('hub');

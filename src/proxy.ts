@@ -53,3 +53,11 @@ export function proxy(request: NextRequest) {
     },
   });
 }
+
+// Exclude static assets, images, fonts, APIs, and files with extensions so proxy
+// only runs on actual HTML page navigations — slashes wasted edge/serverless invocations.
+export const config = {
+  matcher: [
+    '/((?!api|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico|css|js|woff|woff2|ttf|xml|txt|json|map)$).*)',
+  ],
+};

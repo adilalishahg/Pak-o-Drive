@@ -32,20 +32,32 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
       setAuthorized(true);
       return;
     }
-    const token = localStorage.getItem('admin_token');
-    if (token !== 'pakodrive_admin_secret_token') {
-      router.push('/admin/login');
-    } else {
-      setAuthorized(true);
-      // Keep admin cookie refreshed for mobile and API upload sessions (30 days)
-      document.cookie = "admin_token=pakodrive_admin_secret_token; path=/; max-age=2592000; SameSite=Lax";
-    }
+    let active = true;
+    fetch('/api/admin/auth', { cache: 'no-store' })
+      .then((r) => r.json())
+      .then((data) => {
+        if (!active) return;
+        if (data?.authenticated) {
+          setAuthorized(true);
+        } else {
+          setAuthorized(false);
+          router.push('/admin/login');
+        }
+      })
+      .catch(() => {
+        if (!active) return;
+        setAuthorized(false);
+        router.push('/admin/login');
+      });
+    return () => {
+      active = false;
+    };
   }, [router, pathname]);
 
-  const handleLogout = () => {
-    localStorage.removeItem('admin_token');
-    document.cookie = "admin_token=; path=/; max-age=0";
+  const handleLogout = async () => {
+    await fetch('/api/admin/auth', { method: 'DELETE' }).catch(() => {});
     router.push('/admin/login');
+    router.refresh();
   };
 
   if (pathname === '/admin/login') {

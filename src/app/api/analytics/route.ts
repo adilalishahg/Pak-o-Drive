@@ -1,5 +1,9 @@
 import { NextResponse } from 'next/server';
-import { fetchDashboardAnalytics, trackAnalyticsInteraction } from '@/lib/analytics/analyticsService';
+import {
+  fetchDashboardAnalytics,
+  trackAnalyticsInteraction,
+  trackAnalyticsInteractionsBatch,
+} from '@/lib/analytics/analyticsService';
 
 export async function GET(request: Request) {
   try {
@@ -21,6 +25,12 @@ export async function GET(request: Request) {
 export async function POST(request: Request) {
   try {
     const body = await request.json().catch(() => ({}));
+    // Support batched analytics payloads (1 HTTP request + 1 MongoDB insertMany write)
+    if (Array.isArray(body?.batch)) {
+      const events = body.batch.slice(0, 25);
+      const { recorded } = await trackAnalyticsInteractionsBatch(events);
+      return NextResponse.json({ success: true, recorded, total: events.length });
+    }
     const doc = await trackAnalyticsInteraction(body);
 
     return NextResponse.json({ success: true, doc });

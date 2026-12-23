@@ -613,3 +613,28 @@ export async function trackAnalyticsInteraction(body: any) {
 
   return doc;
 }
+
+/**
+ * Inserts a batch of analytics events in a SINGLE MongoDB `insertMany` operation
+ * (reduces both serverless invocations AND MongoDB write operations).
+ */
+export async function trackAnalyticsInteractionsBatch(events: any[]) {
+  if (!Array.isArray(events) || events.length === 0) return { recorded: 0 };
+  await dbConnect();
+  const now = new Date();
+  const docs = events.slice(0, 25).map((body) => ({
+    type: body?.type || 'pageview',
+    path: body?.path || '/',
+    interactionType: body?.interactionType,
+    utm_source: body?.utm_source,
+    utm_medium: body?.utm_medium,
+    utm_campaign: body?.utm_campaign,
+    session_id: body?.session_id,
+    device: body?.device,
+    landing_page: body?.landing_page,
+    metadata: body?.metadata,
+    timestamp: now,
+  }));
+  const inserted = await Analytics.insertMany(docs, { ordered: false });
+  return { recorded: inserted.length };
+}

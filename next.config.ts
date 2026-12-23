@@ -32,6 +32,12 @@ const nextConfig: NextConfig = {
       'public/img/viral-reels/**/*',
       'public/audio/**/*',
       'public/viral-preview-*.mp4',
+      'desktop/**/*',
+      'scripts/**/*',
+      'theme1/**/*',
+      '_template_backup/**/*',
+      'admin_UI/**/*',
+      '*.zip',
     ],
   },
   turbopack: {
@@ -115,6 +121,19 @@ const nextConfig: NextConfig = {
           {
             key: "Cache-Control",
             value: "public, max-age=2592000, stale-while-revalidate=86400",
+          },
+        ],
+      },
+      {
+        source: "/admin/:path*",
+        headers: [
+          {
+            key: "Cache-Control",
+            value: "no-store, private",
+          },
+          {
+            key: "X-Robots-Tag",
+            value: "noindex, nofollow",
           },
         ],
       },

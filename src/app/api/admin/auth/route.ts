@@ -1,0 +1,60 @@
+import { NextResponse } from 'next/server';
+import {
+  ADMIN_SESSION_COOKIE,
+  adminSessionCookieOptions,
+  createAdminSessionToken,
+  isAdminAuthenticated,
+  verifyAdminCredentials,
+} from '@/lib/adminAuth';
+
+export const dynamic = 'force-dynamic';
+
+export async function GET() {
+  const authenticated = await isAdminAuthenticated();
+  return NextResponse.json(
+    { authenticated },
+    { headers: { 'Cache-Control': 'no-store, private' } }
+  );
+}
+
+export async function POST(request: Request) {
+  try {
+    const body = await request.json().catch(() => ({}));
+    const username = String(body?.username ?? '');
+    const password = String(body?.password ?? '');
+
+    if (!process.env.ADMIN_PASSWORD || !process.env.ADMIN_SESSION_SECRET) {
+      return NextResponse.json(
+        {
+          success: false,
+          error: 'Admin authentication is not configured on the server.',
+        },
+        { status: 503 }
+      );
+    }
+
+    if (!verifyAdminCredentials(username, password)) {
+      return NextResponse.json(
+        { success: false, error: 'Invalid credentials.' },
+        { status: 401 }
+      );
+    }
+
+    const token = createAdminSessionToken(username.trim());
+    const res = NextResponse.json({ success: true });
+    res.cookies.set(ADMIN_SESSION_COOKIE, token, adminSessionCookieOptions());
+    return res;
+  } catch (err) {
+    console.error('[admin/auth] Login error:', err);
+    return NextResponse.json(
+      { success: false, error: 'Authentication service error.' },
+      { status: 500 }
+    );
+  }
+}
+
+export async function DELETE() {
+  const res = NextResponse.json({ success: true });
+  res.cookies.set(ADMIN_SESSION_COOKIE, '', adminSessionCookieOptions(0));
+  return res;
+}

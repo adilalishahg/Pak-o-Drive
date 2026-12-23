@@ -3,6 +3,74 @@
 import { useEffect, useRef, Suspense } from 'react';
 import { usePathname, useSearchParams } from 'next/navigation';
 
+// Lightweight client-side batching & deduplication queue to slash /api/analytics invocations
+const BATCH_FLUSH_MS = 5000;
+const BATCH_MAX_SIZE = 10;
+const DEDUP_WINDOW_MS = 3000;
+const eventQueue: Record<string, any>[] = [];
+const recentEventKeys = new Map<string, number>();
+let flushTimer: ReturnType<typeof setTimeout> | null = null;
+let listenersBound = false;
+
+function isLikelyBot(): boolean {
+  if (typeof navigator === 'undefined') return true;
+  if ((navigator as any).webdriver) return true;
+  return /bot|crawler|spider|headless|lighthouse/i.test(navigator.userAgent || '');
+}
+
+function flushAnalyticsQueue() {
+  if (flushTimer) {
+    clearTimeout(flushTimer);
+    flushTimer = null;
+  }
+  if (eventQueue.length === 0) return;
+  const batch = eventQueue.splice(0, 25);
+  const body = JSON.stringify(batch.length === 1 ? batch[0] : { batch });
+  try {
+    if (typeof navigator !== 'undefined' && navigator.sendBeacon) {
+      navigator.sendBeacon('/api/analytics', new Blob([body], { type: 'application/json' }));
+    } else {
+      fetch('/api/analytics', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body,
+        keepalive: true,
+      }).catch(() => {});
+    }
+  } catch {
+    // Non-blocking best effort
+  }
+}
+
+function enqueueAnalyticsEvent(event: Record<string, any>) {
+  if (isLikelyBot()) return;
+  const now = Date.now();
+  const key = `${event.type || ''}:${event.interactionType || ''}:${event.path || ''}`;
+  const last = recentEventKeys.get(key) ?? 0;
+  if (now - last < DEDUP_WINDOW_MS) return;
+  recentEventKeys.set(key, now);
+  if (recentEventKeys.size > 100) {
+    for (const [k, ts] of recentEventKeys) {
+      if (now - ts > DEDUP_WINDOW_MS * 2) recentEventKeys.delete(k);
+    }
+  }
+
+  eventQueue.push(event);
+  if (!listenersBound && typeof window !== 'undefined') {
+    listenersBound = true;
+    window.addEventListener('pagehide', flushAnalyticsQueue);
+    document.addEventListener('visibilitychange', () => {
+      if (document.hidden) flushAnalyticsQueue();
+    });
+  }
+
+  if (eventQueue.length >= BATCH_MAX_SIZE) {
+    flushAnalyticsQueue();
+  } else if (!flushTimer) {
+    flushTimer = setTimeout(flushAnalyticsQueue, BATCH_FLUSH_MS);
+  }
+}
+
 /**
  * logInteraction — safe to call from any client component.
  * Guards all window/sessionStorage access so SSR/build never crashes.
@@ -32,8 +100,8 @@ export async function logInteraction(
     const sessionId  = sessionStorage.getItem('pako_session_id') || '';
     const deviceType = window.innerWidth < 768 ? 'Mobile' : 'Desktop';
 
-    // 1. Log to MongoDB Analytics asynchronously via sendBeacon (zero blocking)
-    const payload = JSON.stringify({
+    // 1. Enqueue batched, deduplicated MongoDB analytics event
+    enqueueAnalyticsEvent({
       type:            'interaction',
       path,
       interactionType: type,
@@ -44,17 +112,6 @@ export async function logInteraction(
       device:          deviceType,
       metadata,
     });
-
-    if (typeof navigator !== 'undefined' && navigator.sendBeacon) {
-      navigator.sendBeacon('/api/analytics', new Blob([payload], { type: 'application/json' }));
-    } else {
-      fetch('/api/analytics', {
-        method:  'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: payload,
-        keepalive: true,
-      }).catch(() => {});
-    }
 
     // 2. PostHog Event Tracking
     const phKey = process.env.NEXT_PUBLIC_POSTHOG_KEY;
@@ -284,7 +341,7 @@ function TrackerInner() {
     const sessionId  = sessionStorage.getItem('pako_session_id') || '';
     const deviceType = window.innerWidth < 768 ? 'Mobile' : 'Desktop';
 
-    const payload = JSON.stringify({
+    enqueueAnalyticsEvent({
       type:         'pageview',
       path:         fullPath,
       utm_source:   utmSource,
@@ -297,17 +354,6 @@ function TrackerInner() {
         screen_width: window.innerWidth,
       },
     });
-
-    if (typeof navigator !== 'undefined' && navigator.sendBeacon) {
-      navigator.sendBeacon('/api/analytics', new Blob([payload], { type: 'application/json' }));
-    } else {
-      fetch('/api/analytics', {
-        method:  'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: payload,
-        keepalive: true,
-      }).catch(() => {});
-    }
 
     // Trigger Meta Pixel PageView
     const w = window as any;

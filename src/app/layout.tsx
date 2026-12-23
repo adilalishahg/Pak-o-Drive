@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import { Analytics } from '@vercel/analytics/next';
 import { SpeedInsights } from '@vercel/speed-insights/next';
-import { headers } from 'next/headers';
 import { Inter } from 'next/font/google';
 import './bootstrap.min.css';
 import '@fortawesome/fontawesome-free/css/all.min.css';
@@ -185,11 +184,10 @@ export default async function RootLayout({
 }: Readonly<{
   children: React.ReactNode;
 }>) {
-  const headersList = await headers();
-  const pathname = headersList.get('x-pathname') || '';
-  const isAdmin = pathname.startsWith('/admin');
+  // Note: Admin vs public shell separation is handled in client LayoutWrapper via usePathname()
+  // so RootLayout stays free of request headers() and allows full SSG/ISR CDN caching.
 
-  // Pre-fetch site settings and site info directly from MongoDB during SSR
+  // Pre-fetch site settings and site info directly from MongoDB during SSR/ISR
   let initialTheme = null;
   let initialSiteInfo = null;
   let siteName = SITE_NAME;
@@ -421,13 +419,9 @@ export default async function RootLayout({
               <CartProvider>
                 <AnalyticsTracker />
                 <WebVitals />
-                {isAdmin ? (
-                  children
-                ) : (
-                  <LayoutWrapper>
-                    {children}
-                  </LayoutWrapper>
-                )}
+                <LayoutWrapper>
+                  {children}
+                </LayoutWrapper>
                 <LiveSalesNotification />
                 {process.env.NODE_ENV === 'production' && (
                   <>

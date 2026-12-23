@@ -1,9 +1,11 @@
-import { getCachedAllProducts, getCachedAllCategories, getCachedSiteSettings, getCachedSiteInfo } from '../lib/cache';
+import { getCachedHomeProducts, getCachedAllCategories, getCachedSiteSettings, getCachedSiteInfo } from '../lib/cache';
 import { HomePageClient } from '../components/home/HomePageClient';
+
+export const revalidate = 120;
 
 export default async function Home() {
   const [products, categories, settings, siteInfo] = await Promise.all([
-    getCachedAllProducts(),
+    getCachedHomeProducts(),
     getCachedAllCategories(),
     getCachedSiteSettings(),
     getCachedSiteInfo(),

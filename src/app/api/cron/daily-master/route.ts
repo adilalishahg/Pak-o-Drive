@@ -1,3 +1,4 @@
+import { timingSafeEqual } from 'node:crypto';
 import { NextResponse } from 'next/server';
 import { executeAutoBlogPost } from '@/lib/autoBlogService';
 import { executeAutoLinkedInPost } from '@/lib/socialAutoPostService';
@@ -5,6 +6,13 @@ import { executeAutoInstagramReelPost } from '@/lib/instagramReelPostService';
 
 export const dynamic = 'force-dynamic';
 export const maxDuration = 300;
+
+function isAuthorizedCron(provided: string, expected: string | undefined): boolean {
+  if (!expected || !provided) return false;
+  const a = Buffer.from(provided);
+  const b = Buffer.from(expected);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
 
 /**
  * GET / POST /api/cron/daily-master
@@ -22,16 +30,22 @@ export async function POST(request: Request) {
 }
 
 async function handleMasterCron(request: Request) {
+  if (process.env.DISABLE_CRON_JOBS === 'true') {
+    return NextResponse.json(
+      { success: false, disabled: true, error: 'Background cron jobs are disabled via DISABLE_CRON_JOBS.' },
+      { status: 503 }
+    );
+  }
   const startTime = Date.now();
   const { searchParams } = new URL(request.url);
   const authHeader = request.headers.get('authorization');
   const secret = searchParams.get('secret') || (authHeader ? authHeader.replace('Bearer ', '').trim() : '');
   const cronSecret = process.env.CRON_SECRET;
 
-  // Validate secret if configured in production
-  if (secret !== 'pakodrive_secret_2026' && cronSecret && secret !== cronSecret && process.env.NODE_ENV === 'production') {
+  // Fail closed in production — no hardcoded fallback secrets allowed
+  if (!isAuthorizedCron(secret, cronSecret) && (process.env.NODE_ENV === 'production' || Boolean(cronSecret))) {
     return NextResponse.json(
-      { success: false, error: 'Unauthorized master cron request. Invalid secret.' },
+      { success: false, error: 'Unauthorized master cron request.' },
       { status: 401 }
     );
   }
