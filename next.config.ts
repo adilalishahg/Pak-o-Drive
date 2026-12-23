@@ -1,7 +1,9 @@
 import type { NextConfig } from "next";
 
+const limitedBuild = process.env.PAK_LOW_MEMORY === '1';
+
 const nextConfig: NextConfig = {
-  reactCompiler: true,
+  reactCompiler: !limitedBuild,
   compress: true,
   poweredByHeader: false,
   compiler: {
@@ -18,6 +20,7 @@ const nextConfig: NextConfig = {
     '@resvg/resvg-js',
   ],
   experimental: {
+    ...(limitedBuild ? { cpus: 1, webpackMemoryOptimizations: true, webpackBuildWorker: true } : {}),
     inlineCss: false,
     optimizePackageImports: ['canvas-confetti', 'lucide-react', 'recharts', 'bootstrap-icons'],
   },
