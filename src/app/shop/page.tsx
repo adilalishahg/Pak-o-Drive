@@ -1,6 +1,6 @@
 import React from 'react';
 import type { Metadata } from 'next';
-import { getCachedAllProducts, getCachedSiteInfo } from '../../lib/cache';
+import { getShopStart, getCachedSiteInfo } from '../../lib/cache';
 import { ShopClient } from '../../components/shop/ShopClient';
 
 export async function generateMetadata(): Promise<Metadata> {
@@ -38,9 +38,17 @@ export async function generateMetadata(): Promise<Metadata> {
 }
 
 export default async function ShopPage() {
-  const initialProducts = await getCachedAllProducts();
+  let initialProducts: import("@/types").IProduct[] = [];
+  let initialTotal = -1;
+  try {
+    const first = await getShopStart();
+    initialProducts = first.items;
+    initialTotal = first.total;
+  } catch {
+    // A build without MongoDB retries through the API in the browser.
+  }
 
   return (
-    <ShopClient initialProducts={initialProducts} />
+    <ShopClient initialTotal={initialTotal} initialProducts={initialProducts} />
   );
 }

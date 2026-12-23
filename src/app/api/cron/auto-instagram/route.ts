@@ -5,10 +5,12 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 300; // 300s timeout for slide rendering, CDN upload and Meta API dispatch
 
 export async function GET(request: Request) {
+  if (process.env.DISABLE_CRON_JOBS === 'true') return Response.json({ disabled: true }, { status: 503 });
   return handleInstagramPost(request);
 }
 
 export async function POST(request: Request) {
+  if (process.env.DISABLE_CRON_JOBS === 'true') return Response.json({ disabled: true }, { status: 503 });
   return handleInstagramPost(request);
 }
 

@@ -62,7 +62,7 @@ export const ProductCardModern: React.FC<ProductCardModernProps> = ({
       {/* ── Image Area ── */}
       <Link
         href={`/product/${formattedId}`}
-        prefetch={true}
+        prefetch={false}
         scroll={true}
         className="product-card-image-wrapper"
         onClick={(e) => e.stopPropagation()}
@@ -124,7 +124,7 @@ export const ProductCardModern: React.FC<ProductCardModernProps> = ({
             src={displayImage}
             alt={product.name}
             fill
-            sizes="(max-width: 575px) 50vw, (max-width: 991px) 33vw, 25vw"
+            sizes="(max-width: 575px) 50vw, (max-width: 991px) 33vw, (max-width: 1439px) 25vw, 360px"
             style={{ objectFit: 'cover', objectPosition: 'center', transition: 'all 0.35s ease' }}
             onError={handleImageError}
             itemProp="image"
@@ -210,7 +210,7 @@ export const ProductCardModern: React.FC<ProductCardModernProps> = ({
         {/* Name */}
         <Link
           href={`/product/${formattedId}`}
-          prefetch={true}
+          prefetch={false}
           scroll={true}
           className="text-decoration-none block"
           onClick={(e) => e.stopPropagation()}

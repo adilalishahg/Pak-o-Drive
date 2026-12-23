@@ -3,7 +3,7 @@
 import React, { Suspense } from 'react';
 import { CategorySidebar } from '../product/CategorySidebar';
 import { ProductCardAuto } from '../product/ProductCardAuto';
-import { ProductCardList } from '../product/ProductCardList';
+import dynamic from 'next/dynamic';
 import { ShopClientProps } from '@/types/product';
 import { useSiteTheme } from '../common/DynamicThemeProvider';
 import { useShopFilters } from '@/hooks/useShopFilters';
@@ -12,13 +12,16 @@ import { ShopToolbar } from './ShopToolbar';
 import { ShopActiveFilters } from './ShopActiveFilters';
 import { ShopMobileFilterDrawer } from './ShopMobileFilterDrawer';
 
-function ShopContent({ initialProducts }: ShopClientProps) {
+const ProductCardList = dynamic(() => import('../product/ProductCardList'));
+
+function ShopContent({ initialProducts, initialTotal }: ShopClientProps & { initialTotal: number }) {
   const { theme } = useSiteTheme();
   const isCleanWhite = theme.layoutTheme === 'theme1';
   const isModernGreen = theme.layoutTheme === 'modern-green';
   const bg = isCleanWhite ? '#f8fafc' : isModernGreen ? '#f7f5ed' : '#f5f7fa';
 
   const {
+    total, page, go, error,
     sortedProducts: sorted,
     loading,
     selectedCategory,
@@ -39,7 +42,7 @@ function ShopContent({ initialProducts }: ShopClientProps) {
     setMobileFilterOpen,
     handleReset,
     hasFilters,
-  } = useShopFilters({ initialProducts });
+  } = useShopFilters({ initialProducts, initialTotal });
 
   // Lock background scroll when mobile filter drawer is open
   React.useEffect(() => {
@@ -57,7 +60,7 @@ function ShopContent({ initialProducts }: ShopClientProps) {
       <ShopBreadcrumbBar
         selectedCategory={selectedCategory}
         loading={loading}
-        totalProductsCount={sorted.length}
+        totalProductsCount={Math.max(0,total)}
       />
 
       <div style={{
@@ -91,7 +94,7 @@ function ShopContent({ initialProducts }: ShopClientProps) {
             setSearchQuery={setSearchQuery}
             searchQuery={searchQuery}
             loading={loading}
-            sortedLength={sorted.length}
+            sortedLength={Math.max(0,total)}
             sortBy={sortBy}
             setSortBy={setSortBy}
             viewMode={viewMode}
@@ -115,7 +118,7 @@ function ShopContent({ initialProducts }: ShopClientProps) {
           )}
 
           {/* Products Grid / List */}
-          {loading ? (
+          {error ? <p role="alert">Could not load products. <button onClick={() => go(page)}>Retry</button></p> : loading ? (
             <div className="row g-3">
               {[...Array(9)].map((_, i) => (
                 <div key={i} className="col-6 col-md-4">
@@ -172,6 +175,13 @@ function ShopContent({ initialProducts }: ShopClientProps) {
               ))}
             </div>
           )}
+          {!loading && !error && total > 24 && (
+            <nav aria-label="Product pages" className="d-flex align-items-center justify-content-center gap-2 my-4">
+              <button className="btn btn-outline-dark" disabled={page <= 1} onClick={() => { go(page - 1); window.scrollTo(0,0); }}>Previous</button>
+              <span aria-live="polite">{page} / {Math.ceil(total / 24)}</span>
+              <button className="btn btn-outline-dark" disabled={page * 24 >= total} onClick={() => { go(page + 1); window.scrollTo(0,0); }}>Next</button>
+            </nav>
+          )}
         </div>
       </div>
 
@@ -186,20 +196,20 @@ function ShopContent({ initialProducts }: ShopClientProps) {
         selectedRating={selectedRating}
         setSelectedRating={setSelectedRating}
         handleReset={handleReset}
-        sortedLength={sorted.length}
+        sortedLength={Math.max(0,total)}
       />
     </div>
   );
 }
 
-export function ShopClient({ initialProducts }: ShopClientProps) {
+export function ShopClient({ initialProducts, initialTotal }: ShopClientProps & { initialTotal: number }) {
   return (
     <Suspense fallback={
       <div className="d-flex align-items-center justify-content-center min-vh-100">
         <div className="spinner-border text-primary" role="status" />
       </div>
     }>
-      <ShopContent initialProducts={initialProducts} />
+      <ShopContent initialTotal={initialTotal} initialProducts={initialProducts} />
     </Suspense>
   );
 }

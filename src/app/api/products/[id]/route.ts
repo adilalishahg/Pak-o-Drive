@@ -1,3 +1,4 @@
+import { isAdminAuthenticated } from '@/lib/adminAuth';
 import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { purgeCacheTags } from '@/lib/cache';
@@ -34,6 +35,7 @@ export async function PUT(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  if (!(await isAdminAuthenticated())) return Response.json({ success: false }, { status: 401 });
   try {
     await dbConnect();
     const { id } = await params;
@@ -92,6 +94,7 @@ export async function DELETE(
   request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  if (!(await isAdminAuthenticated())) return Response.json({ success: false }, { status: 401 });
   try {
     await dbConnect();
     const { id } = await params;

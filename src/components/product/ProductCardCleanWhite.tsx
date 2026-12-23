@@ -66,7 +66,7 @@ export const ProductCardCleanWhite: React.FC<ProductCardCleanWhiteProps> = ({
 
       <Link
         href={`/product/${formattedId}`}
-        prefetch={true}
+        prefetch={false}
         scroll={true}
         className="aspect-square w-full bg-slate-50 rounded-lg sm:rounded-xl overflow-hidden mb-2 sm:mb-4 flex items-center justify-center p-1.5 sm:p-2 relative text-decoration-none block group/img"
         onClick={(e) => e.stopPropagation()}
@@ -101,7 +101,7 @@ export const ProductCardCleanWhite: React.FC<ProductCardCleanWhiteProps> = ({
             src={displayImage}
             alt={product.name}
             fill
-            sizes="(max-width: 575px) 50vw, (max-width: 991px) 33vw, 25vw"
+            sizes="(max-width: 575px) 50vw, (max-width: 991px) 33vw, (max-width: 1439px) 25vw, 360px"
             className="w-full h-full object-cover group-hover:scale-105 transition-all duration-300"
             onError={handleImageError}
             itemProp="image"
@@ -119,7 +119,7 @@ export const ProductCardCleanWhite: React.FC<ProductCardCleanWhiteProps> = ({
         <div>
           <Link
             href={`/product/${formattedId}`}
-            prefetch={true}
+            prefetch={false}
             scroll={true}
             className="text-decoration-none block"
             onClick={(e) => e.stopPropagation()}

@@ -1,6 +1,7 @@
+import { isAdminAuthenticated } from '@/lib/adminAuth';
 import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
-import { purgeCacheTags } from '@/lib/cache';
+import { shopProjection, purgeCacheTags } from '@/lib/cache';
 import dbConnect from '../../../lib/mongodb';
 import Product from '../../../models/Product';
 import Category from '../../../models/Category';
@@ -40,6 +41,8 @@ export async function GET(request: Request) {
 
     if (search && search.trim()) {
       const cleanSearch = search.trim();
+      if (cleanSearch.length > 96) return NextResponse.json({ success: false }, { status: 400 });
+      const literal = (v: string) => v.replace(/[.*+?^\x24{}()|[\]\\]/g, '\\$&');
       const rawWords = cleanSearch.toLowerCase().replace(/[^\w\s]/g, ' ').split(/\s+/).filter(Boolean);
 
       let searchConditions: any[] = [];
@@ -56,12 +59,13 @@ export async function GET(request: Request) {
 
         searchConditions = [
           { $and: allTokensConditions },
-          { name: { $regex: cleanSearch, $options: 'i' } },
-          { seoKeywords: { $regex: cleanSearch, $options: 'i' } },
+          { name: { $regex: literal(cleanSearch), $options: 'i' } },
+          { seoKeywords: { $regex: literal(cleanSearch), $options: 'i' } },
         ];
       } else {
         const tokens = expandSearchQuery(cleanSearch);
-        const regexList = tokens.map((t) => new RegExp(t, 'i'));
+        if (!tokens.length) tokens.push(cleanSearch);
+        const regexList = tokens.map((t) => new RegExp(literal(t), 'i'));
         searchConditions = [
           { name: { $in: regexList } },
           { description: { $in: regexList } },
@@ -104,18 +108,30 @@ export async function GET(request: Request) {
     const limit = Math.min(100, Math.max(1, parseInt(searchParams.get('limit') || '12')));
     const page = Math.max(1, parseInt(searchParams.get('page') || '1'));
 
+    if (!Number.isSafeInteger(page) || page > 1000000 || !Number.isFinite(limit)) {
+      return NextResponse.json({ success: false }, { status: 400 });
+    }
+    const cards = searchParams.get('view') === 'cards';
+    const sort = searchParams.get('sort');
+    const order: Record<string, 1 | -1> = { createdAt: -1, _id: -1 };
+    if (sort === 'price-asc' || sort === 'price-desc' || sort === 'rating-desc') {
+      delete order.createdAt;
+      delete order._id;
+      order[sort === 'rating-desc' ? 'rating' : 'price'] = sort === 'price-asc' ? 1 : -1;
+      order._id = 1;
+    }
     const skip = (page - 1) * limit;
 
     let [totalProducts, products] = await Promise.all([
       Product.countDocuments(query),
-      Product.find(query)
-        .sort({ createdAt: -1 })
+      Product.find(query, cards ? shopProjection : undefined)
+        .sort(order)
         .skip(skip)
         .limit(limit)
         .lean(),
     ]);
 
-    if (search && search.trim() && products.length > 1) {
+    if (!sort && search && search.trim() && products.length > 1) {
       const qLower = search.toLowerCase().trim();
       products.sort((a: any, b: any) => {
         const aName = (a.name || '').toLowerCase();
@@ -137,7 +153,7 @@ export async function GET(request: Request) {
         pages: Math.ceil(totalProducts / limit)
       },
       data: products,
-      products: products
+      products: cards ? undefined : products
     }, {
 
       headers: {
@@ -152,12 +168,14 @@ export async function GET(request: Request) {
 
 // POST trigger to create a product OR seed if body/parameters indicate seeding
 export async function POST(request: Request) {
+  if (!(await isAdminAuthenticated())) return Response.json({ success: false }, { status: 401 });
   try {
     await dbConnect();
 
     // Check if there is a JSON body or a seed query parameter
     const url = new URL(request.url);
     const shouldSeed = url.searchParams.get('seed') === 'true';
+    if (shouldSeed && process.env.NODE_ENV === 'production') return Response.json({ success: false }, { status: 403 });
 
     let body: any = null;
     try {

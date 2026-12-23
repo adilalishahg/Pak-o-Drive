@@ -135,7 +135,7 @@ export const ProductCardList: React.FC<ProductCardListProps> = ({ product, prior
           {/* Product Title (Rule 4: Typography Clipping Prevention leading-normal py-0.5) */}
           <Link
             href={`/product/${formattedId}`}
-            prefetch={true}
+            prefetch={false}
             scroll={true}
             onClick={(e) => e.stopPropagation()}
             className="text-decoration-none block my-0.5 min-w-0"
