@@ -134,21 +134,26 @@ try {
   await page.waitForTimeout(300);
   await page.locator('[role="listbox"] *, [role="option"], ul li, .dropdown-item').filter({ hasText: /^Rawalpindi$/i }).first().click();
   await page.getByPlaceholder(/House \/ Flat No/i).fill('House 42, Street 7, Saddar');
+  let createStatus = 0;
+  let createTotal = 0;
   page.on('response', async (res) => {
-    if (res.url().includes('/api/orders')) {
-      console.log('ORDER_HTTP', res.status(), await res.text().catch(() => ''));
+    if (res.url().includes('/api/orders') && res.request().method() === 'POST') {
+      createStatus = res.status();
+      const j = await res.json().catch(() => null);
+      createTotal = j?.data?.totalAmount ?? 0;
+      console.log('ORDER_POST', createStatus, 'total=', createTotal);
     }
   });
   await page.getByRole('button', { name: /place order|confirm order|complete order/i }).first().click();
   await page.waitForTimeout(3000);
   const allOrders = await db.collection('orders').find({}).toArray();
-  const bodySnippet = (await page.innerText('body')).slice(0, 400).replace(/\s+/g, ' ');
-  console.log('ALL_ORDERS', allOrders.length, 'PAGE_SNIPPET', bodySnippet);
-
-  const storedOrders = await db.collection('orders').countDocuments({ 'customerDetails.phone': '03005551234' });
+  const storedOrders = allOrders.filter((o) => o?.customerDetails?.phone === '03005551234').length;
   const updatedProd = await db.collection('products').findOne({ _id: inserted.insertedId });
-  console.log(`PW_CHECKOUT ordersStored=${storedOrders} stockAfter=${updatedProd.stock}`);
+  console.log(`PW_CHECKOUT http=${createStatus} ordersStored=${storedOrders} stockAfter=${updatedProd.stock} total=${createTotal}`);
+  if (createStatus !== 200) throw new Error(`Expected POST /api/orders HTTP 200, got ${createStatus}`);
   if (storedOrders !== 1) throw new Error(`Expected 1 stored order, got ${storedOrders}`);
+  if (updatedProd.stock !== 14) throw new Error(`Expected stock 15->14, got ${updatedProd.stock}`);
+  if (createTotal !== 2500) throw new Error(`Expected totalAmount 2500, got ${createTotal}`);
 
   await browser.close();
 } finally {

@@ -83,24 +83,24 @@ try {
   const expiredCookie = makeExpiredCookie();
 
   const endpoints = [
-    ['GET', '/api/admin/ai-copilot'],
-    ['POST', '/api/admin/ai-copilot'],
-    ['GET', '/api/admin/blogs'],
-    ['POST', '/api/admin/blogs'],
-    ['POST', '/api/admin/blogs/generate'],
-    ['GET', '/api/admin/campaign-offers'],
-    ['POST', '/api/admin/campaign-offers'],
-    ['GET', '/api/admin/products/ads-analytics'],
-    ['POST', '/api/admin/products/ai-seo'],
-    ['GET', '/api/admin/social/linkedin-post'],
-    ['GET', '/api/admin/social/twitter-post'],
-    ['GET', '/api/admin/trending-intelligence'],
-    ['POST', '/api/upload'],
+    ['GET', '/api/admin/ai-copilot', [200]],
+    ['POST', '/api/admin/ai-copilot', [400, 200]],
+    ['GET', '/api/admin/blogs', [200]],
+    ['POST', '/api/admin/blogs', [400, 200, 201]],
+    ['POST', '/api/admin/blogs/generate', [400]],
+    ['GET', '/api/admin/campaign-offers', [200]],
+    ['POST', '/api/admin/campaign-offers', [400, 200, 201]],
+    ['GET', '/api/admin/products/ads-analytics', [200]],
+    ['POST', '/api/admin/products/ai-seo', [400]],
+    ['GET', '/api/admin/social/linkedin-post', [200]],
+    ['GET', '/api/admin/social/twitter-post', [200]],
+    ['GET', '/api/admin/trending-intelligence', [200]],
+    ['POST', '/api/upload', [400]],
   ];
 
   let pass = 0;
   let fail = 0;
-  for (const [method, ep] of endpoints) {
+  for (const [method, ep, allowedStatuses] of endpoints) {
     const opts = (cookie) => ({
       method,
       headers: {
@@ -112,14 +112,22 @@ try {
     const rMiss = await fetch(BASE + ep, opts(''));
     const rExp = await fetch(BASE + ep, opts(expiredCookie));
     const rVal = await fetch(BASE + ep, opts(validCookie));
-    const ok = rMiss.status === 401 && rExp.status === 401 && rVal.status !== 401;
+    const valBody = await rVal.json().catch(() => null);
+    const ok =
+      rMiss.status === 401 &&
+      rExp.status === 401 &&
+      rVal.status !== 500 &&
+      allowedStatuses.includes(rVal.status) &&
+      valBody !== null &&
+      typeof valBody === 'object';
     if (ok) pass++;
     else {
       fail++;
-      console.log(`MATRIX_FAIL ${method} ${ep} miss=${rMiss.status} exp=${rExp.status} val=${rVal.status}`);
+      console.log(`MATRIX_FAIL ${method} ${ep} miss=${rMiss.status} exp=${rExp.status} val=${rVal.status} expected=${allowedStatuses.join('/')}`);
     }
   }
   console.log(`SESSION_MATRIX pass=${pass} fail=${fail}`);
+  if (fail > 0) process.exitCode = 1;
 
   // 2. Order stock deduction, duplicate prevention, and insufficient-stock 400
   const baseOrder = (phone, qty) => ({

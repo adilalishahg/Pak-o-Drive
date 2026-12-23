@@ -28,7 +28,15 @@ export async function POST(request: Request) {
       );
     }
 
-    const formData = await request.formData();
+    let formData: FormData;
+    try {
+      formData = await request.formData();
+    } catch {
+      return NextResponse.json(
+        { success: false, error: 'Invalid upload request. Expected multipart/form-data.' },
+        { status: 400 }
+      );
+    }
     const file = formData.get('file') as File | null;
 
     if (!file) {
