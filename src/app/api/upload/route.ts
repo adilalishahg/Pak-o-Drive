@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { writeFile, mkdir } from 'fs/promises';
 import * as path from 'path';
 import { v2 as cloudinary } from 'cloudinary';
+import { isAdminAuthenticated } from '@/lib/adminAuth';
 
 // Configure Cloudinary if credentials are provided in the environment
 const isCloudinaryConfigured = 
@@ -19,14 +20,8 @@ if (isCloudinaryConfigured) {
 
 export async function POST(request: Request) {
   try {
-    // 1. Enforce Admin Authentication
-    const cookieHeader = request.headers.get('cookie') || '';
-    const hasAdminCookie = cookieHeader.includes('admin_token=pakodrive_admin_secret_token');
-    
-    const authHeader = request.headers.get('authorization') || '';
-    const hasAuthHeader = authHeader === 'Bearer pakodrive_admin_secret_token';
-
-    if (!hasAdminCookie && !hasAuthHeader) {
+    // 1. Enforce server-verified Admin HttpOnly session cookie
+    if (!(await isAdminAuthenticated())) {
       return NextResponse.json(
         { success: false, error: 'Unauthorized: Admin authentication session required.' },
         { status: 401 }

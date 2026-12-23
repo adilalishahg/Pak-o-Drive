@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server';
-import { cookies } from 'next/headers';
+import { isAdminAuthenticated } from '@/lib/adminAuth';
 import dbConnect from '@/lib/mongodb';
 import { executeAutoTwitterPost, generateTechTwitterThread } from '@/lib/twitterAutoPostService';
 import TwitterPostLog from '@/models/TwitterPostLog';
@@ -8,18 +8,8 @@ import { SocialAccount } from '@/models/SocialAccount';
 export const dynamic = 'force-dynamic';
 export const maxDuration = 60;
 
-async function verifyAdminAuth(request: Request): Promise<boolean> {
-  const authHeader = request.headers.get('authorization');
-  const cookieStore = await cookies();
-  const adminCookie = cookieStore.get('admin_token')?.value;
-
-  const validToken = 'pakodrive_admin_secret_token';
-  if (adminCookie === validToken) return true;
-  if (authHeader && authHeader.replace('Bearer ', '').trim() === validToken) return true;
-
-  if (process.env.NODE_ENV !== 'production') return true;
-
-  return false;
+async function verifyAdminAuth(_request: Request): Promise<boolean> {
+  return isAdminAuthenticated();
 }
 
 export async function GET(request: Request) {

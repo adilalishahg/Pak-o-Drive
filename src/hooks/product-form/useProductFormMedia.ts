@@ -53,9 +53,7 @@ export function useProductFormMedia(productName: string) {
       formData.append('file', optimizedFile);
       const res = await fetch('/api/upload', {
         method: 'POST',
-        headers: {
-          authorization: 'Bearer pakodrive_admin_secret_token',
-        },
+        credentials: 'same-origin',
         body: formData,
       });
       const json = await res.json();
@@ -94,9 +92,7 @@ export function useProductFormMedia(productName: string) {
         formData.append('file', optimizedFile);
         const res = await fetch('/api/upload', {
           method: 'POST',
-          headers: {
-            authorization: 'Bearer pakodrive_admin_secret_token',
-          },
+          credentials: 'same-origin',
           body: formData,
         });
         const json = await res.json();

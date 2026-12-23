@@ -6,6 +6,7 @@ import Category from '../../../../../models/Category';
 import { formatLiveAdLinks, generateTrendingIntelligence, getFallbackIntelligence } from '@/lib/intelligenceEngine';
 import { extractFallbackMarketTerm, generate5CompetitorAds } from '@/lib/adIntelligenceAi';
 import { IProductAdAnalytics, ProductAdsScope, ProductAdsSortBy, ProductAdsAnalyticsResponse } from '@/types/productAds';
+import { isAdminAuthenticated } from '@/lib/adminAuth';
 
 // Deterministic seed helper to generate realistic, stable ad intelligence metrics per product
 function generateAdMetrics(name: string, category: string, price: number, totalSold: number) {
@@ -63,13 +64,8 @@ function generateAdMetrics(name: string, category: string, price: number, totalS
 
 export async function GET(request: Request) {
   try {
-    // 1. Enforce Admin Authentication
-    const cookieHeader = request.headers.get('cookie') || '';
-    const hasAdminCookie = cookieHeader.includes('admin_token=pakodrive_admin_secret_token');
-    const authHeader = request.headers.get('authorization') || '';
-    const hasAuthHeader = authHeader === 'Bearer pakodrive_admin_secret_token';
-
-    if (!hasAdminCookie && !hasAuthHeader) {
+    // 1. Enforce server-verified Admin HttpOnly session cookie
+    if (!(await isAdminAuthenticated())) {
       return NextResponse.json(
         { success: false, error: 'Unauthorized: Admin authentication session required.' },
         { status: 401 }

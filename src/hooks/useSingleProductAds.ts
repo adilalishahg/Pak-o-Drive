@@ -17,9 +17,7 @@ export function useSingleProductAds(productId: string) {
 
     try {
       const res = await fetch(`/api/admin/products/ads-analytics/${productId}`, {
-        headers: {
-          authorization: 'Bearer pakodrive_admin_secret_token',
-        },
+        credentials: 'same-origin',
       });
       const json = await res.json();
       if (json.success && json.data) {

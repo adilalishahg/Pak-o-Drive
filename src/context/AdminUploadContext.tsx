@@ -48,7 +48,7 @@ export function AdminUploadProvider({ children }: { children: React.ReactNode })
     // Perform upload using XMLHttpRequest to track progress
     const xhr = new XMLHttpRequest();
     xhr.open('POST', '/api/upload', true);
-    xhr.setRequestHeader('authorization', 'Bearer pakodrive_admin_secret_token'); // set admin token
+    xhr.withCredentials = true;
 
     xhr.upload.onprogress = (event) => {
       if (event.lengthComputable) {

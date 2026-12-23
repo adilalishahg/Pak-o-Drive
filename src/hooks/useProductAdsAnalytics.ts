@@ -37,9 +37,7 @@ export function useProductAdsAnalytics() {
       }
 
       const res = await fetch(`/api/admin/products/ads-analytics?${params.toString()}`, {
-        headers: {
-          authorization: 'Bearer pakodrive_admin_secret_token',
-        },
+        credentials: 'same-origin',
       });
 
       const json: ProductAdsAnalyticsResponse = await res.json();

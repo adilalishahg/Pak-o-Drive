@@ -6,6 +6,7 @@ import Order from '../../../../../../models/Order';
 import { formatLiveAdLinks } from '../../../../../../lib/intelligenceEngine';
 import { resolveProductAdIntelligence } from '../../../../../../lib/adIntelligenceAi';
 import { ISingleProductAdDetails } from '../../../../../../types/productAds';
+import { isAdminAuthenticated } from '@/lib/adminAuth';
 
 export async function GET(
   request: Request,
@@ -14,13 +15,8 @@ export async function GET(
   try {
     const { id } = await params;
 
-    // 1. Enforce Admin Authentication
-    const cookieHeader = request.headers.get('cookie') || '';
-    const hasAdminCookie = cookieHeader.includes('admin_token=pakodrive_admin_secret_token');
-    const authHeader = request.headers.get('authorization') || '';
-    const hasAuthHeader = authHeader === 'Bearer pakodrive_admin_secret_token';
-
-    if (!hasAdminCookie && !hasAuthHeader) {
+    // 1. Enforce server-verified Admin HttpOnly session cookie
+    if (!(await isAdminAuthenticated())) {
       return NextResponse.json(
         { success: false, error: 'Unauthorized: Admin authentication session required.' },
         { status: 401 }
