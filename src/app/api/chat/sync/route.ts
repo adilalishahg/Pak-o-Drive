@@ -5,9 +5,9 @@ import WebChatSession from '@/models/WebChatSession';
 export async function GET(req: NextRequest) {
   try {
     await dbConnect();
-    const sessionId = req.nextUrl.searchParams.get('sessionId');
+    const sessionId = req.headers.get('X-Chat-Session');
 
-    if (!sessionId) {
+    if (!sessionId || !/^web_[a-f0-9]{32}$/.test(sessionId)) {
       return NextResponse.json({ success: false, error: 'sessionId required' }, { status: 400 });
     }
 
@@ -24,6 +24,6 @@ export async function GET(req: NextRequest) {
     });
   } catch (err: any) {
     console.error('[ChatSyncAPI Error]:', err);
-    return NextResponse.json({ success: false, error: err.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: 'Chat unavailable' }, { status: 500 });
   }
 }

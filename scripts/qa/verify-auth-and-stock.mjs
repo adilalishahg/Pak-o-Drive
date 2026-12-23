@@ -1,3 +1,4 @@
+import assert from 'node:assert/strict';
 import { spawn } from 'node:child_process';
 import { createHmac } from 'node:crypto';
 import fs from 'node:fs';
@@ -136,6 +137,16 @@ try {
     paymentMethod: 'COD',
   });
 
+  const post = (path, body) => fetch(BASE + '/api/' + path, {
+    method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(body)
+  });
+  for (const qty of [-1,0,1.5,'2']) {
+    assert.equal((await post('orders',baseOrder('03001112222',qty))).status,400);
+  }
+  const partial = baseOrder('03001112222',1);
+  partial.items.push({...partial.items[0],productId:'not-present'});
+  assert.equal((await post('orders',partial)).status,404);
+  assert.equal((await db.collection('products').findOne({_id:prod.insertedId})).stock,3);
   // Order qty 2 from stock 3 -> 200, stock becomes 1
   const o1 = await fetch(`${BASE}/api/orders`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(baseOrder('03001112222', 2)) });
   const o1Json = await o1.json();
@@ -144,6 +155,23 @@ try {
   const oDupJson = await oDup.json();
   // Insufficient stock: different phone tries qty 5 when stock=1 -> HTTP 400
   const oLow = await fetch(`${BASE}/api/orders`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(baseOrder('03009998888', 5)) });
+  assert.equal(oDupJson.data?.customerDetails,undefined);
+  const code=o1Json.orderId.slice(-8);
+  const phone='03001112222';
+  assert.equal((await post('orders/track',{phone})).status,400);
+  assert.equal((await post('orders/track',{phone:'03000000000',code})).status,404);
+  const lookup=await post('orders/track',{phone,code});
+  assert.equal(lookup.status,200);
+  const info=await lookup.json();
+  assert.equal(info.data.length,1);
+  assert.equal(info.data[0].customerDetails,undefined);
+  assert.equal((await fetch(BASE+'/api/chat/sync?sessionId=legacy')).status,400);
+  const chat = await post('chat',{sessionId:'web_'+'a'.repeat(32),message:phone});
+  const chatBody = await chat.json();
+  assert.equal(chat.status,200);
+  assert.equal(chatBody.orderData,undefined);
+  assert.ok(chatBody.reply.includes('/track-order'));
+  console.log('PRIVACY and stock rollback PASS');
   const stockNow = (await db.collection('products').findOne({ _id: prod.insertedId })).stock;
   const orderCount = await db.collection('orders').countDocuments({});
   console.log(`STOCK_MATRIX o1=${o1.status} dupSame=${oDupJson.orderId === o1Json.orderId} insufficient=${oLow.status} stockAfter=${stockNow} orders=${orderCount}`);

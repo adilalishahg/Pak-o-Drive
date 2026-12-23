@@ -33,7 +33,7 @@ export function useOrderTracking() {
       const res = await fetch('/api/orders/track', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(payload),
+        body: JSON.stringify({...payload, code: new FormData(e.currentTarget as HTMLFormElement).get('code')}),
       });
 
       const data = await res.json();

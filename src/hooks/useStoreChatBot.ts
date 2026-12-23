@@ -60,8 +60,8 @@ export function useStoreChatBot() {
   const getSessionId = useCallback(() => {
     if (typeof window === 'undefined') return 'session_default';
     let sId = sessionStorage.getItem(SESSION_ID_KEY);
-    if (!sId) {
-      sId = 'web_' + Math.random().toString(36).substring(2, 9) + '_' + Date.now();
+    if (!sId || !/^web_[a-f0-9]{32}$/.test(sId)) {
+      sId = 'web_' + crypto.randomUUID().replaceAll('-', '');
       sessionStorage.setItem(SESSION_ID_KEY, sId);
     }
     return sId;
@@ -167,7 +167,8 @@ export function useStoreChatBot() {
       controller = new AbortController();
 
       try {
-        const res = await fetch(`/api/chat/sync?sessionId=${encodeURIComponent(sId)}`, {
+        const res = await fetch('/api/chat/sync', {
+          headers: { 'X-Chat-Session': sId },
           signal: controller.signal,
           cache: 'no-store',
         });

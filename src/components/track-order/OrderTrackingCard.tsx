@@ -111,12 +111,8 @@ export function OrderTrackingCard({
           {/* Shipping Info + Payment */}
           <div className="row g-3 border-top pt-3">
             <div className="col-md-6">
-              <p className="fw-bold text-dark small mb-1">Shipping Address</p>
-              <p className="text-muted small mb-0">
-                {order.customerDetails.name}<br />
-                {order.customerDetails.address}, {order.customerDetails.city}<br />
-                {order.customerDetails.phone}
-              </p>
+              <p className="fw-bold text-dark small mb-1">Order number</p>
+                <p className="text-muted small mb-0">#{shortId}</p>
             </div>
             <div className="col-md-6 text-md-end">
               <p className="fw-bold text-dark small mb-1">Payment</p>

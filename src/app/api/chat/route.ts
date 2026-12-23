@@ -1,8 +1,8 @@
 import { NextRequest, NextResponse } from 'next/server';
-import mongoose from 'mongoose';
+
 import dbConnect from '@/lib/mongodb';
 import WhatsAppRule, { DEFAULT_WHATSAPP_RULES } from '@/models/WhatsAppRule';
-import Order from '@/models/Order';
+
 import WebChatSession from '@/models/WebChatSession';
 import WhatsAppBotManager from '@/lib/whatsappBot/engine';
 import { generateGeminiStoreResponse, searchStoreProducts } from '@/lib/geminiAssistant';
@@ -29,75 +29,6 @@ export interface ChatMessageResponse {
 }
 
 import { checkRateLimit } from '@/lib/rateLimiter';
-
-/**
- * Smart Order Lookup: Matches by 24-char ObjectId, phone number, or tracking number
- * Optimized for 50,000+ orders using B-Tree indexes (zero ReDoS full table scans).
- */
-async function findOrderByAnyIdentifier(queryText: string) {
-  await dbConnect();
-  if (!queryText || !queryText.trim()) return null;
-
-  const raw = queryText.trim();
-  const hexMatches = raw.match(/[a-f0-9]{24}/gi) || [];
-  const phoneDigits = raw.replace(/\D/g, '');
-
-  const orConditions: any[] = [];
-
-  // 1. Match full 24-char ObjectId (instant B-Tree index lookup)
-  for (const hex of hexMatches) {
-    if (mongoose.Types.ObjectId.isValid(hex)) {
-      orConditions.push({ _id: new mongoose.Types.ObjectId(hex) });
-    }
-  }
-
-  // 2. Match phone number (if 7+ digits)
-  if (phoneDigits.length >= 7) {
-    const lastDigits = phoneDigits.slice(-9);
-    orConditions.push({ 'customerDetails.phone': { $regex: lastDigits } });
-  }
-
-  // 3. Match tracking number
-  const cleanTracking = raw.replace(/[^a-zA-Z0-9_-]/g, '');
-  if (cleanTracking.length >= 5 && !/^(order|track|status|help|menu|salam|hello|hi|details)$/i.test(cleanTracking)) {
-    orConditions.push({ trackingNumber: cleanTracking });
-  }
-
-  if (orConditions.length === 0) return null;
-
-  return await Order.findOne({ $or: orConditions }).sort({ createdAt: -1 }).lean();
-}
-
-
-function formatOrderLiveStatus(order: any): string {
-  const shortId = order._id?.toString().slice(-8).toUpperCase();
-  const itemsSummary = (order.items || [])
-    .map(
-      (i: any) =>
-        `• *${i.name}* ${i.variantName ? `(${i.variantName})` : ''} (x${i.quantity}) — Rs. ${Number(i.price || 0).toLocaleString()}`
-    )
-    .join('\n');
-
-  const trackingText = order.trackingNumber
-    ? `\n🚚 *Courier Tracking:* ${order.courierName || 'Leopards / TCS / PostEx'} (CN: *${order.trackingNumber}*)`
-    : '\n🚚 *Courier Tracking:* Your parcel is currently in the dispatch preparation stage. Tracking details will update automatically upon handover.';
-
-  const addressText = order.customerDetails?.city
-    ? `📍 *Delivery Address:* ${order.customerDetails?.address}, ${order.customerDetails?.city}\n`
-    : '';
-
-  return (
-    `Hello ${order.customerDetails?.name || 'Valued Customer'}! ✨\n\n` +
-    `Your order has been verified in our database:\n\n` +
-    `📋 *Order ID:* #${shortId}\n` +
-    `📦 *Current Status:* *${order.status}*\n` +
-    `💰 *Total Amount:* Rs. ${order.totalAmount?.toLocaleString()} (Cash On Delivery)\n` +
-    addressText +
-    trackingText +
-    `\n\n*Ordered Items:*\n${itemsSummary}\n\n` +
-    `Thank you for shopping with Pak-o-Drive! Please let us know if you have any questions.`
-  );
-}
 
 export async function POST(req: NextRequest): Promise<NextResponse<ChatMessageResponse>> {
   try {
@@ -129,7 +60,10 @@ export async function POST(req: NextRequest): Promise<NextResponse<ChatMessageRe
     const body = await req.json().catch(() => ({}));
 
     const message = (body.message || '').trim();
-    const sessionId = body.sessionId || 'web_' + Date.now();
+    const sessionId = body.sessionId;
+    if (typeof sessionId !== 'string' || !/^web_[a-f0-9]{32}$/.test(sessionId)) {
+      return NextResponse.json({success:false,error:'Invalid session',reply:'Refresh the page.',source:'fallback'}, {status:400});
+    }
     const shortCode = 'W' + sessionId.slice(-4).toUpperCase();
 
     if (!message) {
@@ -166,32 +100,12 @@ export async function POST(req: NextRequest): Promise<NextResponse<ChatMessageRe
     session.lastActiveAt = new Date();
 
 
-    // 2. SMART ORDER LOOKUP (Prioritized Check)
-    // Check if the query itself is or contains an Order ID, hex code, phone number, or tracking number
-    const foundOrder = await findOrderByAnyIdentifier(message);
-
-    if (foundOrder) {
-      const orderReply = formatOrderLiveStatus(foundOrder);
-      session.messages.push({
-        id: 'bot_' + Date.now(),
-        sender: 'bot',
-        text: orderReply,
-        timestamp: new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' }),
-        createdAt: new Date(),
-      });
+    if (/(?:track|order status|^[0-9 +()-]{9,20}$|^#?[a-f0-9]{8}$|[a-f0-9]{24})/i.test(message.trim())) {
+      const reply = 'Use /track-order with your order number and checkout email or phone. Please keep personal information out of chat.';
+      session.messages.push({ id: 'bot_' + Date.now(), sender: 'bot', text: reply,
+        timestamp: new Date().toLocaleTimeString(), createdAt: new Date() });
       await session.save();
-
-      return NextResponse.json({
-        success: true,
-        reply: orderReply,
-        source: 'order_lookup',
-        orderData: {
-          id: foundOrder._id,
-          shortId: foundOrder._id?.toString().slice(-8).toUpperCase(),
-          status: foundOrder.status,
-          total: foundOrder.totalAmount,
-        },
-      });
+      return NextResponse.json({ success: true, reply, source: 'order_lookup' });
     }
 
     // 3. HUMAN AGENT / WAREHOUSE STOCK CHECK HANDOFF (Option 4 & Warehouse Inquiries)
