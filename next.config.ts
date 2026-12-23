@@ -18,7 +18,7 @@ const nextConfig: NextConfig = {
     '@resvg/resvg-js',
   ],
   experimental: {
-    inlineCss: true,
+    inlineCss: false,
     optimizePackageImports: ['canvas-confetti', 'lucide-react', 'recharts', 'bootstrap-icons'],
   },
   outputFileTracingIncludes: {
