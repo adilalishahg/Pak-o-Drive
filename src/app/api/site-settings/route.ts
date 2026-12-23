@@ -3,6 +3,7 @@ import { revalidatePath } from 'next/cache';
 import { purgeCacheTags } from '@/lib/cache';
 import dbConnect from '../../../lib/mongodb';
 import SiteSettings from '../../../models/SiteSettings';
+import { isAdminAuthenticated } from '@/lib/adminAuth';
 
 /**
  * GET /api/site-settings
@@ -35,6 +36,9 @@ export async function GET() {
  * Body: Partial<ISiteSettings>
  */
 export async function PUT(request: Request) {
+  if (!(await isAdminAuthenticated())) {
+    return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+  }
   try {
     await dbConnect();
     const body = await request.json();

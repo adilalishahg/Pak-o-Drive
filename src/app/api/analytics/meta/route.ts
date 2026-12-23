@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
 import { MetaAdResult, MetaApiResponse } from '@/types';
+import { isAdminAuthenticated } from '@/lib/adminAuth';
 
 
 // ── Helpers ──
@@ -18,6 +19,9 @@ function getConfidence(days: number): MetaAdResult['estimatedSalesConfidence'] {
 
 // ── GET Handler ──
 export async function GET(request: Request) {
+  if (!(await isAdminAuthenticated())) {
+    return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+  }
   const { searchParams } = new URL(request.url);
   const query = searchParams.get('q') || 'smartwatch';
   const region = process.env.NEXT_PUBLIC_TARGET_REGION || 'PK';

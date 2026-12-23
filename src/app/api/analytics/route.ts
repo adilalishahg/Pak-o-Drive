@@ -4,8 +4,12 @@ import {
   trackAnalyticsInteraction,
   trackAnalyticsInteractionsBatch,
 } from '@/lib/analytics/analyticsService';
+import { isAdminAuthenticated } from '@/lib/adminAuth';
 
 export async function GET(request: Request) {
+  if (!(await isAdminAuthenticated())) {
+    return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+  }
   try {
     const { searchParams } = new URL(request.url);
     const range = searchParams.get('range') || '7days';

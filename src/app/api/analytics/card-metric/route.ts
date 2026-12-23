@@ -2,8 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import dbConnect from '../../../../lib/mongodb';
 import Order from '../../../../models/Order';
 import Analytics from '../../../../models/Analytics';
+import { isAdminAuthenticated } from '@/lib/adminAuth';
 
 export async function GET(request: NextRequest) {
+  if (!(await isAdminAuthenticated())) {
+    return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+  }
   try {
     await dbConnect();
     const searchParams = request.nextUrl.searchParams;

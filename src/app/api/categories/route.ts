@@ -6,6 +6,7 @@ import { buildCategoryTree, flattenTreeWithIndentation } from '@/lib/categoryTre
 import dbConnect from '../../../lib/mongodb';
 import Category from '../../../models/Category';
 import Product from '../../../models/Product';
+import { isAdminAuthenticated } from '@/lib/adminAuth';
 
 
 
@@ -103,6 +104,9 @@ export async function GET() {
 }
 
 export async function POST(request: Request) {
+  if (!(await isAdminAuthenticated())) {
+    return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+  }
   try {
     await dbConnect();
     const body = await request.json();
