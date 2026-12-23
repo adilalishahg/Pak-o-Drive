@@ -337,8 +337,8 @@ export async function ensureTrendingAudioPoolFresh(): Promise<void> {
 
     // Check if any declared track for this week is missing from disk
     const hasMissingTracks = activePool.some((item) => {
-      const p = path.join(audioDir, item.localFileName);
-      return !fs.existsSync(p) || fs.statSync(p).size < 10000;
+      const p = path.join(/*turbopackIgnore: true*/ audioDir, item.localFileName);
+      return !fs.existsSync(/*turbopackIgnore: true*/ p) || fs.statSync(/*turbopackIgnore: true*/ p).size < 10000;
     });
 
     if (!isDueForRefresh && !hasMissingTracks) {
@@ -350,8 +350,8 @@ export async function ensureTrendingAudioPoolFresh(): Promise<void> {
     console.log(`🔄 [TrendingAudioService] Weekly refresh triggered for Week #${currentWeek} (pool rotation active)!`);
 
     for (const track of activePool) {
-      const dest = path.join(audioDir, track.localFileName);
-      const existsAndValid = fs.existsSync(dest) && fs.statSync(dest).size > 10000;
+      const dest = path.join(/*turbopackIgnore: true*/ audioDir, track.localFileName);
+      const existsAndValid = fs.existsSync(/*turbopackIgnore: true*/ dest) && fs.statSync(/*turbopackIgnore: true*/ dest).size > 10000;
 
       if (!existsAndValid || isDueForRefresh) {
         try {
@@ -564,10 +564,10 @@ export async function resolveActiveViralAudio(category: ReelCategory): Promise<R
     activePool.find((t) => t.category === 'roads') ||
     activePool[0];
 
-  const localDest = path.join(audioDir, matchedItem.localFileName);
+  const localDest = path.join(/*turbopackIgnore: true*/ audioDir, matchedItem.localFileName);
 
   // Check in writable cache (/tmp/viral_audio_cache or public/audio)
-  if (fs.existsSync(localDest) && fs.statSync(localDest).size > 10000) {
+  if (fs.existsSync(/*turbopackIgnore: true*/ localDest) && fs.statSync(/*turbopackIgnore: true*/ localDest).size > 10000) {
     return {
       localPath: localDest,
       fileName: matchedItem.localFileName,
@@ -632,17 +632,17 @@ export function getActiveViralAudioForCategory(category: ReelCategory): string {
 
   const match = activePool.find((t) => t.category === category);
   if (match) {
-    const tmpPath = path.join(audioDir, match.localFileName);
-    if (fs.existsSync(tmpPath)) return tmpPath;
-    const repoPath = path.resolve(process.cwd(), 'public/audio', match.localFileName);
-    if (fs.existsSync(repoPath)) return repoPath;
+    const tmpPath = path.join(/*turbopackIgnore: true*/ audioDir, match.localFileName);
+    if (fs.existsSync(/*turbopackIgnore: true*/ tmpPath)) return tmpPath;
+    const repoPath = path.resolve(/*turbopackIgnore: true*/ process.cwd(), 'public/audio', match.localFileName);
+    if (fs.existsSync(/*turbopackIgnore: true*/ repoPath)) return repoPath;
   }
 
   for (const t of activePool) {
-    const tmpPath = path.join(audioDir, t.localFileName);
-    if (fs.existsSync(tmpPath)) return tmpPath;
-    const repoPath = path.resolve(process.cwd(), 'public/audio', t.localFileName);
-    if (fs.existsSync(repoPath)) return repoPath;
+    const tmpPath = path.join(/*turbopackIgnore: true*/ audioDir, t.localFileName);
+    if (fs.existsSync(/*turbopackIgnore: true*/ tmpPath)) return tmpPath;
+    const repoPath = path.resolve(/*turbopackIgnore: true*/ process.cwd(), 'public/audio', t.localFileName);
+    if (fs.existsSync(/*turbopackIgnore: true*/ repoPath)) return repoPath;
   }
 
   return path.resolve(process.cwd(), 'public/audio/aesthetic-lofi-trending.mp3');

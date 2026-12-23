@@ -78,7 +78,7 @@ export function toBase64Image(relativePath: string): string {
   try {
     const fullPath = path.isAbsolute(relativePath)
       ? relativePath
-      : path.join(process.cwd(), relativePath);
+      : path.join(/*turbopackIgnore: true*/ process.cwd(), relativePath);
     if (!fs.existsSync(fullPath)) return '';
     const ext = path.extname(fullPath).toLowerCase();
     const mime = ext === '.png' ? 'image/png' : ext === '.webp' ? 'image/webp' : 'image/jpeg';

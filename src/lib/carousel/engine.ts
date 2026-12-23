@@ -54,11 +54,11 @@ export function getFontPaths(): { fontDirs: string[]; fontFiles: string[] } {
   const requiredFiles = ['Inter-Bold.ttf', 'Inter-Regular.ttf', 'FiraCode-SemiBold.ttf'];
 
   for (const dir of searchDirs) {
-    if (fs.existsSync(dir)) {
+    if (fs.existsSync(/*turbopackIgnore: true*/ dir)) {
       fontDirs.push(dir);
       for (const f of requiredFiles) {
-        const fullPath = path.join(dir, f);
-        if (fs.existsSync(fullPath) && !fontFiles.includes(fullPath)) {
+        const fullPath = path.join(/*turbopackIgnore: true*/ dir, f);
+        if (fs.existsSync(/*turbopackIgnore: true*/ fullPath) && !fontFiles.includes(fullPath)) {
           fontFiles.push(fullPath);
         }
       }

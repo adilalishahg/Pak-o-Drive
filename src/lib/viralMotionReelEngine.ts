@@ -19,7 +19,7 @@ export function getFfmpegPath(): string {
     const ffmpegInstaller = eval('require')('@ffmpeg-installer/ffmpeg');
     const origPath = ffmpegInstaller.path || 'ffmpeg';
 
-    if (process.platform === 'linux' && origPath && fs.existsSync(origPath)) {
+    if (process.platform === 'linux' && origPath && fs.existsSync(/*turbopackIgnore: true*/ origPath)) {
       const tmpFfmpeg = path.join(os.tmpdir(), 'ffmpeg');
       try {
         if (!fs.existsSync(tmpFfmpeg)) {
@@ -48,7 +48,7 @@ export function isFfmpegAvailable(): boolean {
       _ffmpegAvailableCache = false;
       return false;
     }
-    if (ffmpegBin && ffmpegBin !== 'ffmpeg' && fs.existsSync(ffmpegBin)) {
+    if (ffmpegBin && ffmpegBin !== 'ffmpeg' && fs.existsSync(/*turbopackIgnore: true*/ ffmpegBin)) {
       _ffmpegAvailableCache = true;
       return true;
     }
@@ -631,7 +631,7 @@ export async function generateViralMotionReel(options?: ViralMotionReelOptions):
   } else {
     try {
       execSync(cmd, { stdio: 'pipe' });
-      if (fs.existsSync(absOutput) && fs.statSync(absOutput).size > 1000) {
+      if (fs.existsSync(/*turbopackIgnore: true*/ absOutput) && fs.statSync(/*turbopackIgnore: true*/ absOutput).size > 1000) {
         isBurnedWithFfmpeg = true;
         console.log(`✓ [ViralMotionReel] Video rendered successfully with FFmpeg overlay: ${absOutput}`);
       } else {
