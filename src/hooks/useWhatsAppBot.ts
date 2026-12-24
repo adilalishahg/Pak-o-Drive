@@ -89,7 +89,7 @@ export function useWhatsAppBot() {
   useEffect(() => {
     if (botState.status === 'CONNECTING' || botState.status === 'QR_READY') {
       const timer = setInterval(() => {
-        fetchBotStatus();
+        if (!document.hidden) fetchBotStatus();
       }, 3500);
       return () => clearInterval(timer);
     }

@@ -85,5 +85,7 @@ ProductSchema.index({ isFeatured: 1, createdAt: -1 });
 ProductSchema.index({ isTopSelling: 1, createdAt: -1 });
 ProductSchema.index({ isNewArrival: 1, createdAt: -1 });
 ProductSchema.index({ createdAt: -1 });
+ProductSchema.index({ createdAt: -1, _id: -1 });
+ProductSchema.index({ category: 1, createdAt: -1, _id: -1 });
 
 export default mongoose.models.Product || mongoose.model<IProductDocument>('Product', ProductSchema);

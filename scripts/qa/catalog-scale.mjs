@@ -17,6 +17,7 @@ try {
   await mongoose.connect(uri);
   const coll = mongoose.connection.db.collection('products');
   await coll.createIndex({createdAt:-1});
+  await (await import('../ensure-catalog-indexes.mjs')).ensureCatalogIndexes(coll);
   await fetch(base).then(()=>{throw Error('port busy')},()=>{});
   app = spawn(process.execPath,['node_modules/next/dist/bin/next','start','-H','127.0.0.1','-p','3578'],{
     env:{...process.env,MONGODB_URI:uri,DISABLE_CRON_JOBS:'true'},stdio:'ignore'});
@@ -34,6 +35,17 @@ try {
     }
   }
   console.log('12 disabled cron checks passed');
+  const sid='web_'+'a'.repeat(32);
+  await mongoose.connection.db.collection('webchatsessions').insertOne({
+    sessionId:sid, messages:['visitor','bot','agent','agent'].map((sender,i)=>({id:String(i),sender,text:'test'+i}))
+  });
+  for (const [cursor,expected] of [['',['2','3']],['2',['3']],['3',[]],['unknown',['2','3']]]) {
+    const res = await fetch(base+'/api/chat/sync',{headers:{'X-Chat-Session':sid,'X-Last-Reply':cursor}});
+    assert.equal(res.status,200);
+    assert.match(res.headers.get('cache-control'),/no-store/);
+    assert.deepEqual((await res.json()).messages.map(m=>m.id),expected);
+  }
+  console.log('Private chat incremental sync passed');
   let count=0;
   for(const size of [1000,5000,10000]){
     await coll.insertMany(Array.from({length:size-count},(_,j)=>{
@@ -59,6 +71,12 @@ try {
     assert.equal(search.rows[0].price,25);
     console.log({size,firstMs:first.ms,lastMs:last.ms,searchMs:search.ms,gzipBytes:first.bytes});
   }
+  for (const filter of [{},{category:'test'}]) {
+    const plan=await coll.find(filter).sort({createdAt:-1,_id:-1}).limit(24).explain('executionStats');
+    assert.ok(plan.executionStats.totalKeysExamined > 0 && plan.executionStats.totalKeysExamined <= 25);
+    assert.equal(plan.executionStats.nReturned,24);
+  }
+  console.log('Indexed catalog and category sort passed');
   const { chromium } = qa('@playwright/test');
   const browser = await chromium.launch({channel:'msedge'});
   try {
