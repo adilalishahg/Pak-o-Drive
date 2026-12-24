@@ -8,8 +8,12 @@ import { fireConversionEvent } from '../../../utils/conversionApi';
 import { sendAdminOrderNotification } from '../../../lib/whatsappNotification';
 import { checkRateLimit } from '@/lib/rateLimiter';
 import { calculateDeliveryFee } from '@/lib/shippingRates';
+import { isAdminAuthenticated } from '@/lib/adminAuth';
 
 export async function GET(request: Request) {
+  if (!(await isAdminAuthenticated())) {
+    return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+  }
   try {
     await dbConnect();
     const { searchParams } = new URL(request.url);
@@ -56,7 +60,7 @@ export async function GET(request: Request) {
     });
   } catch (error: any) {
     console.error('Error fetching orders API:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: 'Order request failed' }, { status: 500 });
   }
 }
 
@@ -105,6 +109,10 @@ export async function POST(request: Request) {
       );
     }
 
+    if (items.length > 100 || items.some(item => !Number.isSafeInteger(item?.quantity) ||
+        item.quantity < 1 || item.quantity > 10000 || typeof item.productId !== 'string' || !item.productId.trim())) {
+      return NextResponse.json({success:false, error:'Invalid cart item or quantity.'}, {status:400});
+    }
     // 2. Idempotency & Double-Click Guard:
     // Check if an identical order was placed by this phone within the last 20 seconds
     const cleanPhone = customerDetails.phone.trim();
@@ -118,7 +126,7 @@ export async function POST(request: Request) {
         success: true,
         message: 'Order already processed!',
         orderId: recentDuplicate._id.toString(),
-        data: recentDuplicate,
+        data: { totalAmount: recentDuplicate.totalAmount },
       });
     }
 
@@ -126,7 +134,7 @@ export async function POST(request: Request) {
     const resolvedItems = [];
     let calculatedTotal = 0;
     const stockDecrementsToRollback: { productId: string; variantId?: string; quantity: number }[] = [];
-
+    try {
     for (const cartItem of items) {
       // Check if item is a promotional Campaign Offer / Bundle
       const isBundle =
@@ -204,7 +212,6 @@ export async function POST(request: Request) {
       // Check stock before atomic operation
       if (stockLimit >= 0 && stockLimit < cartItem.quantity) {
         // Rollback any earlier decremented items in this transaction
-        await rollbackStock(stockDecrementsToRollback);
         return NextResponse.json(
           {
             success: false,
@@ -220,8 +227,7 @@ export async function POST(request: Request) {
           const updated = await Product.findOneAndUpdate(
             {
               _id: dbProduct._id,
-              'variants._id': matchedVariant._id,
-              'variants.stock': { $gte: cartItem.quantity },
+              variants: { $elemMatch: { _id: matchedVariant._id, stock: { $gte: cartItem.quantity } } },
             },
             {
               $inc: { 'variants.$.stock': -cartItem.quantity },
@@ -230,7 +236,6 @@ export async function POST(request: Request) {
           );
 
           if (!updated) {
-            await rollbackStock(stockDecrementsToRollback);
             return NextResponse.json(
               {
                 success: false,
@@ -258,7 +263,6 @@ export async function POST(request: Request) {
           );
 
           if (!updated) {
-            await rollbackStock(stockDecrementsToRollback);
             return NextResponse.json(
               {
                 success: false,
@@ -315,6 +319,7 @@ export async function POST(request: Request) {
     });
 
     const savedOrder = await order.save();
+    stockDecrementsToRollback.length = 0;
 
     // 6. Asynchronous WhatsApp Admin Order Notification
     void sendAdminOrderNotification(savedOrder).catch((waErr) => {
@@ -345,9 +350,12 @@ export async function POST(request: Request) {
       orderId: savedOrder._id.toString(),
       data: savedOrder,
     });
+    } finally {
+      if (stockDecrementsToRollback.length) await rollbackStock(stockDecrementsToRollback);
+    }
   } catch (error: any) {
     console.error('Error creating order:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: 'Order request failed' }, { status: 500 });
   }
 }
 

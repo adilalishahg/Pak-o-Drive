@@ -1,3 +1,4 @@
+import { checkRateLimit } from '@/lib/rateLimiter';
 import { NextResponse } from 'next/server';
 import {
   ADMIN_SESSION_COOKIE,
@@ -19,6 +20,8 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
+    const quota = checkRateLimit(request, {limit: 10, windowMs: 60000, keyPrefix:'admin_login'});
+    if (!quota.success) return NextResponse.json({success:false}, {status:429,headers:{'Retry-After':String(quota.reset)}});
     const body = await request.json().catch(() => ({}));
     const username = String(body?.username ?? '');
     const password = String(body?.password ?? '');

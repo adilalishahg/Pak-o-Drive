@@ -3,11 +3,15 @@ import dbConnect from '../../../../../lib/mongodb';
 import Order from '../../../../../models/Order';
 import { bookCourierParcel } from '../../../../../lib/couriers';
 import { CourierProvider } from '../../../../../lib/couriers/types';
+import { isAdminAuthenticated } from '@/lib/adminAuth';
 
 export async function POST(
   req: NextRequest,
   { params }: { params: Promise<{ id: string }> }
 ) {
+  if (!(await isAdminAuthenticated())) {
+    return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+  }
   try {
     await dbConnect();
     const { id } = await params;

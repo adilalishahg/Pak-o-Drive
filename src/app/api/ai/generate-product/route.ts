@@ -1,6 +1,10 @@
 import { NextResponse } from 'next/server';
+import { isAdminAuthenticated } from '@/lib/adminAuth';
 
 export async function POST(request: Request) {
+  if (!(await isAdminAuthenticated())) {
+    return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+  }
   try {
     const { title, category } = await request.json();
 

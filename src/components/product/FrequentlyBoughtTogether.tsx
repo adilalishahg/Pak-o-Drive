@@ -26,7 +26,7 @@ export const FrequentlyBoughtTogether: React.FC<FrequentlyBoughtTogetherProps> =
 
   return (
     <div
-      className="pd-card p-3 p-lg-4 mt-3"
+      className="pd-card p-3 p-lg-4"
       style={{
         background: 'linear-gradient(180deg, #fff 0%, #fffbf7 100%)',
         borderRadius: '12px',

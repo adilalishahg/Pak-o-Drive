@@ -2,8 +2,12 @@ import { NextRequest, NextResponse } from 'next/server';
 import dbConnect from '@/lib/mongodb';
 import WhatsAppBotStatus from '@/models/WhatsAppBotStatus';
 import WhatsAppBotManager from '@/lib/whatsappBot/engine';
+import { isAdminAuthenticated } from '@/lib/adminAuth';
 
 export async function GET() {
+  if (!(await isAdminAuthenticated())) {
+    return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+  }
   try {
     await dbConnect();
     const daemonStatus = await WhatsAppBotStatus.findOne().sort({ updatedAt: -1 }).lean();
@@ -41,6 +45,9 @@ export async function GET() {
 
 
 export async function POST(req: NextRequest) {
+  if (!(await isAdminAuthenticated())) {
+    return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+  }
   try {
     const body = await req.json().catch(() => ({}));
     const action = body.action || 'start';

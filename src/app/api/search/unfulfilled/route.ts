@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { isAdminAuthenticated } from '@/lib/adminAuth';
 
 interface UnfulfilledLog {
   query: string;
@@ -51,6 +52,9 @@ export async function POST(request: Request) {
 }
 
 export async function GET() {
+  if (!(await isAdminAuthenticated())) {
+    return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+  }
   return NextResponse.json({
     success: true,
     total: unfulfilledSearches.length,

@@ -8,10 +8,12 @@ export const maxDuration = 300; // 300s (5m) timeout for AI generation, PDF comp
 // Cache-bust: 2026-09-11T23:30:00Z - 504 Gateway Timeout fix: expanded maxDuration to 300s + AI latency optimization
 
 export async function GET(request: Request) {
+  if (process.env.DISABLE_CRON_JOBS === 'true') return Response.json({ disabled: true }, { status: 503 });
   return handleSocialPost(request);
 }
 
 export async function POST(request: Request) {
+  if (process.env.DISABLE_CRON_JOBS === 'true') return Response.json({ disabled: true }, { status: 503 });
   return handleSocialPost(request);
 }
 

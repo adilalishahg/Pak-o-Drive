@@ -5,10 +5,12 @@ export const dynamic = 'force-dynamic';
 export const maxDuration = 300; // 5-minute maximum duration for full video synthesis & Meta queue
 
 export async function GET(request: Request) {
+  if (process.env.DISABLE_CRON_JOBS === 'true') return Response.json({ disabled: true }, { status: 503 });
   return handleInstagramReelPost(request);
 }
 
 export async function POST(request: Request) {
+  if (process.env.DISABLE_CRON_JOBS === 'true') return Response.json({ disabled: true }, { status: 503 });
   return handleInstagramReelPost(request);
 }
 

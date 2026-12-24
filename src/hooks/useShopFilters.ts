@@ -5,10 +5,15 @@ import { useSearchParams } from 'next/navigation';
 import { IProduct } from '@/types';
 
 export interface ShopFiltersHookOptions {
+  initialTotal: number;
   initialProducts: IProduct[];
 }
 
 export interface ShopFiltersHookReturn {
+  total: number;
+  page: number;
+  go: (n: number) => void;
+  error: boolean;
   products: IProduct[];
   sortedProducts: IProduct[];
   loading: boolean;
@@ -32,7 +37,7 @@ export interface ShopFiltersHookReturn {
   hasFilters: boolean;
 }
 
-export function useShopFilters({ initialProducts }: ShopFiltersHookOptions): ShopFiltersHookReturn {
+export function useShopFilters({ initialProducts, initialTotal }: ShopFiltersHookOptions): ShopFiltersHookReturn {
   const searchParams = useSearchParams();
 
   const initialCat = searchParams.get('category');
@@ -58,35 +63,52 @@ export function useShopFilters({ initialProducts }: ShopFiltersHookOptions): Sho
     setKeywords(s || '');
   }, [searchParams]);
 
-  /* Fetch filtered products when user changes filters */
+  const filters = new URLSearchParams({ view: 'cards', limit: '24' });
+  if (selectedCategory) filters.set('category', selectedCategory);
+  if (searchQuery) filters.set('search', searchQuery);
+  if (priceRange.min > 0) filters.set('minPrice', String(priceRange.min));
+  if (priceRange.max < 150000) filters.set('maxPrice', String(priceRange.max));
+  if (selectedRating) filters.set('rating', String(selectedRating));
+  if (sortBy !== 'default') filters.set('sort', sortBy);
+  const key = filters.toString();
+  const [position, setPosition] = useState({ key, page: 1 });
+  const [total, setTotal] = useState(initialTotal);
+  const [error, setError] = useState(false);
+  const page = position.key === key ? position.page : 1;
+  const go = (page: number) => setPosition({key, page});
+
   useEffect(() => {
-    // If default state, keep initialProducts
-    if (!selectedCategory && !searchQuery && priceRange.min === 0 && priceRange.max === 150000 && !selectedRating) {
+    if (position.key !== key) setPosition({ key, page: 1 });
+    setError(false);
+    if (page === 1 && key === 'view=cards&limit=24' && initialTotal >= 0) {
       setProducts(initialProducts);
+      setTotal(initialTotal);
       setLoading(false);
       return;
     }
-
-    let isMounted = true;
-    (async () => {
+    const controller = new AbortController();
+    const { signal } = controller;
+    setLoading(true);
+    const timer = setTimeout(async () => {
       try {
-        setLoading(true);
-        let url = '/api/products?';
-        if (selectedCategory) url += `category=${encodeURIComponent(selectedCategory)}&`;
-        if (searchQuery) url += `search=${encodeURIComponent(searchQuery)}&`;
-        if (priceRange.min > 0) url += `minPrice=${priceRange.min}&`;
-        if (priceRange.max < 150000) url += `maxPrice=${priceRange.max}&`;
-        if (selectedRating) url += `rating=${selectedRating}&`;
-        url = url.replace(/[&?]$/, '');
-        const res = await fetch(url);
+        const res = await fetch('/api/products?' + key + '&page=' + page, { signal });
         const data = await res.json();
-        if (isMounted && data.success) setProducts(data.data);
-      } catch { }
-      finally { if (isMounted) setLoading(false); }
-    })();
-
-    return () => { isMounted = false; };
-  }, [selectedCategory, searchQuery, priceRange, selectedRating, initialProducts]);
+        if (!res.ok || !data.success) throw Error();
+        if (signal.aborted) return;
+        if (page > Math.max(1, data.pagination.pages)) {
+          setPosition({key, page: Math.max(1, data.pagination.pages)});
+          return;
+        }
+        setProducts(data.data);
+        setTotal(data.pagination.total);
+      } catch {
+        if (!signal.aborted) setError(true);
+      } finally {
+        if (!signal.aborted) setLoading(false);
+      }
+    }, 180);
+    return () => { clearTimeout(timer); controller.abort(); };
+  }, [key, page, position, initialProducts, initialTotal]);
 
   const handleReset = () => {
     setSelectedCategory(null);
@@ -106,9 +128,10 @@ export function useShopFilters({ initialProducts }: ShopFiltersHookOptions): Sho
     });
   }, [products, sortBy]);
 
-  const hasFilters = !!(selectedCategory || selectedRating || priceRange.max < 150000 || searchQuery);
+  const hasFilters = !!(selectedCategory || selectedRating || priceRange.min > 0 || priceRange.max < 150000 || searchQuery);
 
   return {
+    total, page, go, error,
     products,
     sortedProducts,
     loading,

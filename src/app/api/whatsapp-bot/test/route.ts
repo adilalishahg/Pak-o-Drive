@@ -3,8 +3,12 @@ import dbConnect from '@/lib/mongodb';
 import WhatsAppRule from '@/models/WhatsAppRule';
 import WhatsAppBotManager from '@/lib/whatsappBot/engine';
 import { classifyMessageIntent, generateGeminiStoreResponse } from '@/lib/geminiAssistant';
+import { isAdminAuthenticated } from '@/lib/adminAuth';
 
 export async function POST(req: NextRequest) {
+  if (!(await isAdminAuthenticated())) {
+    return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+  }
   try {
     await dbConnect();
     const body = await req.json().catch(() => ({}));
@@ -65,6 +69,6 @@ export async function POST(req: NextRequest) {
 
   } catch (err: any) {
     console.error('[WhatsAppTestRouteError]:', err);
-    return NextResponse.json({ success: false, error: err.message, stack: err.stack }, { status: 500 });
+    return NextResponse.json({ success: false, error: 'Failed to simulate WhatsApp reply.' }, { status: 500 });
   }
 }

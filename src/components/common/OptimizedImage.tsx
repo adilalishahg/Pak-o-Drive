@@ -18,8 +18,8 @@ export const cloudinaryLoader = ({ src, width, quality }: { src: string; width: 
     return src;
   }
 
-  // q_auto:good applies intelligent perceptual compression for 40-70% lighter payloads
-  const qParam = quality ? `q_${quality}` : 'q_auto:good';
+  // Use smaller encodings for thumbnails. Keep the original quality for detail views.
+  const qParam = quality ? `q_${quality}` : width <= 640 ? 'q_auto:eco' : 'q_auto:good';
   // f_auto auto-serves AVIF (or WebP fallback), dpr_auto handles retina screens
   const transformations = `f_auto,${qParam},c_limit,w_${width || 800},fl_immutable_cache`;
 
@@ -27,12 +27,8 @@ export const cloudinaryLoader = ({ src, width, quality }: { src: string; width: 
   const uploadIndex = src.indexOf('/upload/');
   if (uploadIndex !== -1) {
     const prefix = src.substring(0, uploadIndex + 8);
-    let suffix = src.substring(uploadIndex + 8);
-    // Strip any pre-existing Cloudinary transformations
-    suffix = suffix.replace(/^(?:[a-z_]+[,/])*(?:v\d+\/)?/, (match) => {
-      const versionMatch = match.match(/(v\d+\/)/);
-      return versionMatch ? versionMatch[1] : '';
-    });
+    const suffix = src.substring(uploadIndex + 8);
+    if (suffix.startsWith('s--')) return src;
     return `${prefix}${transformations}/${suffix}`;
   }
 

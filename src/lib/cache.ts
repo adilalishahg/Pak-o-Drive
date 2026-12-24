@@ -168,6 +168,17 @@ export const getCachedHomeProducts = unstable_cache(
   { revalidate: 120, tags: ['products'] }
 );
 
+export const getShopStart = unstable_cache(async () => {
+  await dbConnect();
+  const [items, total] = await Promise.all([
+    Product.find({}).select(shopProjection).sort({ createdAt: -1, _id: -1 }).limit(24).lean(),
+    Product.countDocuments({})
+  ]);
+  return { items: JSON.parse(JSON.stringify(items)), total };
+}, ['shop-first-v1'], { revalidate: 120, tags: ['products'] });
+
+export const shopProjection = 'name price originalPrice category subcategory image rating reviewsCount isFeatured isTopSelling isNewArrival stock slug heroText createdAt';
+
 export const getCachedAllProducts = unstable_cache(
   async () => {
     try {

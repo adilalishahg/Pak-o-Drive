@@ -1,9 +1,13 @@
 import { NextResponse } from 'next/server';
 import { TikTokPostResult, TikTokApiResponse } from '@/types';
+import { isAdminAuthenticated } from '@/lib/adminAuth';
 
 
 // ── GET Handler ──
 export async function GET(request: Request) {
+  if (!(await isAdminAuthenticated())) {
+    return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+  }
   try {
     const { searchParams } = new URL(request.url);
     const query = searchParams.get('q') || 'smartwatch';

@@ -18,10 +18,12 @@ export const maxDuration = 60; // Up to 60s for full AI database scan
  * - Auto-purges cache so changes are immediately live on the storefront.
  */
 export async function GET(request: Request) {
+  if (process.env.DISABLE_CRON_JOBS === 'true') return Response.json({ disabled: true }, { status: 503 });
   return handleSync(request);
 }
 
 export async function POST(request: Request) {
+  if (process.env.DISABLE_CRON_JOBS === 'true') return Response.json({ disabled: true }, { status: 503 });
   return handleSync(request);
 }
 

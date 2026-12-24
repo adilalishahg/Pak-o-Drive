@@ -1,6 +1,7 @@
 import { NextRequest, NextResponse } from 'next/server';
 import dbConnect from '@/lib/mongodb';
 import Order from '@/models/Order';
+import { isAdminAuthenticated } from '@/lib/adminAuth';
 
 function normalizePhone(phone: string): string {
   const digits = phone.replace(/\D/g, '');
@@ -10,6 +11,10 @@ function normalizePhone(phone: string): string {
 }
 
 export async function GET(req: NextRequest) {
+  // Prevent unauthenticated phone-to-address PII enumeration.
+  if (!(await isAdminAuthenticated())) {
+    return NextResponse.json({ success: false, found: false, error: 'Unauthorized' }, { status: 401 });
+  }
   try {
     const { searchParams } = new URL(req.url);
     const rawPhone = (searchParams.get('phone') || '').trim();

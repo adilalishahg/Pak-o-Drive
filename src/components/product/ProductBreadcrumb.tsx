@@ -8,8 +8,8 @@ export interface ProductBreadcrumbProps {
 
 export function ProductBreadcrumb({ category, productName }: ProductBreadcrumbProps) {
   return (
-    <div style={{ background: '#fff', borderBottom: '1px solid #eee', padding: '8px 0' }}>
-      <div className="container-fluid px-3">
+    <div style={{ background: '#fff', borderBottom: '1px solid #e2e8f0', padding: '10px 0' }}>
+      <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8">
         <nav aria-label="breadcrumb">
           <ol className="breadcrumb mb-0" style={{ fontSize: '0.75rem', flexWrap: 'nowrap', overflow: 'hidden' }}>
             <li className="breadcrumb-item flex-shrink-0">

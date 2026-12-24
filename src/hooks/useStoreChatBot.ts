@@ -50,6 +50,7 @@ export function useStoreChatBot() {
   const [showPromptBadge, setShowPromptBadge] = useState(false);
   const [isAgentLive, setIsAgentLive] = useState(false);
   const [shortCode, setShortCode] = useState<string>('');
+  const lastReply = useRef('');
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
 
   const whatsappNumber = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || '+923185205667';
@@ -60,8 +61,8 @@ export function useStoreChatBot() {
   const getSessionId = useCallback(() => {
     if (typeof window === 'undefined') return 'session_default';
     let sId = sessionStorage.getItem(SESSION_ID_KEY);
-    if (!sId) {
-      sId = 'web_' + Math.random().toString(36).substring(2, 9) + '_' + Date.now();
+    if (!sId || !/^web_[a-f0-9]{32}$/.test(sId)) {
+      sId = 'web_' + crypto.randomUUID().replaceAll('-', '');
       sessionStorage.setItem(SESSION_ID_KEY, sId);
     }
     return sId;
@@ -132,7 +133,7 @@ export function useStoreChatBot() {
 
     const sId = getSessionId();
     const ACTIVE_AGENT_INTERVAL_MS = 4000;
-    const IDLE_NO_AGENT_INTERVAL_MS = 15000;
+    const IDLE_NO_AGENT_INTERVAL_MS = 25000;
     const MAX_BACKOFF_MS = 60000;
     const IDLE_TIMEOUT_MS = 180000; // Pause polling after 3 minutes of inactivity
 
@@ -167,7 +168,8 @@ export function useStoreChatBot() {
       controller = new AbortController();
 
       try {
-        const res = await fetch(`/api/chat/sync?sessionId=${encodeURIComponent(sId)}`, {
+        const res = await fetch('/api/chat/sync', {
+          headers: { 'X-Chat-Session': sId, 'X-Last-Reply': lastReply.current },
           signal: controller.signal,
           cache: 'no-store',
         });
@@ -181,6 +183,8 @@ export function useStoreChatBot() {
 
           const incomingAgentMsgs = data.messages.filter((m: any) => m.sender === 'agent');
           if (incomingAgentMsgs.length > 0) {
+            const cursor = incomingAgentMsgs[incomingAgentMsgs.length - 1].id;
+            if (typeof cursor === 'string' && /^[a-zA-Z0-9_.:-]{1,128}$/.test(cursor)) lastReply.current = cursor;
             setMessages((prev) => {
               const existingIds = new Set(prev.map((p) => p.id));
               const existingTexts = new Set(prev.map((p) => (p.text || '').trim()));

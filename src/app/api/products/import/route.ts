@@ -1,3 +1,4 @@
+import { isAdminAuthenticated } from '@/lib/adminAuth';
 import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { purgeCacheTags } from '@/lib/cache';
@@ -111,6 +112,7 @@ async function resolveAndEnsureCategories(
  * Bulk imports products from a JSON array with auto category & subcategory creation.
  */
 export async function POST(request: Request) {
+  if (!(await isAdminAuthenticated())) return Response.json({ success: false }, { status: 401 });
   try {
     await dbConnect();
     const body = await request.json();

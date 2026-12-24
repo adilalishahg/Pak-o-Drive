@@ -48,6 +48,9 @@ export function OrderSearchCard({
       </div>
 
       <form onSubmit={onSubmit}>
+        <label className="w-100 mb-3">Order number
+          <input name="code" required className="form-control" placeholder="e.g. 57596A3D" maxLength={9} pattern="#?[A-Fa-f0-9]{8}" />
+        </label>
         {/* Toggle Email / Phone without repetition */}
         <div className="d-flex gap-2 justify-content-center mb-4">
           {SEARCH_TABS.map((tab) => {

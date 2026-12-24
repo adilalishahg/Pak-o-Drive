@@ -5,8 +5,12 @@ import { Resend } from 'resend';
 import { getWelcomeEmailHtml } from '../../../lib/emails/welcomeTemplate';
 import SiteInfo from '../../../models/SiteInfo';
 import { checkRateLimit } from '@/lib/rateLimiter';
+import { isAdminAuthenticated } from '@/lib/adminAuth';
 
 export async function GET(request: Request) {
+  if (!(await isAdminAuthenticated())) {
+    return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+  }
   try {
     await dbConnect();
     const { searchParams } = new URL(request.url);
@@ -163,6 +167,9 @@ export async function POST(request: Request) {
 }
 
 export async function DELETE(request: Request) {
+  if (!(await isAdminAuthenticated())) {
+    return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+  }
   try {
     await dbConnect();
     const { searchParams } = new URL(request.url);

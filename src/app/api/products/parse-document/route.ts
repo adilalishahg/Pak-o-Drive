@@ -1,7 +1,9 @@
+import { isAdminAuthenticated } from '@/lib/adminAuth';
 import { NextResponse } from 'next/server';
 import mammoth from 'mammoth';
 
 export async function POST(request: Request) {
+  if (!(await isAdminAuthenticated())) return Response.json({ success: false }, { status: 401 });
   try {
     const formData = await request.formData();
     const file = formData.get('file') as File | null;
