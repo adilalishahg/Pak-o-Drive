@@ -30,5 +30,5 @@
     ".next/dev/types/**/*.ts",
     "**/*.mts"
   ],
-  "exclude": ["node_modules", "desktop", "desktop/dist-package", "admin_UI"]
+  "exclude": ["node_modules", "desktop", "desktop/dist-package", "admin_UI", "tests", "vitest.config.ts"]
 }

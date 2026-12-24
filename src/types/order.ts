@@ -18,6 +18,7 @@ export interface IOrderItem {
   productId: string;
   name: string;
   price: number;
+  unitPrice?: number;
   quantity: number;
   image: string;
   variantName?: string;
