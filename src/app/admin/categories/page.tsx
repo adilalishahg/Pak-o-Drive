@@ -28,6 +28,18 @@ export default function AdminCategoriesPage() {
     setImage,
     parentCategory,
     setParentCategory,
+    description,
+    setDescription,
+    primaryKeyword,
+    setPrimaryKeyword,
+    seoTitle,
+    setSeoTitle,
+    seoDescription,
+    setSeoDescription,
+    imageAlt,
+    setImageAlt,
+    seoNoIndex,
+    setSeoNoIndex,
     uploading,
     loading,
     saving,
@@ -556,6 +568,75 @@ export default function AdminCategoriesPage() {
                   className="form-control rounded-3"
                   placeholder="e.g. /img/custom-cat.png"
                 />
+              </div>
+
+              {/* Category SEO Section */}
+              <div className="border-top pt-3 mt-3 mb-3">
+                <div className="small fw-bold text-secondary mb-2">
+                  <i className="fas fa-search me-1 text-primary" /> Category SEO &amp; Discovery
+                </div>
+                <div className="mb-2">
+                  <label className="form-label text-muted small fw-semibold mb-1">Category Description</label>
+                  <textarea
+                    rows={2}
+                    value={description}
+                    onChange={(e) => setDescription(e.target.value)}
+                    className="form-control form-control-sm rounded-3"
+                    placeholder="Helpful customer-facing intro (auto-generated if empty)"
+                  />
+                </div>
+                <div className="mb-2">
+                  <label className="form-label text-muted small fw-semibold mb-1">Primary Keyword</label>
+                  <input
+                    type="text"
+                    value={primaryKeyword}
+                    onChange={(e) => setPrimaryKeyword(e.target.value)}
+                    className="form-control form-control-sm rounded-3"
+                    placeholder="e.g. car perfume in Pakistan"
+                  />
+                </div>
+                <div className="mb-2">
+                  <label className="form-label text-muted small fw-semibold mb-1">SEO Title</label>
+                  <input
+                    type="text"
+                    value={seoTitle}
+                    onChange={(e) => setSeoTitle(e.target.value)}
+                    className="form-control form-control-sm rounded-3"
+                    placeholder="Leave blank for auto-generated title"
+                  />
+                </div>
+                <div className="mb-2">
+                  <label className="form-label text-muted small fw-semibold mb-1">Meta Description</label>
+                  <textarea
+                    rows={2}
+                    value={seoDescription}
+                    onChange={(e) => setSeoDescription(e.target.value)}
+                    className="form-control form-control-sm rounded-3"
+                    placeholder="120–160 chars summary (auto-generated if empty)"
+                  />
+                </div>
+                <div className="mb-2">
+                  <label className="form-label text-muted small fw-semibold mb-1">Image Alt Text</label>
+                  <input
+                    type="text"
+                    value={imageAlt}
+                    onChange={(e) => setImageAlt(e.target.value)}
+                    className="form-control form-control-sm rounded-3"
+                    placeholder="Describe category image"
+                  />
+                </div>
+                <div className="form-check form-switch mt-2">
+                  <input
+                    id="catSeoIndexToggle"
+                    type="checkbox"
+                    className="form-check-input"
+                    checked={!seoNoIndex}
+                    onChange={(e) => setSeoNoIndex(!e.target.checked)}
+                  />
+                  <label className="form-check-label small" htmlFor="catSeoIndexToggle">
+                    Allow search indexing (non-empty only)
+                  </label>
+                </div>
               </div>
 
               {image && (

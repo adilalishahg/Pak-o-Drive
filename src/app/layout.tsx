@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { Analytics } from '@vercel/analytics/next';
 import { SpeedInsights } from '@vercel/speed-insights/next';
-import { Inter } from 'next/font/google';
+import localFont from 'next/font/local';
 import './bootstrap.min.css';
 import '@fortawesome/fontawesome-free/css/all.min.css';
 import 'bootstrap-icons/font/bootstrap-icons.css';
@@ -18,11 +18,14 @@ export const viewport: Viewport = {
   userScalable: true,
 };
 
-const inter = Inter({
-  subsets: ['latin'],
+const inter = localFont({
+  src: [
+    { path: '../lib/fonts/Inter-Regular.ttf', weight: '300 500', style: 'normal' },
+    { path: '../lib/fonts/Inter-Bold.ttf', weight: '600 800', style: 'normal' },
+  ],
   display: 'swap',
   variable: '--font-inter',
-  weight: ['300', '400', '500', '600', '700', '800'],
+  fallback: ['system-ui', '-apple-system', 'sans-serif'],
 });
 import AnalyticsTracker from '../components/common/AnalyticsTracker';
 import { DynamicThemeProvider } from '../components/common/DynamicThemeProvider';
@@ -30,84 +33,36 @@ import { SiteInfoProvider } from '../components/common/SiteInfoProvider';
 import { WebVitals } from '../components/common/WebVitals';
 import LiveSalesNotification from '../components/common/LiveSalesNotification';
 import { getCachedSiteInfo, getCachedSiteSettings } from '../lib/cache';
+import {
+  BRAND_NAME,
+  CANONICAL_SITE_URL,
+  DEFAULT_HOME_DESCRIPTION,
+  DEFAULT_HOME_TITLE,
+  resolveCanonicalBaseUrl,
+  toAbsoluteUrl,
+} from '../lib/seo/config';
+import { buildOrganizationJsonLd, buildWebSiteJsonLd } from '../lib/seo/structuredData';
 
-const SITE_URL = 'https://www.pakodrive.pk';
-const SITE_NAME = 'PAK-O-DRIVE';
-const SITE_DESC =
-  'Pak-o-Drive (Pak Drive) — Pakistan\'s #1 trusted online automotive accessories, viral car gadgets, LED lights & car care store. Free Nationwide Delivery on 2+ products & Cash On Delivery (COD).';
+const SITE_URL = CANONICAL_SITE_URL;
+const SITE_NAME = BRAND_NAME;
 
 export async function generateMetadata(): Promise<Metadata> {
-  const envUrl = (
-    process.env.NEXT_SITE_URL ||
-    process.env.NEXT_PUBLIC_SITE_URL
-  )?.replace(/\/$/, '');
-  const activeSiteUrl = envUrl && !envUrl.includes('localhost') && !envUrl.includes('127.0.0.1')
-    ? envUrl
-    : (process.env.VERCEL_PROJECT_PRODUCTION_URL
-      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
-      : SITE_URL);
-
-  let siteName = SITE_NAME;
-  let defaultTitle = `Pak-o-Drive™ (PakDrive) | Pakistan's #1 Car Accessories & Auto Gadgets Store`;
-  let description =
-    'Pak-o-Drive (Pak Drive / PakDrive) is Pakistan\'s #1 online store for car accessories, viral automotive gadgets, LED headlights, ambient lighting, solar car perfumes & car care. Fast Cash on Delivery nationwide.';
-  let keywords = [
-    'pakdrive',
-    'pak drive',
-    'pakodrive',
-    'pak o drive',
-    'pakdrives',
-    'pakdriv',
-    'pakdrv',
-    'pakodrive.pk',
-    'pak drive car accessories',
-    'car accessories Pakistan',
-    'viral car gadgets Pakistan',
-    'car gadgets Pakistan',
-    'car LED lights Pakistan',
-    'car perfume Pakistan',
-    'auto accessories Pakistan',
-    'automotive accessories Rawalpindi Islamabad',
-    'online shopping Pakistan',
-    'پاک او ڈرائیو',
-  ];
-  let favicon = '/favicon.ico';
-  let ogImageUrl = `${activeSiteUrl}/api/og/card?type=home`;
+  const activeSiteUrl = resolveCanonicalBaseUrl();
+  const siteName = SITE_NAME;
+  const defaultTitle = DEFAULT_HOME_TITLE;
+  const description = DEFAULT_HOME_DESCRIPTION;
+  let ogImageUrl = `${activeSiteUrl}/icon-192x192.png`;
 
   try {
     const info = await getCachedSiteInfo();
-    if (info) {
-      if (info.siteName) siteName = info.siteName;
-      if (info.seoTitle) {
-        defaultTitle = info.seoTitle;
-      } else if (info.siteName && info.siteTagline) {
-        defaultTitle = `${info.siteName} — ${info.siteTagline}`;
-      }
-      if (info.seoDescription) {
-        description = info.seoDescription;
-      } else if (info.siteTagline) {
-        description = info.siteTagline;
-      }
-      if (info.seoKeywords) {
-        keywords = info.seoKeywords.split(',').map((k: string) => k.trim()).filter(Boolean);
-      }
-      if (Array.isArray(info.brandAliases) && info.brandAliases.length > 0) {
-        keywords = Array.from(new Set([...info.brandAliases, ...keywords]));
-      }
-      if (info.logoImage && !info.logoImage.toLowerCase().endsWith('.svg') && !info.logoImage.includes('carousel')) {
-        ogImageUrl = `${activeSiteUrl}/api/og/card?type=home&image=${encodeURIComponent(info.logoImage)}`;
-      } else {
-        ogImageUrl = `${activeSiteUrl}/api/og/card?type=home`;
-      }
-
-      if (info.favicon) {
-        favicon = info.favicon;
-      }
+    if (info?.logoImage && !info.logoImage.toLowerCase().endsWith('.svg') && !info.logoImage.includes('carousel')) {
+      ogImageUrl = toAbsoluteUrl(info.logoImage, activeSiteUrl);
     }
   } catch (err) {
     console.error('Error generating dynamic layout metadata:', err);
   }
 
+  const googleVerification = process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION?.trim();
 
   return {
     metadataBase: new URL(activeSiteUrl),
@@ -116,7 +71,6 @@ export async function generateMetadata(): Promise<Metadata> {
       template: `%s | ${siteName}`,
     },
     description,
-    keywords,
     authors: [{ name: siteName, url: activeSiteUrl }],
     creator: siteName,
     publisher: siteName,
@@ -138,7 +92,6 @@ export async function generateMetadata(): Promise<Metadata> {
           secureUrl: ogImageUrl,
           width: 1200,
           height: 630,
-          type: 'image/png',
           alt: siteName,
         },
       ],
@@ -148,9 +101,6 @@ export async function generateMetadata(): Promise<Metadata> {
       title: defaultTitle,
       description,
       images: [ogImageUrl],
-    },
-    alternates: {
-      canonical: activeSiteUrl,
     },
     icons: {
       icon: [
@@ -164,14 +114,10 @@ export async function generateMetadata(): Promise<Metadata> {
         { url: '/apple-icon.png', sizes: '180x180', type: 'image/png' },
       ],
     },
-    verification: {
-      google: process.env.NEXT_PUBLIC_GOOGLE_SITE_VERIFICATION || 'google-site-verification-token',
-    },
+    ...(googleVerification ? { verification: { google: googleVerification } } : {}),
     other: {
-      'image_src': ogImageUrl,
       'geo.region': 'PK',
       'geo.placename': 'Pakistan',
-      'target-country': 'PK',
     },
   };
 }
@@ -236,126 +182,8 @@ export default async function RootLayout({
     console.error('Failed to prefetch site settings or info during RootLayout SSR:', err);
   }
 
-  const dynamicAliases = (Array.isArray(initialSiteInfo?.brandAliases) && initialSiteInfo.brandAliases.length > 0)
-    ? initialSiteInfo.brandAliases
-    : [
-      'Pak Drive',
-      'Pak-o-Drive',
-      'PakODrive',
-      'PakDrive',
-      'Pak Drives',
-      'pakdriv',
-      'pakdrv',
-      'Pak Drive Store',
-      'Pak-o-Drive Pakistan',
-      'پاک او ڈرائیو',
-    ];
-
-  const organizationSchema = {
-    '@context': 'https://schema.org',
-    '@type': ['Organization', 'OnlineStore', 'AutoPartsStore'],
-    name: siteName,
-    alternateName: dynamicAliases,
-    url: siteUrl,
-    logo: `${siteUrl}/icon.png`,
-    slogan: initialSiteInfo?.siteTagline || "Pakistan's #1 Car Accessories, Auto Gadgets & LED Lights Store",
-    description:
-      initialSiteInfo?.seoDescription ||
-      "Pakistan's #1 trusted online store for car accessories, viral automotive gadgets, LED headlights, solar perfumes, ambient lights & car care with nationwide Cash On Delivery.",
-    currenciesAccepted: 'PKR',
-    paymentAccepted: 'Cash on Delivery',
-    priceRange: 'PKR',
-    contactPoint: {
-      '@type': 'ContactPoint',
-      telephone: sitePhone,
-      contactType: 'customer service',
-      availableLanguage: ['English', 'Urdu'],
-    },
-    address: {
-      '@type': 'PostalAddress',
-      streetAddress: siteAddress,
-      addressLocality: siteCity,
-      addressCountry: siteCountry,
-    },
-    knowsAbout: [
-      'Car Accessories',
-      'Auto Gadgets',
-      'Automotive Electronics',
-      'Car LED Lights',
-      'Car Perfumes',
-      'Car Care Pakistan',
-      'Cash on Delivery Pakistan',
-    ],
-    sameAs: [
-      siteWhatsapp,
-      'https://www.facebook.com/pakodrive',
-      'https://www.instagram.com/pakodrive',
-    ],
-  };
-
-  const webSiteSchema = {
-    '@context': 'https://schema.org',
-    '@type': 'WebSite',
-    name: siteName,
-    alternateName: dynamicAliases,
-    url: siteUrl,
-    inLanguage: ['en-PK', 'ur-PK'],
-    potentialAction: {
-      '@type': 'SearchAction',
-      target: { '@type': 'EntryPoint', urlTemplate: `${siteUrl}/shop?search={search_term_string}` },
-      'query-input': 'required name=search_term_string',
-    },
-  };
-
-  const dynamicFaqEntities = (Array.isArray(initialSiteInfo?.faqItems) && initialSiteInfo.faqItems.length > 0)
-    ? initialSiteInfo.faqItems.map((item: any) => ({
-        '@type': 'Question',
-        name: item.question,
-        acceptedAnswer: {
-          '@type': 'Answer',
-          text: item.answer,
-        },
-      }))
-    : [
-        {
-          '@type': 'Question',
-          name: 'What is Pak-o-Drive (Pak Drive)?',
-          acceptedAnswer: {
-            '@type': 'Answer',
-            text: "Pak-o-Drive (also known as Pak Drive / PakDrive / PakODrive) is Pakistan's premier online automotive accessories & viral car gadgets store, offering premium car accessories, LED lights, ambient lighting, solar perfumes, and car care with fast Cash on Delivery (COD) nationwide.",
-          },
-        },
-        {
-          '@type': 'Question',
-          name: 'Does Pak-o-Drive offer Cash on Delivery across Pakistan?',
-          acceptedAnswer: {
-            '@type': 'Answer',
-            text: 'Yes, Pak-o-Drive offers Cash on Delivery (COD) nationwide across all Pakistani cities including Karachi, Lahore, Islamabad, Rawalpindi, Faisalabad, Multan, and Peshawar.',
-          },
-        },
-        {
-          '@type': 'Question',
-          name: 'What products does Pak-o-Drive sell?',
-          acceptedAnswer: {
-            '@type': 'Answer',
-            text: 'Pak-o-Drive sells viral car gadgets, LED headlights and fog lights, interior ambient RGB lighting, solar rotating car perfumes, wireless car chargers, high-power car vacuums, and car detailing accessories.',
-          },
-        },
-        {
-          '@type': 'Question',
-          name: 'How can I contact Pak-o-Drive or order via WhatsApp?',
-          acceptedAnswer: {
-            '@type': 'Answer',
-            text: `You can order online directly or contact customer support on WhatsApp at ${sitePhone} for fast 1-click ordering.`,
-          },
-        },
-      ];
-
-  const faqSchema = {
-    '@context': 'https://schema.org',
-    '@type': 'FAQPage',
-    mainEntity: dynamicFaqEntities,
-  };
+  const organizationSchema = buildOrganizationJsonLd(initialSiteInfo);
+  const webSiteSchema = buildWebSiteJsonLd();
   return (
     <html lang="en" prefix="og: https://ogp.me/ns#" className={inter.variable} data-scroll-behavior="smooth">
       <head>
@@ -400,10 +228,6 @@ export default async function RootLayout({
         <script
           type="application/ld+json"
           dangerouslySetInnerHTML={{ __html: JSON.stringify(webSiteSchema) }}
-        />
-        <script
-          type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(faqSchema) }}
         />
         {/* Disable automatic browser scroll restoration to prevent bottom-of-page flashes on route change */}
         <script

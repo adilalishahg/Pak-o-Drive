@@ -69,6 +69,37 @@ export function ProductForm({ productId, pageTitle }: ProductFormProps) {
     setSeoDescription,
     seoKeywords,
     setSeoKeywords,
+    slug,
+    setSlug,
+    status,
+    setStatus,
+    seoNoIndex,
+    setSeoNoIndex,
+    brand,
+    setBrand,
+    sku,
+    setSku,
+    gtin,
+    setGtin,
+    mpn,
+    setMpn,
+    primaryKeyword,
+    setPrimaryKeyword,
+    relatedKeywords,
+    setRelatedKeywords,
+    canonicalUrl,
+    setCanonicalUrl,
+    ogTitle,
+    setOgTitle,
+    ogDescription,
+    setOgDescription,
+    ogImage,
+    setOgImage,
+    imageAlts,
+    setImageAlts,
+    seoManualOverrides,
+    setSeoManualOverrides,
+    markSeoManual,
     validationErrors,
     docxParsing,
     docxInputRef,
@@ -269,7 +300,9 @@ export function ProductForm({ productId, pageTitle }: ProductFormProps) {
               setDescription={setDescription}
               price={price}
               originalPrice={originalPrice}
+              stock={stock}
               category={category}
+              subcategory={subcategory}
               image={image}
               images={images}
               video={video}
@@ -281,6 +314,37 @@ export function ProductForm({ productId, pageTitle }: ProductFormProps) {
               setSeoDescription={setSeoDescription}
               seoKeywords={seoKeywords}
               setSeoKeywords={setSeoKeywords}
+              slug={slug}
+              setSlug={setSlug}
+              status={status}
+              setStatus={setStatus}
+              seoNoIndex={seoNoIndex}
+              setSeoNoIndex={setSeoNoIndex}
+              brand={brand}
+              setBrand={setBrand}
+              sku={sku}
+              setSku={setSku}
+              gtin={gtin}
+              setGtin={setGtin}
+              mpn={mpn}
+              setMpn={setMpn}
+              primaryKeyword={primaryKeyword}
+              setPrimaryKeyword={setPrimaryKeyword}
+              relatedKeywords={relatedKeywords}
+              setRelatedKeywords={setRelatedKeywords}
+              canonicalUrl={canonicalUrl}
+              setCanonicalUrl={setCanonicalUrl}
+              ogTitle={ogTitle}
+              setOgTitle={setOgTitle}
+              ogDescription={ogDescription}
+              setOgDescription={setOgDescription}
+              ogImage={ogImage}
+              setOgImage={setOgImage}
+              imageAlts={imageAlts}
+              setImageAlts={setImageAlts}
+              seoManualOverrides={seoManualOverrides}
+              setSeoManualOverrides={setSeoManualOverrides}
+              markSeoManual={markSeoManual}
             />
           </div>
         </div>

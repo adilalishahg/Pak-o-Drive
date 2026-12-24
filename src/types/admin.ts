@@ -82,6 +82,14 @@ export interface CategoryData {
   slug: string;
   icon: string;
   image?: string;
+  imageAlt?: string;
+  description?: string;
+  primaryKeyword?: string;
+  relatedKeywords?: string[];
+  seoTitle?: string;
+  seoDescription?: string;
+  seoNoIndex?: boolean;
+  isActive?: boolean;
   parentCategory?: string;
   productCount: number;
   children?: CategoryData[];

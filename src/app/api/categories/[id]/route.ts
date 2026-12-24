@@ -18,8 +18,26 @@ export async function PUT(
     const { id } = await params;
     const body = await request.json();
 
+    const existing = await Category.findById(id).lean<any>();
+    if (!existing) {
+      return NextResponse.json({ success: false, error: 'Category not found' }, { status: 404 });
+    }
+
     if (body.icon || body.name) {
-      body.icon = await resolveCategoryIcon(body.name || '', body.icon);
+      body.icon = await resolveCategoryIcon(body.name || existing.name || '', body.icon);
+    }
+
+    if (body.slug && String(body.slug).trim() && String(body.slug).trim() !== existing.slug) {
+      const nextSlug = String(body.slug).toLowerCase().trim().replace(/[^a-z0-9-]+/g, '-').replace(/^-|-$/g, '');
+      const collision = await Category.findOne({ slug: nextSlug, _id: { $ne: id } }).select('_id').lean();
+      if (collision) {
+        return NextResponse.json({ success: false, error: `Category slug "${nextSlug}" already exists.` }, { status: 409 });
+      }
+      const prevSlugs = new Set<string>(Array.isArray(existing.previousSlugs) ? existing.previousSlugs : []);
+      if (existing.slug) prevSlugs.add(existing.slug);
+      prevSlugs.delete(nextSlug);
+      body.slug = nextSlug;
+      body.previousSlugs = Array.from(prevSlugs);
     }
 
     const updatedCategory = await Category.findByIdAndUpdate(
@@ -36,6 +54,10 @@ export async function PUT(
     try {
       revalidatePath('/');
       revalidatePath('/shop');
+      revalidatePath('/sitemap.xml');
+      revalidatePath('/sitemap-categories.xml');
+      if (existing.slug) revalidatePath('/category/' + existing.slug);
+      if (updatedCategory.slug) revalidatePath('/category/' + updatedCategory.slug);
     } catch (err) {
       console.warn('Category revalidation warning on PUT:', err);
     }

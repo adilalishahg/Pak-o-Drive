@@ -20,6 +20,12 @@ export function useAdminCategories() {
   const [icon, setIcon] = useState('fas fa-tag');
   const [image, setImage] = useState('');
   const [parentCategory, setParentCategory] = useState('');
+  const [description, setDescription] = useState('');
+  const [primaryKeyword, setPrimaryKeyword] = useState('');
+  const [seoTitle, setSeoTitle] = useState('');
+  const [seoDescription, setSeoDescription] = useState('');
+  const [imageAlt, setImageAlt] = useState('');
+  const [seoNoIndex, setSeoNoIndex] = useState(false);
   const [uploading, setUploading] = useState(false);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
@@ -131,6 +137,12 @@ export function useAdminCategories() {
     setIcon(cat.icon || 'fas fa-tag');
     setImage(cat.image || '');
     setParentCategory(cat.parentCategory || '');
+    setDescription(cat.description || '');
+    setPrimaryKeyword(cat.primaryKeyword || '');
+    setSeoTitle(cat.seoTitle || '');
+    setSeoDescription(cat.seoDescription || '');
+    setImageAlt(cat.imageAlt || '');
+    setSeoNoIndex(Boolean(cat.seoNoIndex));
     scrollToForm();
   };
 
@@ -141,6 +153,12 @@ export function useAdminCategories() {
     setIcon('fas fa-tag');
     setImage('');
     setParentCategory(parentCatSlug);
+    setDescription('');
+    setPrimaryKeyword('');
+    setSeoTitle('');
+    setSeoDescription('');
+    setImageAlt('');
+    setSeoNoIndex(false);
     scrollToForm();
   };
 
@@ -151,6 +169,12 @@ export function useAdminCategories() {
     setIcon('fas fa-tag');
     setImage('');
     setParentCategory('');
+    setDescription('');
+    setPrimaryKeyword('');
+    setSeoTitle('');
+    setSeoDescription('');
+    setImageAlt('');
+    setSeoNoIndex(false);
   };
 
   const handleSubmit = async (e: React.FormEvent) => {
@@ -176,6 +200,12 @@ export function useAdminCategories() {
         icon: icon || 'fas fa-tag',
         image,
         parentCategory: parentCategory || '',
+        description: description.trim(),
+        primaryKeyword: primaryKeyword.trim(),
+        seoTitle: seoTitle.trim(),
+        seoDescription: seoDescription.trim(),
+        imageAlt: imageAlt.trim(),
+        seoNoIndex,
       };
 
       let res: Response;
@@ -229,7 +259,6 @@ export function useAdminCategories() {
   };
 
   const handleSeedDefaults = async () => {
-    if (!confirm('Are you sure you want to load default categories? Existing ones will be preserved.')) return;
     setSeeding(true);
     setError('');
     try {
@@ -293,6 +322,18 @@ export function useAdminCategories() {
     setImage,
     parentCategory,
     setParentCategory,
+    description,
+    setDescription,
+    primaryKeyword,
+    setPrimaryKeyword,
+    seoTitle,
+    setSeoTitle,
+    seoDescription,
+    setSeoDescription,
+    imageAlt,
+    setImageAlt,
+    seoNoIndex,
+    setSeoNoIndex,
     uploading,
     loading,
     saving,

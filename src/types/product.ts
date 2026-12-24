@@ -12,6 +12,11 @@ export interface IProductVariant {
   image?: string;
 }
 
+export interface IProductFaq {
+  question: string;
+  answer: string;
+}
+
 export interface IProduct {
   _id?: string;
   name: string;
@@ -22,11 +27,35 @@ export interface IProduct {
   subcategory?: string;
   image: string;
   images?: string[];
+  imageAlts?: string[];
   video?: string;
   showVideoOnFront?: boolean;
+  // Publishing & indexing status
+  status?: 'published' | 'draft' | 'archived';
+  seoNoIndex?: boolean;
+  // Brand & identifiers (optional — never fabricated)
+  brand?: string;
+  sku?: string;
+  gtin?: string;
+  mpn?: string;
+  // Structured SEO fields
+  primaryKeyword?: string;
+  relatedKeywords?: string[];
   seoTitle?: string;
   seoDescription?: string;
   seoKeywords?: string;
+  canonicalUrl?: string;
+  ogTitle?: string;
+  ogDescription?: string;
+  ogImage?: string;
+  seoManualOverrides?: string[];
+  previousSlugs?: string[];
+  // Content enrichment
+  features?: string[];
+  compatibility?: string;
+  usageInstructions?: string;
+  benefits?: string[];
+  faqs?: IProductFaq[];
   rating: number;
   reviewsCount: number;
   isNewArrival: boolean;
@@ -38,6 +67,7 @@ export interface IProduct {
   variants?: IProductVariant[];
   slug?: string;
   createdAt?: string | Date;
+  updatedAt?: string | Date;
 }
 
 export interface ProductCardProps {

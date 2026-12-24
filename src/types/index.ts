@@ -18,10 +18,23 @@ export * from './blog';
 // Core E-Commerce entity interfaces
 export interface ICategory {
   id: string;
+  _id?: string;
   name: string;
   slug: string;
   icon: string;
   image?: string;
+  imageAlt?: string;
+  description?: string;
+  primaryKeyword?: string;
+  relatedKeywords?: string[];
+  seoTitle?: string;
+  seoDescription?: string;
+  canonicalUrl?: string;
+  seoNoIndex?: boolean;
+  seoManualOverrides?: string[];
+  previousSlugs?: string[];
+  faqs?: Array<{ question: string; answer: string }>;
+  isActive?: boolean;
   productCount: number;
   parentCategory?: string;
   children?: ICategory[];

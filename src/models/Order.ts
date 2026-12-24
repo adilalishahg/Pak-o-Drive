@@ -1,7 +1,57 @@
 import mongoose, { Schema, Document } from 'mongoose';
 import { IOrder } from '../types';
 
-export interface IOrderDocument extends Omit<IOrder, '_id'>, Document {
+export type ExtendedOrderStatus =
+  | 'Pending'
+  | 'Confirmed'
+  | 'Processing'
+  | 'Packed'
+  | 'On the Way'
+  | 'Shipped'
+  | 'Delivered'
+  | 'Cancelled'
+  | 'Return Requested'
+  | 'Return Approved'
+  | 'Returned'
+  | 'Replacement Processing'
+  | 'Refunded';
+
+export interface IStockAllocation {
+  productId: string;
+  variantId?: string;
+  quantity: number;
+  sourceType: 'direct' | 'bundle';
+  offerId?: string;
+}
+
+export interface IShippingSnapshot {
+  zone: string;
+  originalRate: number;
+  rate: number;
+  discountApplied: boolean;
+  discountMessage?: string;
+  deliveryTime: string;
+  courier: string;
+  policyVersion: number;
+  policySource: 'active_policy' | 'legacy_fallback';
+}
+
+export interface IOrderDocument extends Omit<IOrder, '_id' | 'status'>, Document {
+  status: ExtendedOrderStatus;
+  phoneNormalized?: string;
+  idempotencyKey?: string;
+  requestFingerprint?: string;
+  subtotalAmount?: number;
+  paymentDiscountAmount?: number;
+  promotionDiscountAmount?: number;
+  taxAmount?: number;
+  paymentStatus?: 'unpaid' | 'pending_verification' | 'paid' | 'refunded';
+  requiresManualConfirmation?: boolean;
+  confirmationStatus?: 'pending' | 'confirmed' | 'rejected' | 'not_required';
+  shippingSnapshot?: IShippingSnapshot;
+  stockAllocations?: IStockAllocation[];
+  stockRestored?: boolean;
+  bookingStatus?: 'not_booked' | 'booked' | 'failed';
   createdAt: Date;
   updatedAt: Date;
 }
@@ -15,19 +65,27 @@ const OrderSchema = new Schema<IOrderDocument>(
       address: { type: String, required: true },
       city: { type: String, required: true },
     },
+    phoneNormalized: { type: String },
+    idempotencyKey: { type: String, unique: true, sparse: true },
+    requestFingerprint: { type: String },
     items: [
       {
         productId: { type: String, required: true },
         name: { type: String, required: true },
         price: { type: Number, required: true },
+        unitPrice: { type: Number },
         quantity: { type: Number, required: true },
         image: { type: String, required: true },
         variantName: { type: String },
         variantId: { type: String },
       },
     ],
+    subtotalAmount: { type: Number },
     shippingFee: { type: Number, default: 0 },
     onlineDiscount: { type: Number, default: 0 },
+    paymentDiscountAmount: { type: Number, default: 0 },
+    promotionDiscountAmount: { type: Number, default: 0 },
+    taxAmount: { type: Number, default: 0 },
     totalAmount: { type: Number, required: true },
     paymentMethod: {
       type: String,
@@ -35,9 +93,28 @@ const OrderSchema = new Schema<IOrderDocument>(
       default: 'COD',
       required: true,
     },
+    paymentStatus: {
+      type: String,
+      enum: ['unpaid', 'pending_verification', 'paid', 'refunded'],
+      default: 'unpaid',
+    },
     status: {
       type: String,
-      enum: ['Pending', 'Processing', 'On the Way', 'Shipped', 'Delivered', 'Cancelled'],
+      enum: [
+        'Pending',
+        'Confirmed',
+        'Processing',
+        'Packed',
+        'On the Way',
+        'Shipped',
+        'Delivered',
+        'Cancelled',
+        'Return Requested',
+        'Return Approved',
+        'Returned',
+        'Replacement Processing',
+        'Refunded',
+      ],
       default: 'Pending',
       required: true,
     },
@@ -46,8 +123,42 @@ const OrderSchema = new Schema<IOrderDocument>(
         status: { type: String },
         changedAt: { type: Date, default: Date.now },
         note: { type: String },
+        reason: { type: String },
+        actor: { type: String },
       },
     ],
+    requiresManualConfirmation: { type: Boolean, default: false },
+    confirmationStatus: {
+      type: String,
+      enum: ['pending', 'confirmed', 'rejected', 'not_required'],
+      default: 'not_required',
+    },
+    shippingSnapshot: {
+      zone: { type: String },
+      originalRate: { type: Number },
+      rate: { type: Number },
+      discountApplied: { type: Boolean },
+      discountMessage: { type: String },
+      deliveryTime: { type: String },
+      courier: { type: String },
+      policyVersion: { type: Number },
+      policySource: { type: String, enum: ['active_policy', 'legacy_fallback'] },
+    },
+    stockAllocations: [
+      {
+        productId: { type: String, required: true },
+        variantId: { type: String },
+        quantity: { type: Number, required: true },
+        sourceType: { type: String, enum: ['direct', 'bundle'], required: true },
+        offerId: { type: String },
+      },
+    ],
+    stockRestored: { type: Boolean, default: false },
+    bookingStatus: {
+      type: String,
+      enum: ['not_booked', 'booked', 'failed'],
+      default: 'not_booked',
+    },
     whatsappSent: { type: Boolean, default: false },
     courierName: { type: String },
     trackingNumber: { type: String },

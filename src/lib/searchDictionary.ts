@@ -60,6 +60,17 @@ const SYNONYM_MAP: Record<string, string[]> = {
   holder: ['mount', 'stand'],
   pakarne: ['mount', 'holder'],
 
+  // English e-commerce synonyms (Section 20)
+  perfume: ['fragrance', 'air freshener', 'freshener', 'scent', 'diffuser'],
+  fragrance: ['perfume', 'air freshener', 'freshener', 'scent'],
+  freshener: ['perfume', 'fragrance', 'air freshener', 'scent'],
+  freshner: ['perfume', 'fragrance', 'air freshener', 'freshener'],
+  wax: ['polish', 'detailing', 'shine'],
+  tws: ['earbuds', 'wireless earbuds', 'bluetooth earbuds'],
+  mirror: ['side mirror', 'door mirror', 'side view mirror'],
+  bike: ['motorcycle', 'bike', 'motorbike'],
+  motorcycle: ['bike', 'motorcycle', 'motorbike'],
+
   // Vehicles
   mehran: ['suzuki mehran', 'mehran'],
   alto: ['suzuki alto', 'alto'],

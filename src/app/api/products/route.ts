@@ -265,19 +265,25 @@ export async function POST(request: Request) {
         finalSubcategorySlug = existingSub.slug;
       }
 
-      // Auto-generate high-intent slug and SEO keywords via AI
-      const autoSeo = await generateAiProductSeo({
+      // Build deterministic SEO defaults (fast, no paid API dependency)
+      const autoSeo = generateAutoProductSeo({
         name: name.trim(),
         price: Number(price),
         category: existingCategory.slug,
         subcategory: finalSubcategorySlug,
         description: description.trim(),
+        brand: body.brand || specifications?.Brand,
+        stock: stock !== undefined ? Number(stock) : 10,
+        image,
+        images: images || [],
       });
+
+      const resolvedSlug = (body.slug && body.slug.trim()) ? body.slug.trim() : autoSeo.slug;
 
       // Create new product
       const newProduct = new Product({
         name: name.trim(),
-        slug: (body.slug && body.slug.trim()) ? body.slug.trim() : autoSeo.slug,
+        slug: resolvedSlug,
         description: description.trim(),
         price: Number(price),
         originalPrice: originalPrice !== undefined ? Number(originalPrice) : Number(price),
@@ -285,11 +291,30 @@ export async function POST(request: Request) {
         subcategory: finalSubcategorySlug,
         image,
         images: images || [],
+        imageAlts: Array.isArray(body.imageAlts) && body.imageAlts.length > 0 ? body.imageAlts : autoSeo.imageAlts,
         video: video || '',
+        status: body.status || 'published',
+        seoNoIndex: Boolean(body.seoNoIndex),
+        brand: body.brand || specifications?.Brand || '',
+        sku: body.sku || '',
+        gtin: body.gtin || '',
+        mpn: body.mpn || '',
+        primaryKeyword: (body.primaryKeyword && body.primaryKeyword.trim()) ? body.primaryKeyword.trim() : autoSeo.primaryKeyword,
+        relatedKeywords: Array.isArray(body.relatedKeywords) ? body.relatedKeywords : (autoSeo.relatedKeywords || []),
         seoTitle: (seoTitle && seoTitle.trim().length > 10) ? seoTitle.trim() : autoSeo.seoTitle,
         seoDescription: (seoDescription && seoDescription.trim().length > 20) ? seoDescription.trim() : autoSeo.seoDescription,
         seoKeywords: (seoKeywords && seoKeywords.trim().length > 10) ? seoKeywords.trim() : autoSeo.seoKeywords,
-        rating: rating !== undefined ? Number(rating) : 5,
+        canonicalUrl: body.canonicalUrl || '',
+        ogTitle: body.ogTitle || '',
+        ogDescription: body.ogDescription || '',
+        ogImage: body.ogImage || '',
+        seoManualOverrides: Array.isArray(body.seoManualOverrides) ? body.seoManualOverrides : [],
+        features: Array.isArray(body.features) ? body.features : [],
+        compatibility: body.compatibility || '',
+        usageInstructions: body.usageInstructions || '',
+        benefits: Array.isArray(body.benefits) ? body.benefits : [],
+        faqs: Array.isArray(body.faqs) ? body.faqs : [],
+        rating: rating !== undefined ? Number(rating) : 0,
         reviewsCount: reviewsCount !== undefined ? Number(reviewsCount) : 0,
         isNewArrival: !!isNewArrival,
         isFeatured: !!isFeatured,
@@ -300,11 +325,15 @@ export async function POST(request: Request) {
       });
 
       const saved = await newProduct.save();
-      
+
       purgeCacheTags(['products', 'categories']);
       try {
         revalidatePath('/');
         revalidatePath('/shop');
+        revalidatePath('/sitemap.xml');
+        revalidatePath('/sitemap-products.xml');
+        revalidatePath('/sitemap-categories.xml');
+        revalidatePath('/feeds/google-shopping.xml');
       } catch (err) {
         console.warn('Path revalidation warning:', err);
       }

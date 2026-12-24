@@ -6,6 +6,7 @@ import SiteSettings from '../models/SiteSettings';
 import Product from '../models/Product';
 import Category from '../models/Category';
 import CampaignOffer from '../models/CampaignOffer';
+import Review from '../models/Review';
 import { buildCategoryTree } from './categoryTree';
 
 /**
@@ -108,13 +109,16 @@ const productDetailFetcher = unstable_cache(
       if (!p) {
         p = await Product.findOne({ slug: target }).lean();
       }
+      if (!p) {
+        p = await Product.findOne({ previousSlugs: target }).lean();
+      }
       return p ? JSON.parse(JSON.stringify(p)) : null;
     } catch (err) {
       console.error(`Error in getCachedProduct for ${target}:`, err);
       return null;
     }
   },
-  ['product-detail-cache-v3'],
+  ['product-detail-cache-v4'],
   { revalidate: 120, tags: ['products'] }
 );
 
@@ -123,24 +127,56 @@ export async function getCachedProduct(idOrSlug: string) {
   return productDetailFetcher(idOrSlug);
 }
 
+const verifiedReviewsFetcher = unstable_cache(
+  async (productId: string) => {
+    try {
+      if (!mongoose.Types.ObjectId.isValid(productId)) return [];
+      await dbConnect();
+      const reviews = await Review.find({
+        productId: new mongoose.Types.ObjectId(productId),
+        isApproved: true,
+      })
+        .sort({ createdAt: -1 })
+        .limit(20)
+        .select('userName rating comment createdAt')
+        .lean();
+      return JSON.parse(JSON.stringify(reviews));
+    } catch {
+      return [];
+    }
+  },
+  ['verified-product-reviews-v1'],
+  { revalidate: 300, tags: ['reviews', 'products'] }
+);
+
+export async function getCachedVerifiedProductReviews(productId: string) {
+  if (!productId) return [];
+  return verifiedReviewsFetcher(productId);
+}
+
 const relatedProductsFetcher = unstable_cache(
   async (cat: string, exc: string) => {
     try {
       await dbConnect();
-      const relatedObj = await Product.find({ 
-        category: cat, 
-        _id: { $ne: exc } 
-      })
-      .select('name price originalPrice category subcategory image rating reviewsCount isFeatured isTopSelling stock slug')
-      .limit(6)
-      .lean();
+      const query: any = {
+        status: { $nin: ['draft', 'archived'] },
+        seoNoIndex: { $ne: true },
+        $or: [{ category: cat }, { subcategory: cat }],
+      };
+      if (mongoose.Types.ObjectId.isValid(exc)) {
+        query._id = { $ne: exc };
+      }
+      const relatedObj = await Product.find(query)
+        .select('name price originalPrice category subcategory image imageAlts rating reviewsCount isFeatured isTopSelling stock slug')
+        .limit(6)
+        .lean();
       return JSON.parse(JSON.stringify(relatedObj));
     } catch (err) {
       console.error('Error in getCachedRelatedProducts:', err);
       return [];
     }
   },
-  ['related-products-cache-v3'],
+  ['related-products-cache-v4'],
   { revalidate: 180, tags: ['products'] }
 );
 
@@ -152,9 +188,9 @@ export const getCachedHomeProducts = unstable_cache(
   async () => {
     try {
       await dbConnect();
-      // Curated 24 top products for instant initial homepage render
-      const list = await Product.find({})
-        .select('name price originalPrice category subcategory image rating reviewsCount isFeatured isTopSelling isNewArrival stock slug heroText')
+      // Curated 24 published products for instant initial homepage render
+      const list = await Product.find({ status: { $nin: ['draft', 'archived'] } })
+        .select('name price originalPrice category subcategory image imageAlts rating reviewsCount isFeatured isTopSelling isNewArrival stock slug heroText')
         .sort({ isFeatured: -1, isTopSelling: -1, isNewArrival: -1, createdAt: -1 })
         .limit(24)
         .lean();
@@ -164,28 +200,29 @@ export const getCachedHomeProducts = unstable_cache(
       return [];
     }
   },
-  ['home-products-curated-v1'],
+  ['home-products-curated-v2'],
   { revalidate: 120, tags: ['products'] }
 );
 
 export const getShopStart = unstable_cache(async () => {
   await dbConnect();
+  const filter = { status: { $nin: ['draft', 'archived'] } };
   const [items, total] = await Promise.all([
-    Product.find({}).select(shopProjection).sort({ createdAt: -1, _id: -1 }).limit(24).lean(),
-    Product.countDocuments({})
+    Product.find(filter).select(shopProjection).sort({ createdAt: -1, _id: -1 }).limit(24).lean(),
+    Product.countDocuments(filter),
   ]);
   return { items: JSON.parse(JSON.stringify(items)), total };
-}, ['shop-first-v1'], { revalidate: 120, tags: ['products'] });
+}, ['shop-first-v2'], { revalidate: 120, tags: ['products'] });
 
-export const shopProjection = 'name price originalPrice category subcategory image rating reviewsCount isFeatured isTopSelling isNewArrival stock slug heroText createdAt';
+export const shopProjection = 'name price originalPrice category subcategory image imageAlts rating reviewsCount isFeatured isTopSelling isNewArrival stock slug heroText createdAt';
 
 export const getCachedAllProducts = unstable_cache(
   async () => {
     try {
       await dbConnect();
       // Lean projection ensures sub-50KB payload even with hundreds of products
-      const list = await Product.find({})
-        .select('name price originalPrice category subcategory image rating reviewsCount isFeatured isTopSelling isNewArrival stock slug heroText createdAt')
+      const list = await Product.find({ status: { $nin: ['draft', 'archived'] } })
+        .select('name price originalPrice category subcategory image imageAlts rating reviewsCount isFeatured isTopSelling isNewArrival stock slug heroText createdAt')
         .sort({ createdAt: -1 })
         .lean();
       return JSON.parse(JSON.stringify(list));
@@ -194,7 +231,7 @@ export const getCachedAllProducts = unstable_cache(
       return [];
     }
   },
-  ['all-products-catalog-v2'],
+  ['all-products-catalog-v3'],
   { revalidate: 120, tags: ['products'] }
 );
 

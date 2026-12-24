@@ -8,6 +8,9 @@ export interface ICampaignProduct {
   originalPrice: number;
   offerPrice: number;
   discountPercent?: number;
+  quantity?: number;
+  variantId?: string;
+  variantName?: string;
 }
 
 export interface ICampaignOfferDocument extends Document {
@@ -45,6 +48,9 @@ const CampaignProductSchema = new Schema<ICampaignProduct>(
     originalPrice: { type: Number, required: true, min: 0 },
     offerPrice: { type: Number, required: true, min: 0 },
     discountPercent: { type: Number, default: 0 },
+    quantity: { type: Number, min: 1 },
+    variantId: { type: String },
+    variantName: { type: String },
   },
   { _id: false }
 );
