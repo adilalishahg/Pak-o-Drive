@@ -1,7 +1,7 @@
 import type { Metadata } from 'next';
 import { Analytics } from '@vercel/analytics/next';
 import { SpeedInsights } from '@vercel/speed-insights/next';
-import { Inter } from 'next/font/google';
+import localFont from 'next/font/local';
 import './bootstrap.min.css';
 import '@fortawesome/fontawesome-free/css/all.min.css';
 import 'bootstrap-icons/font/bootstrap-icons.css';
@@ -18,11 +18,14 @@ export const viewport: Viewport = {
   userScalable: true,
 };
 
-const inter = Inter({
-  subsets: ['latin'],
+const inter = localFont({
+  src: [
+    { path: '../lib/fonts/Inter-Regular.ttf', weight: '300 500', style: 'normal' },
+    { path: '../lib/fonts/Inter-Bold.ttf', weight: '600 800', style: 'normal' },
+  ],
   display: 'swap',
   variable: '--font-inter',
-  weight: ['300', '400', '500', '600', '700', '800'],
+  fallback: ['system-ui', '-apple-system', 'sans-serif'],
 });
 import AnalyticsTracker from '../components/common/AnalyticsTracker';
 import { DynamicThemeProvider } from '../components/common/DynamicThemeProvider';
