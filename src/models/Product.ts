@@ -17,11 +17,40 @@ const ProductSchema = new Schema<IProductDocument>(
     subcategory: { type: String, default: '', index: true },
     image: { type: String, required: true },
     images: { type: [String], default: [] },
+    imageAlts: { type: [String], default: [] },
     video: { type: String, default: '' },
     showVideoOnFront: { type: Boolean, default: false },
+    // Publishing & indexing status (default 'published' for backward compatibility)
+    status: { type: String, enum: ['published', 'draft', 'archived'], default: 'published', index: true },
+    seoNoIndex: { type: Boolean, default: false, index: true },
+    // Brand & product identifiers (only populate genuine values)
+    brand: { type: String, default: '', trim: true },
+    sku: { type: String, default: '', trim: true },
+    gtin: { type: String, default: '', trim: true },
+    mpn: { type: String, default: '', trim: true },
+    // Structured SEO fields
+    primaryKeyword: { type: String, default: '', trim: true },
+    relatedKeywords: { type: [String], default: [] },
     seoTitle: { type: String, default: '' },
     seoDescription: { type: String, default: '' },
     seoKeywords: { type: String, default: '' },
+    canonicalUrl: { type: String, default: '', trim: true },
+    ogTitle: { type: String, default: '', trim: true },
+    ogDescription: { type: String, default: '', trim: true },
+    ogImage: { type: String, default: '', trim: true },
+    seoManualOverrides: { type: [String], default: [] },
+    previousSlugs: { type: [String], default: [], index: true },
+    // Content enrichment
+    features: { type: [String], default: [] },
+    compatibility: { type: String, default: '' },
+    usageInstructions: { type: String, default: '' },
+    benefits: { type: [String], default: [] },
+    faqs: [
+      {
+        question: { type: String, required: true },
+        answer: { type: String, required: true },
+      },
+    ],
     rating: { type: Number, required: true, default: 5, index: true },
     reviewsCount: { type: Number, required: true, default: 0 },
     isNewArrival: { type: Boolean, default: false, index: true },
@@ -46,31 +75,57 @@ const ProductSchema = new Schema<IProductDocument>(
   }
 );
 
-// Automatic SEO & Slug generation hook for new or modified products
-ProductSchema.pre('save', function (this: any) {
+// Deterministic, manual-override-safe auto SEO & slug hook (no paid API required)
+ProductSchema.pre('save', async function (this: any) {
   try {
-    const { generateAutoProductSeo } = require('../lib/productSeoGenerator');
-    if (!this.slug || this.isModified('name')) {
-      const autoSeo = generateAutoProductSeo({
+    const {
+      generateDeterministicProductSeo,
+      mergeSeoRespectingManualOverrides,
+    } = await import('../lib/seo/productEngine');
+
+    const generated = generateDeterministicProductSeo({
+      name: this.name,
+      slug: this.slug,
+      brand: this.brand || (this.specifications instanceof Map ? this.specifications.get('Brand') : this.specifications?.Brand),
+      category: this.category,
+      subcategory: this.subcategory,
+      description: this.description,
+      price: this.price,
+      originalPrice: this.originalPrice,
+      stock: this.stock,
+      image: this.image,
+      images: this.images,
+      imageAlts: this.imageAlts,
+      seoTitle: this.seoTitle,
+      seoDescription: this.seoDescription,
+      primaryKeyword: this.primaryKeyword,
+      relatedKeywords: this.relatedKeywords,
+      seoManualOverrides: this.seoManualOverrides,
+    });
+
+    const updates = mergeSeoRespectingManualOverrides(
+      {
         name: this.name,
-        price: this.price,
-        category: this.category,
-        subcategory: this.subcategory,
-        description: this.description,
-      });
-      if (!this.slug) {
-        this.slug = autoSeo.slug;
-      }
-      if (!this.seoTitle || this.seoTitle.length < 10) {
-        this.seoTitle = autoSeo.seoTitle;
-      }
-      if (!this.seoDescription || this.seoDescription.length < 20) {
-        this.seoDescription = autoSeo.seoDescription;
-      }
-      if (!this.seoKeywords || this.seoKeywords.length < 10) {
-        this.seoKeywords = autoSeo.seoKeywords;
-      }
-    }
+        slug: this.slug,
+        seoTitle: this.seoTitle,
+        seoDescription: this.seoDescription,
+        primaryKeyword: this.primaryKeyword,
+        relatedKeywords: this.relatedKeywords,
+        image: this.image,
+        images: this.images,
+        imageAlts: this.imageAlts,
+        seoManualOverrides: this.seoManualOverrides,
+      },
+      generated,
+      false
+    );
+
+    if (updates.slug && !this.slug) this.slug = updates.slug;
+    if (updates.primaryKeyword) this.primaryKeyword = updates.primaryKeyword;
+    if (updates.relatedKeywords) this.relatedKeywords = updates.relatedKeywords;
+    if (updates.seoTitle) this.seoTitle = updates.seoTitle;
+    if (updates.seoDescription) this.seoDescription = updates.seoDescription;
+    if (updates.imageAlts) this.imageAlts = updates.imageAlts;
   } catch (err) {
     console.warn('Auto SEO generation pre-save warning:', err);
   }

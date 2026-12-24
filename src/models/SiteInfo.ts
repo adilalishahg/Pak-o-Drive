@@ -63,66 +63,55 @@ export interface ISiteInfoDocument extends ISiteInfo, Document { }
 
 const SiteInfoSchema = new Schema<ISiteInfoDocument>(
   {
-    siteName: { type: String, default: 'Pak-o-Drive (Pak Drive)' },
-    siteTagline: { type: String, default: "Pakistan's #1 Car Accessories, Auto Gadgets & LED Lights Store" },
+    siteName: { type: String, default: 'Pakodrive' },
+    siteTagline: { type: String, default: 'Car, Bike, Mobile Accessories & Everyday Gadgets in Pakistan' },
     logoText: { type: String, default: 'Pak-o-Drive' },
     logoIcon: { type: String, default: 'car' },
     logoImage: { type: String, default: '' },
     showLogoImage: { type: Boolean, default: false },
     favicon: { type: String, default: '/favicon.ico' },
-    seoTitle: { type: String, default: "Pak-o-Drive™ (PakDrive) | Pakistan's #1 Car Accessories & Auto Gadgets Store" },
-    seoDescription: { type: String, default: "Pak-o-Drive (Pak Drive / PakDrive) is Pakistan's premier online store for car accessories, viral automotive gadgets, LED headlights, ambient lights, solar car perfumes & car care. Fast Cash on Delivery nationwide." },
-    seoKeywords: { type: String, default: 'pakdrive, pak drive, pakodrive, pak o drive, pakdrives, pakdrv, car accessories pakistan, car gadgets pakistan, auto accessories pakistan, car lights, car perfume pakistan, automotive store pakistan, پاک او ڈرائیو' },
+    seoTitle: { type: String, default: 'Pakodrive Pakistan | Car, Bike, Mobile Accessories & Everyday Gadgets' },
+    seoDescription: { type: String, default: 'Shop car accessories, car perfumes, car care, bike accessories, mobile accessories, electronics and everyday gadgets at Pakodrive with Cash on Delivery in Pakistan.' },
+    seoKeywords: { type: String, default: 'pakodrive, car accessories pakistan, car perfume pakistan, bike accessories pakistan, mobile accessories pakistan, everyday gadgets pakistan' },
     brandAliases: {
       type: [String],
-      default: [
-        'Pak Drive',
-        'Pak-o-Drive',
-        'PakODrive',
-        'PakDrive',
-        'Pak Drives',
-        'pakdriv',
-        'pakdrv',
-        'Pak Drive Store',
-        'Pak-o-Drive Pakistan',
-        'پاک او ڈرائیو',
-      ],
+      default: ['Pakodrive', 'Pak-o-Drive', 'PakDrive'],
     },
     h1Heading: {
       type: String,
-      default: "Pak-o-Drive (Pak Drive / PakDrive) — Pakistan's #1 Car Accessories, Viral Auto Gadgets & LED Lights Store",
+      default: 'Car, Bike, Mobile Accessories & Everyday Gadgets in Pakistan',
     },
     shopSeoTitle: {
       type: String,
-      default: "Shop All Car Accessories & Auto Gadgets in Pakistan | Pak-o-Drive (Pak Drive)",
+      default: 'Shop All Products Online in Pakistan',
     },
     shopSeoDescription: {
       type: String,
-      default: "Browse viral automotive accessories, car LED headlights, interior ambient lighting, solar perfumes, vacuum cleaners & car care on Pak-o-Drive. Cash on Delivery nationwide.",
+      default: 'Browse car accessories, car perfumes, detailing supplies, LED lights, mobile accessories, earbuds, electronics and everyday gadgets with Cash on Delivery across Pakistan.',
     },
     aboutSeoTitle: {
       type: String,
-      default: "About Pak-o-Drive (Pak Drive) | Pakistan's #1 Car Accessories Brand",
+      default: 'About Pakodrive Pakistan',
     },
     aboutSeoDescription: {
       type: String,
-      default: "Learn about Pak-o-Drive (Pak Drive) — Pakistan's leading automotive accessories and viral car gadgets store. 100% verified quality with nationwide Cash on Delivery.",
+      default: 'Learn about Pakodrive — an online store in Pakistan offering car accessories, bike accessories, mobile accessories, electronics and everyday gadgets with Cash on Delivery.',
     },
     contactSeoTitle: {
       type: String,
-      default: "Contact Customer Support | Pak-o-Drive (Pak Drive)",
+      default: 'Contact Customer Support',
     },
     contactSeoDescription: {
       type: String,
-      default: "Need help with your car accessories order? Contact Pak-o-Drive customer support via WhatsApp or phone 24/7.",
+      default: 'Need help with an order? Contact Pakodrive customer support via WhatsApp, phone, or email.',
     },
     trackOrderSeoTitle: {
       type: String,
-      default: "Track Your Order Status | Pak-o-Drive (Pak Drive)",
+      default: 'Track Your Order',
     },
     trackOrderSeoDescription: {
       type: String,
-      default: "Track your Pak-o-Drive parcel live with real-time courier updates across Pakistan.",
+      default: 'Track your Pakodrive parcel status using your order ID and phone number.',
     },
     faqItems: {
       type: [
@@ -133,20 +122,12 @@ const SiteInfoSchema = new Schema<ISiteInfoDocument>(
       ],
       default: [
         {
-          question: 'What is Pak-o-Drive (Pak Drive)?',
-          answer: "Pak-o-Drive (also known as Pak Drive / PakDrive / PakODrive) is Pakistan's premier online automotive accessories & viral car gadgets store, offering premium car accessories, LED lights, ambient lighting, solar perfumes, and car care with fast Cash on Delivery (COD) nationwide.",
+          question: 'Does Pakodrive offer Cash on Delivery across Pakistan?',
+          answer: 'Yes. Cash on Delivery is available across major Pakistani cities including Rawalpindi, Islamabad, Lahore, Karachi, Faisalabad, Multan, and Peshawar.',
         },
         {
-          question: 'Does Pak-o-Drive offer Cash on Delivery across Pakistan?',
-          answer: 'Yes, Pak-o-Drive offers Cash on Delivery (COD) nationwide across all Pakistani cities including Karachi, Lahore, Islamabad, Rawalpindi, Faisalabad, Multan, and Peshawar.',
-        },
-        {
-          question: 'What products does Pak-o-Drive sell?',
-          answer: 'Pak-o-Drive sells viral car gadgets, LED headlights and fog lights, interior ambient RGB lighting, solar rotating car perfumes, wireless car chargers, high-power car vacuums, and car detailing accessories.',
-        },
-        {
-          question: 'How can I contact Pak-o-Drive or order via WhatsApp?',
-          answer: 'You can order online directly or contact customer support on WhatsApp at +92 318 5205667 for fast 1-click ordering.',
+          question: 'What categories does Pakodrive carry?',
+          answer: 'Pakodrive carries car accessories, car perfumes, car care and polish, LED lights, side mirrors, mobile accessories, wireless earbuds, and everyday gadgets.',
         },
       ],
     },
@@ -172,23 +153,23 @@ const SiteInfoSchema = new Schema<ISiteInfoDocument>(
     },
     privacyPolicy: {
       type: String,
-      default: `## Privacy Policy\n\nYour privacy is important to us. PAKODRIVE collects only the information necessary to process your orders and improve your shopping experience.\n\n### Information We Collect\n- Name, email, phone number and delivery address when placing orders\n- Browsing data to improve site performance\n\n### How We Use It\n- To process and deliver your orders\n- To send order updates via WhatsApp\n- To improve our products and services\n\n### Data Security\nAll data is stored securely. We do not sell or share your personal information with third parties.\n\n### Contact\nFor privacy concerns, email us at support@pakodrive.com`,
+      default: `## Privacy Policy\n\nYour privacy is important to us. Pakodrive collects only the information necessary to process your orders and improve your shopping experience.\n\n### Information We Collect\n- Name, email, phone number and delivery address when placing orders\n- Browsing data to improve site performance\n\n### How We Use It\n- To process and deliver your orders\n- To send order updates via WhatsApp\n- To improve our products and services\n\n### Data Security\nAll data is stored securely. We do not sell or share your personal information with third parties.\n\n### Contact\nFor privacy concerns, email us at support@pakodrive.pk`,
     },
     termsConditions: {
       type: String,
-      default: `## Terms & Conditions\n\nBy using PAKODRIVE, you agree to the following terms:\n\n### Orders\n- All orders are subject to product availability\n- Prices are in PKR and inclusive of applicable taxes\n- We reserve the right to cancel orders if payment issues arise\n\n### Cash on Delivery\n- COD orders must be paid in full upon delivery\n- Refusing delivery without valid reason may result in account suspension\n\n### Returns\n- 30-day return policy on all products\n- Items must be in original condition and packaging\n\n### Limitation of Liability\nPAKODRIVE is not liable for indirect or consequential damages arising from use of our products.`,
+      default: `## Terms & Conditions\n\nBy using Pakodrive, you agree to the following terms:\n\n### Orders\n- All orders are subject to product availability\n- Prices are in PKR and inclusive of applicable taxes\n- We reserve the right to cancel orders if payment issues arise\n\n### Cash on Delivery\n- COD orders must be paid in full upon delivery\n- Refusing delivery without valid reason may result in order restrictions\n\n### Returns\n- Eligible damaged, defective, or wrong items may request return or replacement within 7 days of delivery with supporting evidence\n- Items must be in original condition and packaging\n\n### Limitation of Liability\nPakodrive is not liable for indirect or consequential damages arising from use of our products.`,
     },
     returnPolicy: {
       type: String,
-      default: `## Return Policy\n\nWe offer a hassle-free **30-day return policy**.\n\n### Eligible Returns\n- Defective or damaged products\n- Wrong item delivered\n- Product not as described\n\n### How to Return\n1. Contact us via WhatsApp or email within 30 days\n2. Share your order ID and reason for return\n3. We will arrange pickup or ask you to ship the item back\n4. Refund or replacement processed within 3-5 business days\n\n### Non-Returnable Items\n- Products damaged due to misuse\n- Items without original packaging after 7 days`,
+      default: `## Return Policy\n\nEligible damaged, defective, or incorrect items may request a return or replacement within **7 days of delivery** with supporting evidence.\n\n### Eligible Returns\n- Defective or damaged products\n- Wrong item delivered\n- Product materially not as described\n\n### How to Return\n1. Contact us via WhatsApp or email within 7 days of delivery\n2. Share your order ID, issue description, and photo/video evidence\n3. Our team will review and arrange replacement or return instructions\n\n### Non-Returnable Items\n- Products damaged due to misuse\n- Items missing original packaging`,
     },
     shippingPolicy: {
       type: String,
-      default: `## Shipping Policy\n\n### Delivery Areas\nWe deliver nationwide across Pakistan with priority fast dispatch from our Rawalpindi fulfillment hub.\n\n### Delivery Timeline\n- **Rawalpindi & Islamabad (Twin Cities):** Same-day / 24 hours (1 business day)\n- **Lahore, Peshawar, Gujranwala, Faisalabad:** 1-2 business days\n- **Karachi, Multan, Sialkot, Quetta & Major Cities:** 2-3 business days\n- **Remote Areas & AJK / Gilgit-Baltistan:** 3-5 business days\n\n### Shipping Charges\n- **Free Shipping** on all orders above PKR 5,000\n- **Standard Flat Delivery:** PKR 199 for orders below PKR 5,000\n\n### Real-Time Tracking\nYou will receive real-time courier tracking via WhatsApp and SMS immediately once your parcel is dispatched from Rawalpindi.`,
+      default: `## Shipping Policy\n\n### Delivery Areas\nWe deliver across Pakistan from our Rawalpindi dispatch hub.\n\n### Estimated Delivery Timeline\n- **Rawalpindi & Islamabad:** Same-day / 1 business day\n- **Lahore, Peshawar, Gujranwala, Faisalabad:** 1-2 business days\n- **Karachi, Multan, Sialkot & Major Cities:** 2-3 business days\n- **Remote Areas, AJK & Gilgit-Baltistan:** 3-5 business days\n\n### Shipping Charges\nShipping rates are calculated transparently at checkout based on your delivery zone and order subtotal.\n\n### Tracking\nCourier tracking updates are provided after dispatch.`,
     },
     aboutUs: {
       type: String,
-      default: `## About Pak-o-Drive (Pak Drive)\n\nPak-o-Drive (Pak Drive / PakODrive) is Pakistan's premier destination for viral automotive accessories, car gadgets, LED headlights, ambient lighting, solar car perfumes, and car care essentials.\n\n### Our Mission\nTo bring the world's most innovative, practical, and viral car gadgets directly to Pakistani car enthusiasts at unbeatable direct-to-consumer prices.\n\n### Why Pakistani Drivers Trust Pak-o-Drive\n- 100% Inspected, premium automotive accessories\n- Reliable Cash on Delivery (COD) across Pakistan\n- Fast Dispatch from Rawalpindi / Twin Cities Hub\n- 24/7 Dedicated WhatsApp Support\n- 25,000+ Satisfied Drivers Nationwide`,
+      default: `## About Pakodrive\n\nPakodrive (Pak-o-Drive) is an online store in Pakistan offering car accessories, bike accessories, mobile accessories, electronics, and everyday gadgets with Cash on Delivery.\n\n### What We Offer\n- Practical car accessories, perfumes, care products, LED lights, and replacement parts\n- Mobile accessories, wireless earbuds, and useful gadgets\n- Clear PKR pricing and transparent delivery charges at checkout\n- Nationwide Cash on Delivery and WhatsApp customer support`,
     },
     newsletterText: {
       type: String,

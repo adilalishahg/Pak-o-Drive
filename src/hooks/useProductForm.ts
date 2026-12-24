@@ -31,10 +31,29 @@ export function useProductForm({ productId }: ProductFormHookOptions = {}) {
   const [isNewArrival, setIsNewArrival] = useState(true);
   const [isTopSelling, setIsTopSelling] = useState(false);
 
-  // SEO
+  // SEO & Merchandising
+  const [slug, setSlug] = useState('');
+  const [status, setStatus] = useState<'published' | 'draft' | 'archived'>('published');
+  const [seoNoIndex, setSeoNoIndex] = useState(false);
+  const [brand, setBrand] = useState('');
+  const [sku, setSku] = useState('');
+  const [gtin, setGtin] = useState('');
+  const [mpn, setMpn] = useState('');
+  const [primaryKeyword, setPrimaryKeyword] = useState('');
+  const [relatedKeywords, setRelatedKeywords] = useState('');
+  const [canonicalUrl, setCanonicalUrl] = useState('');
+  const [ogTitle, setOgTitle] = useState('');
+  const [ogDescription, setOgDescription] = useState('');
+  const [ogImage, setOgImage] = useState('');
+  const [imageAlts, setImageAlts] = useState<string[]>([]);
+  const [seoManualOverrides, setSeoManualOverrides] = useState<string[]>([]);
   const [seoTitle, setSeoTitle] = useState('');
   const [seoDescription, setSeoDescription] = useState('');
   const [seoKeywords, setSeoKeywords] = useState('');
+
+  const markSeoManual = useCallback((field: string) => {
+    setSeoManualOverrides((prev) => (prev.includes(field) ? prev : [...prev, field]));
+  }, []);
 
   // Validation & DOCX
   const [validationErrors, setValidationErrors] = useState<Record<string, string>>({});
@@ -107,6 +126,21 @@ export function useProductForm({ productId }: ProductFormHookOptions = {}) {
             variantState.setVariants(arr);
           }
 
+          setSlug(p.slug || '');
+          setStatus((p.status as 'published' | 'draft' | 'archived') || 'published');
+          setSeoNoIndex(Boolean(p.seoNoIndex));
+          setBrand(p.brand || p.specifications?.Brand || '');
+          setSku(p.sku || '');
+          setGtin(p.gtin || '');
+          setMpn(p.mpn || '');
+          setPrimaryKeyword(p.primaryKeyword || '');
+          setRelatedKeywords(Array.isArray(p.relatedKeywords) ? p.relatedKeywords.join(', ') : '');
+          setCanonicalUrl(p.canonicalUrl || '');
+          setOgTitle(p.ogTitle || '');
+          setOgDescription(p.ogDescription || '');
+          setOgImage(p.ogImage || '');
+          setImageAlts(Array.isArray(p.imageAlts) ? p.imageAlts : []);
+          setSeoManualOverrides(Array.isArray(p.seoManualOverrides) ? p.seoManualOverrides : []);
           setSeoTitle(p.seoTitle || '');
           setSeoDescription(p.seoDescription || '');
           setSeoKeywords(p.seoKeywords || '');
@@ -238,6 +272,21 @@ export function useProductForm({ productId }: ProductFormHookOptions = {}) {
       seoTitle: seoTitle.trim(),
       seoDescription: seoDescription.trim(),
       seoKeywords: seoKeywords.trim(),
+      slug: slug.trim(),
+      status,
+      seoNoIndex,
+      brand: brand.trim(),
+      sku: sku.trim(),
+      gtin: gtin.trim(),
+      mpn: mpn.trim(),
+      primaryKeyword: primaryKeyword.trim(),
+      relatedKeywords: relatedKeywords.split(',').map((k) => k.trim()).filter(Boolean),
+      canonicalUrl: canonicalUrl.trim(),
+      ogTitle: ogTitle.trim(),
+      ogDescription: ogDescription.trim(),
+      ogImage: ogImage.trim(),
+      imageAlts: imageAlts.map((a) => a.trim()),
+      seoManualOverrides,
     };
 
     try {
@@ -282,6 +331,21 @@ export function useProductForm({ productId }: ProductFormHookOptions = {}) {
     seoTitle,
     seoDescription,
     seoKeywords,
+    slug,
+    status,
+    seoNoIndex,
+    brand,
+    sku,
+    gtin,
+    mpn,
+    primaryKeyword,
+    relatedKeywords,
+    canonicalUrl,
+    ogTitle,
+    ogDescription,
+    ogImage,
+    imageAlts,
+    seoManualOverrides,
     isEditMode,
     productId,
     media,
@@ -346,6 +410,37 @@ export function useProductForm({ productId }: ProductFormHookOptions = {}) {
     setSeoDescription,
     seoKeywords,
     setSeoKeywords,
+    slug,
+    setSlug,
+    status,
+    setStatus,
+    seoNoIndex,
+    setSeoNoIndex,
+    brand,
+    setBrand,
+    sku,
+    setSku,
+    gtin,
+    setGtin,
+    mpn,
+    setMpn,
+    primaryKeyword,
+    setPrimaryKeyword,
+    relatedKeywords,
+    setRelatedKeywords,
+    canonicalUrl,
+    setCanonicalUrl,
+    ogTitle,
+    setOgTitle,
+    ogDescription,
+    setOgDescription,
+    ogImage,
+    setOgImage,
+    imageAlts,
+    setImageAlts,
+    seoManualOverrides,
+    setSeoManualOverrides,
+    markSeoManual,
     validationErrors,
     docxParsing,
     docxInputRef,

@@ -1,28 +1,23 @@
 import type { Metadata } from 'next';
-
-import { getCachedSiteInfo } from '@/lib/cache';
+import { resolveCanonicalBaseUrl } from '@/lib/seo/config';
 
 export async function generateMetadata(): Promise<Metadata> {
-  const siteInfo = await getCachedSiteInfo();
-  const title = siteInfo?.contactSeoTitle || 'Contact Customer Support | Pak-o-Drive (Pak Drive)';
+  const siteUrl = resolveCanonicalBaseUrl();
+  const title = 'Contact Customer Support';
   const description =
-    siteInfo?.contactSeoDescription ||
-    'Need help with your car accessories order? Contact Pak-o-Drive (Pak Drive) customer support via WhatsApp, phone, or email. We are available 24/7.';
-  const keywords = Array.isArray(siteInfo?.brandAliases) && siteInfo.brandAliases.length > 0
-    ? siteInfo.brandAliases.map((b: string) => `Contact ${b}`)
-    : ['Contact Pak-o-Drive', 'Pak Drive contact number', 'PakDrive WhatsApp', 'Pak-o-Drive customer service'];
+    'Need help with an order? Contact Pakodrive customer support via WhatsApp, phone, or email.';
 
   return {
     title,
     description,
-    keywords,
     openGraph: {
       title,
       description,
-      url: 'https://www.pakodrive.pk/contact',
+      url: `${siteUrl}/contact`,
+      type: 'website',
     },
     alternates: {
-      canonical: 'https://www.pakodrive.pk/contact',
+      canonical: `${siteUrl}/contact`,
     },
   };
 }

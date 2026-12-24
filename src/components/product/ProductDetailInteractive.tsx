@@ -48,7 +48,11 @@ export const ProductDetailInteractive: React.FC<ProductDetailInteractiveProps> =
           <ProductImageGallery
             image={currentImage}
             images={product.images || []}
-            name={selectedVariant ? `${product.name} - ${selectedVariant.name}` : product.name}
+            name={
+              selectedVariant
+                ? `${product.name} - ${selectedVariant.name}`
+                : (product.imageAlts?.[0]?.trim() || product.name)
+            }
             video={product.video}
             showVideoOnFront={product.showVideoOnFront}
           />
@@ -75,11 +79,11 @@ export const ProductDetailInteractive: React.FC<ProductDetailInteractiveProps> =
 
         {/* Info col */}
         <div className="flex flex-col p-4 sm:p-6 lg:p-7">
-          {/* Category Badge with Dynamic Icon */}
+          {/* Category Badge with Dynamic Icon (Links to canonical /category/[slug]) */}
           {product.category && (
             <div className="mb-2.5">
               <Link
-                href={`/shop?category=${product.category}`}
+                href={`/category/${encodeURIComponent((product.category || '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''))}`}
                 className="inline-flex items-center gap-1.5 text-xs font-bold uppercase tracking-wider text-primary bg-primary/10 hover:bg-primary/15 border border-primary/20 px-3 py-1 rounded-full transition-all"
               >
                 <CategoryIcon
@@ -367,12 +371,11 @@ export const ProductDetailInteractive: React.FC<ProductDetailInteractiveProps> =
                 ) : (
                   <div className="p-3.5 bg-slate-50 rounded-xl text-slate-700 text-xs leading-relaxed border border-slate-200/60">
                     <div className="font-bold text-slate-900 mb-2 flex items-center gap-1.5">
-                      <ShieldCheck className="w-4 h-4 text-orange-600" /> Package & Quality Guarantee:
+                      <ShieldCheck className="w-4 h-4 text-orange-600" /> Order Information:
                     </div>
-                    <div className="mb-1 text-slate-600">• 100% Brand New & Quality Verified</div>
-                    <div className="mb-1 text-slate-600">• Secure Bubble Wrap Fragile Packaging</div>
-                    <div className="mb-1 text-slate-600">• Easy Direct Fitment & Installation</div>
-                    <div className="text-slate-600">• 7-Day Easy Return & Cash on Delivery Across Pakistan</div>
+                    <div className="mb-1 text-slate-600">• Inspect specifications above before ordering</div>
+                    <div className="mb-1 text-slate-600">• Protective packaging for dispatch</div>
+                    <div className="text-slate-600">• Cash on Delivery available across Pakistan — see Return &amp; Shipping Policies for full terms</div>
                   </div>
                 )}
               </div>

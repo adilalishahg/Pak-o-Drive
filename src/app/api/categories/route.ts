@@ -7,6 +7,7 @@ import dbConnect from '../../../lib/mongodb';
 import Category from '../../../models/Category';
 import Product from '../../../models/Product';
 import { isAdminAuthenticated } from '@/lib/adminAuth';
+import { generateDeterministicCategorySeo } from '@/lib/seo/categoryEngine';
 
 
 
@@ -154,12 +155,26 @@ export async function POST(request: Request) {
 
     // Intelligent icon validation & AI analysis
     const verifiedIcon = await resolveCategoryIcon(name, icon);
+    const autoCatSeo = generateDeterministicCategorySeo({
+      name,
+      slug: cleanSlug,
+      parentCategory: parentCategory || '',
+    });
 
     const newCategory = new Category({
       name,
       slug: cleanSlug,
       icon: verifiedIcon,
       image: image || '',
+      imageAlt: body.imageAlt || autoCatSeo.imageAlt,
+      description: body.description || autoCatSeo.description,
+      primaryKeyword: body.primaryKeyword || autoCatSeo.primaryKeyword,
+      relatedKeywords: Array.isArray(body.relatedKeywords) ? body.relatedKeywords : autoCatSeo.relatedKeywords,
+      seoTitle: body.seoTitle || autoCatSeo.seoTitle,
+      seoDescription: body.seoDescription || autoCatSeo.seoDescription,
+      canonicalUrl: body.canonicalUrl || '',
+      seoNoIndex: Boolean(body.seoNoIndex),
+      faqs: Array.isArray(body.faqs) ? body.faqs : [],
       productCount,
       parentCategory: parentCategory || '',
     });

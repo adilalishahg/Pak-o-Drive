@@ -1,28 +1,17 @@
 import type { Metadata } from 'next';
-
-import { getCachedSiteInfo } from '@/lib/cache';
+import { resolveCanonicalBaseUrl } from '@/lib/seo/config';
 
 export async function generateMetadata(): Promise<Metadata> {
-  const siteInfo = await getCachedSiteInfo();
-  const title = siteInfo?.trackOrderSeoTitle || 'Track Your Order Status | Pak-o-Drive (Pak Drive)';
-  const description =
-    siteInfo?.trackOrderSeoDescription ||
-    'Track your Pak-o-Drive parcel in real time. Enter your Order ID and phone number to see live courier tracking and delivery status.';
-  const keywords = Array.isArray(siteInfo?.brandAliases) && siteInfo.brandAliases.length > 0
-    ? siteInfo.brandAliases.map((b: string) => `${b} tracking`)
-    : ['Pak-o-Drive tracking', 'Pak Drive track order', 'PakDrive order status Pakistan'];
-
+  const siteUrl = resolveCanonicalBaseUrl();
   return {
-    title,
-    description,
-    keywords,
-    openGraph: {
-      title,
-      description,
-      url: 'https://www.pakodrive.pk/track-order',
+    title: 'Track Your Order',
+    description: 'Track your Pakodrive parcel status using your order ID and phone number.',
+    robots: {
+      index: false,
+      follow: true,
     },
     alternates: {
-      canonical: 'https://www.pakodrive.pk/track-order',
+      canonical: `${siteUrl}/track-order`,
     },
   };
 }

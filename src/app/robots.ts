@@ -1,32 +1,30 @@
 import { MetadataRoute } from 'next';
+import { resolveCanonicalBaseUrl } from '@/lib/seo/config';
 
 export default function robots(): MetadataRoute.Robots {
-  const envUrl = (
-    process.env.NEXT_SITE_URL ||
-    process.env.NEXT_PUBLIC_SITE_URL
-  )?.replace(/\/$/, '');
-  const baseUrl = envUrl && !envUrl.includes('localhost') && !envUrl.includes('127.0.0.1')
-    ? envUrl
-    : 'https://www.pakodrive.pk';
+  const baseUrl = resolveCanonicalBaseUrl();
 
   return {
-    rules: {
-      userAgent: '*',
-      allow: '/',
-      disallow: [
-        '/admin',
-        '/admin/*',
-        '/api',
-        '/api/*',
-        '/checkout',
-        '/checkout/*',
-        '/cart',
-        '/cart/*',
-        '/order-confirmation',
-        '/order-confirmation/*',
-      ],
-    },
+    rules: [
+      {
+        userAgent: '*',
+        allow: ['/', '/api/og/'],
+        disallow: [
+          '/admin',
+          '/admin/*',
+          '/api',
+          '/api/*',
+          '/checkout',
+          '/checkout/*',
+          '/cart',
+          '/cart/*',
+          '/wishlist',
+          '/wishlist/*',
+          '/order-confirmation',
+          '/order-confirmation/*',
+        ],
+      },
+    ],
     sitemap: `${baseUrl}/sitemap.xml`,
   };
 }
-

@@ -17,9 +17,20 @@ const SOCIAL_BOTS = [
 
 /**
  * Next.js 16 Proxy Convention (formerly Middleware)
- * Runs server-side before request completion.
+ * 1. Enforces canonical www host (https://pakodrive.pk -> https://www.pakodrive.pk, 308 permanent).
+ * 2. Serves lightweight OG crawler HTML for social media bots only.
  */
 export function proxy(request: NextRequest) {
+  const host = (request.headers.get('host') || '').toLowerCase();
+
+  // Canonical host enforcement: permanent redirect apex domain -> www
+  if (host === 'pakodrive.pk') {
+    const redirectUrl = request.nextUrl.clone();
+    redirectUrl.protocol = 'https:';
+    redirectUrl.host = 'www.pakodrive.pk';
+    return NextResponse.redirect(redirectUrl, 308);
+  }
+
   const userAgent = request.headers.get('user-agent')?.toLowerCase() || '';
 
   // Fast check: is this a social preview crawler?
@@ -30,16 +41,17 @@ export function proxy(request: NextRequest) {
 
   const { pathname } = request.nextUrl;
 
-  // Don't intercept static assets, APIs, or files with extensions
+  // Don't intercept static assets, APIs, feeds, sitemaps, or files with extensions
   if (
     pathname.startsWith('/_next') ||
     pathname.startsWith('/api') ||
+    pathname.startsWith('/feeds') ||
     pathname.includes('.')
   ) {
     return NextResponse.next();
   }
 
-  // Rewrite to the lightweight OG crawler response (~1.8KB instead of 1.8MB)
+  // Rewrite to the lightweight OG crawler response
   const requestHeaders = new Headers(request.headers);
   requestHeaders.set('x-og-target-path', pathname);
 
@@ -54,8 +66,6 @@ export function proxy(request: NextRequest) {
   });
 }
 
-// Exclude static assets, images, fonts, APIs, and files with extensions so proxy
-// only runs on actual HTML page navigations — slashes wasted edge/serverless invocations.
 export const config = {
   matcher: [
     '/((?!api|_next/static|_next/image|favicon.ico|.*\\.(?:svg|png|jpg|jpeg|gif|webp|avif|ico|css|js|woff|woff2|ttf|xml|txt|json|map)$).*)',

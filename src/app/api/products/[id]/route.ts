@@ -29,7 +29,11 @@ export async function GET(
   }
 }
 
-import { generateAutoProductSeo, generateAiProductSeo } from '@/lib/productSeoGenerator';
+import {
+  generateDeterministicProductSeo,
+  mergeSeoRespectingManualOverrides,
+} from '@/lib/seo/productEngine';
+import { generateSeoSlug, isValidCanonicalUrl } from '@/lib/seo/config';
 
 export async function PUT(
   request: Request,
@@ -41,28 +45,83 @@ export async function PUT(
     const { id } = await params;
     const body = await request.json();
 
-    if (body.name) {
-      const autoSeo = await generateAiProductSeo({
-        name: body.name,
-        price: body.price,
-        category: body.category,
-        subcategory: body.subcategory,
-        description: body.description,
-      });
-
-      if (!body.slug) {
-        body.slug = autoSeo.slug;
-      }
-      if (!body.seoTitle || body.seoTitle.trim().length < 10) {
-        body.seoTitle = autoSeo.seoTitle;
-      }
-      if (!body.seoDescription || body.seoDescription.trim().length < 20) {
-        body.seoDescription = autoSeo.seoDescription;
-      }
-      if (!body.seoKeywords || body.seoKeywords.trim().length < 10) {
-        body.seoKeywords = autoSeo.seoKeywords;
-      }
+    const existing = await Product.findById(id).lean<any>();
+    if (!existing) {
+      return NextResponse.json({ success: false, error: 'Product not found' }, { status: 404 });
     }
+
+    if (body.canonicalUrl !== undefined && !isValidCanonicalUrl(body.canonicalUrl)) {
+      return NextResponse.json(
+        { success: false, error: 'Invalid canonical URL format. Must start with http:// or https://.' },
+        { status: 400 }
+      );
+    }
+
+    const oldSlug = (existing.slug || '').trim();
+    const nextSlug = body.slug !== undefined && String(body.slug).trim()
+      ? generateSeoSlug(String(body.slug))
+      : oldSlug;
+
+    if (nextSlug && nextSlug !== oldSlug) {
+      const collision = await Product.findOne({ slug: nextSlug, _id: { $ne: id } }).select('_id').lean();
+      if (collision) {
+        return NextResponse.json(
+          { success: false, error: `Slug "${nextSlug}" is already used by another product.` },
+          { status: 409 }
+        );
+      }
+      body.slug = nextSlug;
+      const prevSlugs = new Set<string>(Array.isArray(existing.previousSlugs) ? existing.previousSlugs : []);
+      if (oldSlug) prevSlugs.add(oldSlug);
+      prevSlugs.delete(nextSlug);
+      body.previousSlugs = Array.from(prevSlugs);
+    }
+
+    // Track manual SEO overrides safely without overwriting untouched manual fields
+    const mergedManualOverrides = Array.isArray(body.seoManualOverrides)
+      ? body.seoManualOverrides
+      : Array.isArray(existing.seoManualOverrides)
+        ? existing.seoManualOverrides
+        : [];
+
+    const generated = generateDeterministicProductSeo({
+      name: body.name ?? existing.name,
+      slug: body.slug ?? existing.slug,
+      brand: body.brand ?? existing.brand ?? existing.specifications?.Brand,
+      price: body.price ?? existing.price,
+      originalPrice: body.originalPrice ?? existing.originalPrice,
+      stock: body.stock ?? existing.stock,
+      category: body.category ?? existing.category,
+      subcategory: body.subcategory ?? existing.subcategory,
+      description: body.description ?? existing.description,
+      image: body.image ?? existing.image,
+      images: body.images ?? existing.images,
+      imageAlts: body.imageAlts ?? existing.imageAlts,
+    });
+
+    const autoFill = mergeSeoRespectingManualOverrides(
+      {
+        name: body.name ?? existing.name,
+        slug: body.slug ?? existing.slug,
+        seoTitle: body.seoTitle ?? existing.seoTitle,
+        seoDescription: body.seoDescription ?? existing.seoDescription,
+        primaryKeyword: body.primaryKeyword ?? existing.primaryKeyword,
+        relatedKeywords: body.relatedKeywords ?? existing.relatedKeywords,
+        image: body.image ?? existing.image,
+        images: body.images ?? existing.images,
+        imageAlts: body.imageAlts ?? existing.imageAlts,
+        seoManualOverrides: mergedManualOverrides,
+      },
+      generated,
+      false
+    );
+
+    if (autoFill.slug && !body.slug && !existing.slug) body.slug = autoFill.slug;
+    if (autoFill.seoTitle && body.seoTitle === undefined) body.seoTitle = autoFill.seoTitle;
+    if (autoFill.seoDescription && body.seoDescription === undefined) body.seoDescription = autoFill.seoDescription;
+    if (autoFill.primaryKeyword && body.primaryKeyword === undefined) body.primaryKeyword = autoFill.primaryKeyword;
+    if (autoFill.relatedKeywords && body.relatedKeywords === undefined) body.relatedKeywords = autoFill.relatedKeywords;
+    if (autoFill.imageAlts && body.imageAlts === undefined) body.imageAlts = autoFill.imageAlts;
 
     const updatedProduct = await Product.findByIdAndUpdate(
       id,
@@ -74,11 +133,23 @@ export async function PUT(
       return NextResponse.json({ success: false, error: 'Product not found' }, { status: 404 });
     }
 
-    purgeCacheTags(['products', 'categories', 'product-' + id, ...(updatedProduct.slug ? ['product-' + updatedProduct.slug] : [])]);
+    purgeCacheTags([
+      'products',
+      'categories',
+      'product-' + id,
+      ...(oldSlug ? ['product-' + oldSlug] : []),
+      ...(updatedProduct.slug ? ['product-' + updatedProduct.slug] : []),
+    ]);
     try {
       revalidatePath('/');
       revalidatePath('/shop');
       revalidatePath('/product/' + id);
+      if (oldSlug) revalidatePath('/product/' + oldSlug);
+      if (updatedProduct.slug) revalidatePath('/product/' + updatedProduct.slug);
+      revalidatePath('/sitemap.xml');
+      revalidatePath('/sitemap-products.xml');
+      revalidatePath('/sitemap-categories.xml');
+      revalidatePath('/feeds/google-shopping.xml');
     } catch (err) {
       console.warn('Revalidation warning on PUT:', err);
     }

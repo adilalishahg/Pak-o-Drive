@@ -1,28 +1,23 @@
 import type { Metadata } from 'next';
-
-import { getCachedSiteInfo } from '@/lib/cache';
+import { resolveCanonicalBaseUrl } from '@/lib/seo/config';
 
 export async function generateMetadata(): Promise<Metadata> {
-  const siteInfo = await getCachedSiteInfo();
-  const title = siteInfo?.aboutSeoTitle || "About Pak-o-Drive (Pak Drive) | Pakistan's #1 Car Accessories Brand";
+  const siteUrl = resolveCanonicalBaseUrl();
+  const title = 'About Pakodrive Pakistan';
   const description =
-    siteInfo?.aboutSeoDescription ||
-    "Learn about Pak-o-Drive (Pak Drive / PakDrive) — Pakistan's leading automotive accessories and viral car gadgets brand. Nationwide Cash On Delivery, premium quality and 24/7 customer support.";
-  const keywords = Array.isArray(siteInfo?.brandAliases) && siteInfo.brandAliases.length > 0
-    ? siteInfo.brandAliases.map((b: string) => `About ${b}`)
-    : ['About Pak-o-Drive', 'Pak Drive Pakistan', 'PakDrive about', 'car accessories brand Pakistan', 'pakdrive'];
+    'Learn about Pakodrive — an online store in Pakistan offering car accessories, bike accessories, mobile accessories, electronics and everyday gadgets with Cash on Delivery.';
 
   return {
     title,
     description,
-    keywords,
     openGraph: {
       title,
       description,
-      url: 'https://www.pakodrive.pk/about',
+      url: `${siteUrl}/about`,
+      type: 'website',
     },
     alternates: {
-      canonical: 'https://www.pakodrive.pk/about',
+      canonical: `${siteUrl}/about`,
     },
   };
 }
