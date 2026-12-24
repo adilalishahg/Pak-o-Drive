@@ -92,7 +92,16 @@ export const ProductDetailInteractive: React.FC<ProductDetailInteractiveProps> =
           )}
 
           {/* Name */}
-          <h1 className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight leading-normal py-0.5 mb-2.5">
+          <h1
+            className="text-xl sm:text-2xl font-extrabold text-slate-900 tracking-tight leading-normal py-0.5 mb-2.5"
+            style={{
+              color: '#0f172a',
+              fontSize: 'clamp(1.3rem, 2vw, 1.65rem)',
+              fontWeight: 800,
+              lineHeight: 1.35,
+              marginBottom: '0.625rem',
+            }}
+          >
             {product.name}
             {selectedVariant && (
               <span className="text-slate-500 font-semibold text-lg ml-2">
@@ -273,9 +282,11 @@ export const ProductDetailInteractive: React.FC<ProductDetailInteractiveProps> =
         </div>
       </div>
 
+      {/* ── Balanced Lower Sections (Inside Card with Clean Breathing Room) ── */}
+      <div className="bg-slate-50/70 border-t border-slate-100 p-3 sm:p-5 lg:p-6 flex flex-col gap-4">
       {/* ── Balanced Lower Section: Why You Need This (Left 50%) & Technical Specifications (Right 50%) ── */}
       {(featuresDescription || specs.length > 0) && (
-        <div className="grid grid-cols-1 md:grid-cols-2 gap-4 mt-4">
+        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
           {/* Left Half: Features & Why You Need This */}
           <div>
             <SpotlightCard
@@ -289,7 +300,10 @@ export const ProductDetailInteractive: React.FC<ProductDetailInteractiveProps> =
                     <CheckCircle2 className="w-5 h-5" />
                   </span>
                   <div>
-                    <h3 className="text-sm sm:text-base font-bold text-slate-900 leading-normal">
+                    <h3
+                      className="text-sm sm:text-base font-bold text-slate-900 leading-normal"
+                      style={{ color: '#0f172a', fontSize: '1rem', fontWeight: 700, lineHeight: 1.35, marginBottom: 0 }}
+                    >
                       Why You Need This & Key Features
                     </h3>
                     <span className="text-xs text-slate-500">
@@ -321,7 +335,10 @@ export const ProductDetailInteractive: React.FC<ProductDetailInteractiveProps> =
                     <SlidersHorizontal className="w-5 h-5" />
                   </span>
                   <div>
-                    <h3 className="text-sm sm:text-base font-bold text-slate-900 leading-normal">
+                    <h3
+                      className="text-sm sm:text-base font-bold text-slate-900 leading-normal"
+                      style={{ color: '#0f172a', fontSize: '1rem', fontWeight: 700, lineHeight: 1.35, marginBottom: 0 }}
+                    >
                       Technical Specifications
                     </h3>
                     <span className="text-xs text-slate-500">
@@ -373,6 +390,7 @@ export const ProductDetailInteractive: React.FC<ProductDetailInteractiveProps> =
         initialRating={product.rating || 5}
         initialReviewCount={product.reviewsCount || 0}
       />
+      </div>
     </>
   );
 };

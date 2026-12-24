@@ -62,7 +62,7 @@ export const ProductReviewsSection: React.FC<ProductReviewsSectionProps> = ({
 
   return (
     <div
-      className="pd-card p-3 p-lg-4 mt-3"
+      className="pd-card p-3 p-lg-4"
       style={{
         background: '#ffffff',
         borderRadius: '12px',

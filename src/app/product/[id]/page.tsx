@@ -64,14 +64,14 @@ export default async function ProductDetailPage({ params }: PageProps) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }}
       />
-      <div className="min-h-screen bg-slate-50 dark:bg-slate-950 text-slate-900 dark:text-slate-100 pb-16">
+      <div className="min-h-screen bg-slate-50 text-slate-900 pb-16">
         {/* Presentational Breadcrumb */}
         <ProductBreadcrumb category={product.category} productName={product.name} />
 
         {/* Main Product Container */}
-        <div className="max-w-6xl mx-auto px-2 sm:px-4 pt-3">
+        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-4">
           {/* Interactive Card containing gallery, options, actions, specs */}
-          <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-slate-200/80 dark:border-slate-800/80 overflow-hidden">
+          <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
             {(product as any).isBundle ? (
               <BundleDetailInteractive product={product} campaignOffer={(product as any).campaignOffer} />
             ) : (

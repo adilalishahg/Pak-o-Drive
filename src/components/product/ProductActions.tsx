@@ -158,7 +158,7 @@ export const ProductActions: React.FC<ProductActionsProps> = ({ product, selecte
             }}
             icon={<i className="fas fa-bolt" />}
           >
-            {outOfStock ? 'Out of Stock' : '⚡ Buy Now'}
+            {outOfStock ? 'Out of Stock' : 'Buy Now'}
           </ShimmerButton>
         </div>
 
@@ -339,7 +339,7 @@ export const ProductActions: React.FC<ProductActionsProps> = ({ product, selecte
             }}
             icon={<i className="fas fa-bolt" style={{ fontSize: '10px' }} />}
           >
-            {outOfStock ? 'Out of Stock' : '⚡ Buy Now'}
+            {outOfStock ? 'Out of Stock' : 'Buy Now'}
           </ShimmerButton>
         </div>
       </div>
