@@ -86,8 +86,20 @@ public/generated_test_pdfs/
 
 pdf_samples/
 
-# Large raw video assets (streamed directly from high-speed CDN / Cloudinary into serverless /tmp)
+# Large raw video & audio assets (streamed from CDN/Cloudinary into serverless /tmp)
 public/img/viral-reels/library/**/*.mp4
 public/img/viral-reels/raw/**/*.mp4
 public/viral-preview-*.mp4
+public/test-*.mp4
+public/*.mp4
+public/audio/
+public/example/
+public/carousel-renders/
+public/product-imports/
+public/slides-preview/
+
+# Reference templates & unused non-runtime assets
+_template_backup/
+admin_UI/
+twitter-banner.jpg
 
