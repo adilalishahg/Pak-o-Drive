@@ -14,10 +14,10 @@ export function configured(platform:Platform) {
   const b=buffer(), f=facebook(), i=instagram();
   if(platform==='facebook' && f.id && f.token) return true;
   if(platform==='instagram' && i.id && i.token) return true;
-  return !!(b.token && b.channels[platform]);
+  return !!b.token; // A unique Pakodrive channel can be discovered by name.
 }
 export function channelStatuses() {
   return {autoEnabled:process.env.PRODUCT_SOCIAL_AUTO_PUBLISH==='true', facebook:configured('facebook'),instagram:configured('instagram'),tiktok:configured('tiktok'),
     cloudinary:!!(process.env.CLOUDINARY_CLOUD_NAME&&process.env.CLOUDINARY_API_KEY&&process.env.CLOUDINARY_API_SECRET),
-    catalogConfigured:!!process.env.META_CATALOG_ID, catalogFeed:'/feeds/meta-catalog.csv',cronConfigured:!!process.env.CRON_SECRET};
+    catalogConfigured:!!process.env.META_CATALOG_ID, catalogFeed:'/feeds/meta-catalog.csv',cronConfigured:!!process.env.PRODUCT_SOCIAL_CRON_SECRET};
 }

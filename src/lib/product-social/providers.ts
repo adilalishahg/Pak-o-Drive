@@ -47,14 +47,19 @@ async function bufferTarget(platform:Platform) {
   const b=buffer();
   if(!b.token) throw new Error('Buffer token missing');
   const channelId=b.channels[platform];
-  if(!channelId) throw new Error('Buffer channel ID missing for '+platform);
   const ids=b.organization?[b.organization]:(await bufferQuery(b.token,'query { account { organizations { id } } }')).account?.organizations?.map((o:any)=>o.id)||[];
+  const candidates:{token:string;org:string;channelId:string}[]=[];
   for (const org of ids.slice(0,10)) {
     const channels=(await bufferQuery(b.token,`query { channels(input:{organizationId:${JSON.stringify(org)}}) { id name displayName service } }`)).channels||[];
-    const channel=channels.find((c:any)=>c.id===channelId && c.service===platform);
-    if(channel) {assertAccount(channel.name+' '+channel.displayName);return {token:b.token,org,channelId};}
+    for (const c of channels) {
+      if(c.service===platform && (!channelId || c.id===channelId) && brandMatches(c.name+' '+c.displayName)) {
+        candidates.push({token:b.token,org,channelId:c.id});
+      }
+    }
   }
-  throw new Error('Configured Buffer channel was not found in the connected account');
+  if(candidates.length===1) return candidates[0];
+  throw new Error(candidates.length?'Buffer has multiple matching Pakodrive channels; configure the channel ID':'Configured Buffer channel was not found or is not Pakodrive');
+
 }
 async function bufferAsset(token:string,org:string,url:string,filename:string) {
   const res=await fetch('https://uploads.buffer.com/uploads/url',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json',Prefer:'wait=30'},body:JSON.stringify({url,metadata:{filename,organizationId:org}}),signal:AbortSignal.timeout(45000)});

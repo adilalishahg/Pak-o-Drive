@@ -10,6 +10,7 @@ test('feed has stable variant IDs, correct stock, escaped CSV and excludes draft
   assert.equal(rows.length,2);
   assert.equal(rows[0].price,'13999.00 PKR');
   assert.equal(rows[1].availability,'out of stock');
+  assert.match(rows[1].link,/\?variant=H7$/);
   assert.equal(catalogRows({...product,variants:[...product.variants!].reverse()})[1].id,rows[0].id);
   assert.equal(catalogRows({...product,status:'draft'}).length,0);
   assert.equal(catalogRows({...product,seoNoIndex:true}).length,0);

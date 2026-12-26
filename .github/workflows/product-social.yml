@@ -13,14 +13,14 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 6
     env:
-      CRON_SECRET: ${{ secrets.CRON_SECRET }}
+      PRODUCT_SOCIAL_CRON_SECRET: ${{ secrets.PRODUCT_SOCIAL_CRON_SECRET }}
     steps:
       - name: Process authorized queue
         run: |
-          if [ -z "$CRON_SECRET" ]; then
-            echo "CRON_SECRET is not configured; no publication attempted."
+          if [ -z "$PRODUCT_SOCIAL_CRON_SECRET" ]; then
+            echo "PRODUCT_SOCIAL_CRON_SECRET is not configured; no publication attempted."
             exit 0
           fi
           curl --silent --show-error --fail-with-body --max-time 285 -X POST \
-            -H "Authorization: Bearer $CRON_SECRET" \
+            -H "Authorization: Bearer $PRODUCT_SOCIAL_CRON_SECRET" \
             https://www.pakodrive.pk/api/cron/product-social

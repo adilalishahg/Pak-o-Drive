@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useMemo, useCallback } from 'react';
+import { useState, useMemo, useCallback, useEffect } from 'react';
 import { IProduct, IProductVariant } from '../types';
 
 export interface UseProductDetailProps {
@@ -11,6 +11,13 @@ export function useProductDetail({ product }: UseProductDetailProps) {
   const [selectedVariant, setSelectedVariant] = useState<IProductVariant | undefined>(
     product.variants && product.variants.length > 0 ? product.variants[0] : undefined
   );
+
+  // Meta catalog variant links must open the matching option, not always the first one.
+  useEffect(() => {
+    const option = new URLSearchParams(window.location.search).get('variant');
+    const matching = option && product.variants?.find(v => v.name === option);
+    if (matching) setSelectedVariant(matching);
+  }, [product._id, product.variants]);
 
   const currentPrice = selectedVariant ? selectedVariant.price : product.price;
   const currentOriginalPrice = selectedVariant

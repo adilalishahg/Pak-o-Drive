@@ -43,7 +43,7 @@ export function catalogRows(p: SocialProduct) {
     availability: v.stock > 0 ? 'in stock' : 'out of stock',
     condition:'new',
     price: v.price.toFixed(2)+' PKR',
-    link: productUrl(p),
+    link: productUrl(p)+(v.name?'?variant='+encodeURIComponent(v.name):''),
     image_link: absoluteMedia(v.image || p.image) || absoluteMedia(p.image),
     brand: p.brand || '',
   }));

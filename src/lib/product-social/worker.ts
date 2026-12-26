@@ -27,7 +27,6 @@ export async function discoverNewProducts() {
 }
 export async function runProductSocial({discover=false}:{discover?:boolean}={}) {
   await dbConnect();
-  if(process.env.DISABLE_CRON_JOBS==='true') return {status:'disabled'};
   if(discover && process.env.PRODUCT_SOCIAL_AUTO_PUBLISH!=='true') return {status:'disabled'};
   if(discover) await discoverNewProducts();
   // A crashed/expired worker may have already submitted a post; never silently repost.
