@@ -1,12 +1,12 @@
 import { absoluteMedia, productCaption, type Platform, type SocialProduct } from './content';
-import { buffer, facebook, instagram, graphVersion } from './config';
+import { buffer, facebook, instagram, graphVersion, expectedAccount } from './config';
 import { productVideo } from './media';
 
 type Published = {status:'submitted'|'published',provider:string,externalId:string,postUrl?:string};
 export class UnknownSubmission extends Error {}
 const norm=(s:string)=>s.toLowerCase().replace(/[^a-z0-9]/g,'');
-const brandMatches=(s:string)=>norm(s).includes(norm(process.env.PRODUCT_SOCIAL_ACCOUNT_NAME||'Pakodrive'));
-function assertAccount(s:string) { if(!brandMatches(s)) throw new Error('Configured account is not the Pakodrive account; verify the target channel'); }
+const brandMatches=(platform:Platform,s:string)=>norm(expectedAccount(platform)).length>0 && (platform==='facebook'?norm(s)===norm(expectedAccount(platform)):norm(s).includes(norm(expectedAccount(platform))));
+function assertAccount(platform:Platform,s:string) { if(!brandMatches(platform,s)) throw new Error('Configured account does not match the approved '+platform+' account: '+expectedAccount(platform)); }
 function checkId(v:string) { if(!/^[A-Za-z0-9_-]+$/.test(v)) throw new Error('Invalid configured account ID'); return v; }
 
 // Error messages intentionally omit raw provider bodies, secrets and URLs.
@@ -48,17 +48,17 @@ async function bufferTarget(platform:Platform) {
   if(!b.token) throw new Error('Buffer token missing');
   const channelId=b.channels[platform];
   const ids=b.organization?[b.organization]:(await bufferQuery(b.token,'query { account { organizations { id } } }')).account?.organizations?.map((o:any)=>o.id)||[];
-  const candidates:{token:string;org:string;channelId:string}[]=[];
+  const candidates:{token:string;org:string;channelId:string;account:string}[]=[];
   for (const org of ids.slice(0,10)) {
     const channels=(await bufferQuery(b.token,`query { channels(input:{organizationId:${JSON.stringify(org)}}) { id name displayName service } }`)).channels||[];
     for (const c of channels) {
-      if(c.service===platform && (!channelId || c.id===channelId) && brandMatches(c.name+' '+c.displayName)) {
-        candidates.push({token:b.token,org,channelId:c.id});
+      if(c.service===platform && (!channelId || c.id===channelId) && (brandMatches(platform,c.name||'')||brandMatches(platform,c.displayName||''))) {
+        candidates.push({token:b.token,org,channelId:c.id,account:c.displayName||c.name});
       }
     }
   }
   if(candidates.length===1) return candidates[0];
-  throw new Error(candidates.length?'Buffer has multiple matching Pakodrive channels; configure the channel ID':'Configured Buffer channel was not found or is not Pakodrive');
+  throw new Error(candidates.length?'Buffer has multiple matching approved channels; configure the channel ID':'Configured Buffer channel was not found or does not match the approved account');
 
 }
 async function bufferAsset(token:string,org:string,url:string,filename:string) {
@@ -79,13 +79,13 @@ export async function verifyTarget(platform:Platform) {
   const f=facebook(), i=instagram();
   if(platform==='facebook'&&f.id&&f.token) {
     const page=await graph(checkId(f.id)+'?fields=id,name',f.token);
-    assertAccount(page.name||''); return {provider:'facebook',account:page.name};
+    assertAccount(platform,page.name||''); return {provider:'facebook',account:page.name};
   }
   if(platform==='instagram'&&i.id&&i.token) {
     const profile=await graph(checkId(i.id)+'?fields=id,username',i.token);
-    assertAccount(profile.username||''); return {provider:'instagram',account:profile.username};
+    assertAccount(platform,profile.username||''); return {provider:'instagram',account:profile.username};
   }
-  const t=await bufferTarget(platform); return {provider:'buffer',account:'Verified Pakodrive '+platform+' profile',channel:t.channelId};
+  const t=await bufferTarget(platform); return {provider:'buffer',account:t.account,channel:t.channelId};
 }
 export async function publishProduct(p:SocialProduct,platform:Platform):Promise<Published> {
   const f=facebook(), i=instagram(), caption=productCaption(p,platform);

@@ -10,11 +10,15 @@ export const buffer = () => ({token:process.env.BUFFER_ACCESS_TOKEN,organization
   instagram:process.env.BUFFER_INSTAGRAM_CHANNEL_ID,
   tiktok:process.env.BUFFER_TIKTOK_CHANNEL_ID,
 }});
+export function expectedAccount(platform:Platform) {
+  const override=process.env[`PRODUCT_SOCIAL_${platform.toUpperCase()}_ACCOUNT_NAME`]?.trim();
+  return override || (platform==='facebook'?'Rasheed Car Sound System':process.env.PRODUCT_SOCIAL_ACCOUNT_NAME?.trim()||'Pakodrive');
+}
 export function configured(platform:Platform) {
   const b=buffer(), f=facebook(), i=instagram();
   if(platform==='facebook' && f.id && f.token) return true;
   if(platform==='instagram' && i.id && i.token) return true;
-  return !!b.token; // A unique Pakodrive channel can be discovered by name.
+  return !!b.token; // A unique approved channel can be discovered by name.
 }
 export function channelStatuses() {
   return {autoEnabled:process.env.PRODUCT_SOCIAL_AUTO_PUBLISH==='true', facebook:configured('facebook'),instagram:configured('instagram'),tiktok:configured('tiktok'),

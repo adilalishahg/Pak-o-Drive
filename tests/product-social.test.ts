@@ -38,15 +38,15 @@ test('Facebook route verifies brand, publishes once and distinguishes ambiguous 
     globalThis.fetch=async (u:any,init?:RequestInit)=>{
       calls.push(String(u));
       if(init?.method==='POST') {assert.equal(init.headers && (init.headers as any).Authorization,'Bearer test-not-a-real-token');return Response.json({id:'501',post_id:'1234_501'});}
-      return Response.json({id:'1234',name:'Pak-o-Drive'});
+      return Response.json({id:'1234',name:'Rasheed Car Sound System'});
     };
     const result=await publishProduct(product,'facebook');
     assert.equal(result.status,'published');
     assert.equal(result.externalId,'1234_501');
     assert.equal(calls.filter(x=>x.endsWith('/photos')).length,1);
-    globalThis.fetch=async()=>Response.json({id:'1234',name:'Unrelated account'});
-    await assert.rejects(verifyTarget('facebook'),/not the Pakodrive/);
-    globalThis.fetch=async (_u:any,init?:RequestInit)=>{if(init?.method==='POST')throw new Error('connection reset');return Response.json({id:'1234',name:'Pak-o-Drive'});};
+    globalThis.fetch=async()=>Response.json({id:'1234',name:'Pak-o-Drive'});
+    await assert.rejects(verifyTarget('facebook'),/does not match the approved facebook account/);
+    globalThis.fetch=async (_u:any,init?:RequestInit)=>{if(init?.method==='POST')throw new Error('connection reset');return Response.json({id:'1234',name:'Rasheed Car Sound System'});};
     await assert.rejects(publishProduct(product,'facebook'),UnknownSubmission);
   } finally {globalThis.fetch=original;delete process.env.FACEBOOK_PAGE_ID;delete process.env.FACEBOOK_PAGE_ACCESS_TOKEN;}
 });
