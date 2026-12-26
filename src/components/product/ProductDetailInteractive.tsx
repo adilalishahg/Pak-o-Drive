@@ -212,7 +212,7 @@ export const ProductDetailInteractive: React.FC<ProductDetailInteractiveProps> =
             </div>
             <div className="flex items-center gap-1.5">
               <span>Shipping:</span>
-              <span className="font-semibold text-emerald-600">Free delivery on 2 or more products</span>
+              <span className="font-semibold text-emerald-600">Free delivery in Rawalpindi & Islamabad</span>
             </div>
           </div>
 

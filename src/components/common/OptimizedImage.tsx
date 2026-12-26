@@ -1,7 +1,7 @@
 'use client';
 
 import React from 'react';
-import Image, { ImageProps } from 'next/image';
+import Image, { getImageProps, ImageProps } from 'next/image';
 import { OptimizedImageProps } from '@/types/common';
 
 
@@ -12,28 +12,8 @@ import { OptimizedImageProps } from '@/types/common';
  * - Automatic quality optimization (q_auto)
  * - Dynamic scaling to requested layout widths (w_{width})
  */
-export const cloudinaryLoader = ({ src, width, quality }: { src: string; width: number; quality?: number }) => {
-  // If the image is not hosted on Cloudinary, return as-is
-  if (!src || !src.startsWith('https://res.cloudinary.com/')) {
-    return src;
-  }
-
-  // Use smaller encodings for thumbnails. Keep the original quality for detail views.
-  const qParam = quality ? `q_${quality}` : width <= 640 ? 'q_auto:eco' : 'q_auto:good';
-  // f_auto auto-serves AVIF (or WebP fallback), dpr_auto handles retina screens
-  const transformations = `f_auto,${qParam},c_limit,w_${width || 800},fl_immutable_cache`;
-
-  // Insert transformations into Cloudinary URL
-  const uploadIndex = src.indexOf('/upload/');
-  if (uploadIndex !== -1) {
-    const prefix = src.substring(0, uploadIndex + 8);
-    const suffix = src.substring(uploadIndex + 8);
-    if (suffix.startsWith('s--') || /^f_auto(?:,|\/)/.test(suffix)) return src;
-    return `${prefix}${transformations}/${suffix}`;
-  }
-
-  return src;
-};
+export { cloudinaryLoader } from '@/lib/responsiveCloudinary';
+import { cloudinaryLoader, responsiveCloudinarySrcSet } from '@/lib/responsiveCloudinary';
 
 /**
  * Generates an instant blurred placeholder for Cloudinary or fallback SVG shimmer.
@@ -169,9 +149,23 @@ export const OptimizedImage: React.FC<OptimizedImageProps> = ({
     imageProps.fetchPriority = 'auto';
   }
 
-  return (
-    <Image {...(imageProps as unknown as ImageProps)} />
-  );
+  // Appwrite disables Next's disk-based image optimizer. A native srcset lets
+  // browsers choose the CDN size for the actual screen and pixel density,
+  // while getImageProps retains Next's fill, dimension and styling behavior.
+  if (isCloudinary && !useOriginal && placeholder === 'empty') {
+    const srcSet = responsiveCloudinarySrcSet(finalSrc, typeof props.quality === 'number' ? props.quality : undefined);
+    if (srcSet) {
+      const { props: nativeProps } = getImageProps({
+        ...(imageProps as unknown as ImageProps),
+        unoptimized: true,
+        priority: false,
+        loading: isPriority ? 'eager' : loading,
+      });
+      return <img {...nativeProps} srcSet={srcSet} sizes={defaultSizes}
+        loading={isPriority ? 'eager' : loading} fetchPriority={isPriority ? 'high' : 'auto'} />;
+    }
+  }
+  return <Image {...(imageProps as unknown as ImageProps)} />;
 };
 
 export default OptimizedImage;

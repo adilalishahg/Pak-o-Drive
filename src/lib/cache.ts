@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { cache } from 'react';
 import { unstable_cache, revalidateTag, revalidatePath } from 'next/cache';
 import dbConnect from './mongodb';
 import SiteInfo from '../models/SiteInfo';
@@ -31,7 +32,7 @@ export function purgeCacheTags(tags: string | string[]) {
 }
 
 
-export const getCachedSiteInfo = unstable_cache(
+export const getCachedSiteInfo = cache(unstable_cache(
   async () => {
     try {
       await dbConnect();
@@ -44,9 +45,9 @@ export const getCachedSiteInfo = unstable_cache(
   },
   ['site-info-global'],
   { revalidate: 600, tags: ['site-info'] }
-);
+));
 
-export const getCachedSiteSettings = unstable_cache(
+export const getCachedSiteSettings = cache(unstable_cache(
   async () => {
     try {
       await dbConnect();
@@ -59,7 +60,7 @@ export const getCachedSiteSettings = unstable_cache(
   },
   ['site-settings-global'],
   { revalidate: 600, tags: ['site-settings'] }
-);
+));
 
 const productDetailFetcher = unstable_cache(
   async (target: string) => {
@@ -170,7 +171,7 @@ const relatedProductsFetcher = unstable_cache(
         query._id = { $ne: exc };
       }
       const relatedObj = await Product.find(query)
-        .select('name price originalPrice category subcategory image imageAlts rating reviewsCount isFeatured isTopSelling stock slug')
+        .select('name price originalPrice category subcategory image imageAlts rating reviewsCount isFeatured isTopSelling stock slug variants')
         .limit(6)
         .lean();
       return JSON.parse(JSON.stringify(relatedObj));
@@ -179,7 +180,7 @@ const relatedProductsFetcher = unstable_cache(
       return [];
     }
   },
-  ['related-products-cache-v4'],
+  ['related-products-cache-v5'],
   { revalidate: 180, tags: ['products'] }
 );
 
@@ -193,7 +194,7 @@ export const getCachedHomeProducts = unstable_cache(
       await dbConnect();
       // Curated 24 published products for instant initial homepage render
       const list = await Product.find({ status: { $nin: ['draft', 'archived'] } })
-        .select('name price originalPrice category subcategory image imageAlts rating reviewsCount isFeatured isTopSelling isNewArrival stock slug heroText')
+        .select(shopProjection)
         .sort({ isFeatured: -1, isTopSelling: -1, isNewArrival: -1, createdAt: -1 })
         .limit(24)
         .lean();
@@ -203,7 +204,7 @@ export const getCachedHomeProducts = unstable_cache(
       return [];
     }
   },
-  ['home-products-curated-v2'],
+  ['home-products-curated-v3'],
   { revalidate: 120, tags: ['products'] }
 );
 
@@ -215,9 +216,9 @@ export const getShopStart = unstable_cache(async () => {
     Product.countDocuments(filter),
   ]);
   return { items: JSON.parse(JSON.stringify(items)), total };
-}, ['shop-first-v2'], { revalidate: 120, tags: ['products'] });
+}, ['shop-first-v3'], { revalidate: 120, tags: ['products'] });
 
-export const shopProjection = 'name price originalPrice category subcategory image imageAlts rating reviewsCount isFeatured isTopSelling isNewArrival stock slug heroText createdAt';
+export const shopProjection = 'name price originalPrice category subcategory image imageAlts rating reviewsCount isFeatured isTopSelling isNewArrival stock slug heroText createdAt variants';
 
 export const getCachedAllProducts = unstable_cache(
   async () => {
@@ -225,7 +226,7 @@ export const getCachedAllProducts = unstable_cache(
       await dbConnect();
       // Lean projection ensures sub-50KB payload even with hundreds of products
       const list = await Product.find({ status: { $nin: ['draft', 'archived'] } })
-        .select('name price originalPrice category subcategory image imageAlts rating reviewsCount isFeatured isTopSelling isNewArrival stock slug heroText createdAt')
+        .select(shopProjection)
         .sort({ createdAt: -1 })
         .lean();
       return JSON.parse(JSON.stringify(list));
@@ -234,7 +235,7 @@ export const getCachedAllProducts = unstable_cache(
       return [];
     }
   },
-  ['all-products-catalog-v3'],
+  ['all-products-catalog-v4'],
   { revalidate: 120, tags: ['products'] }
 );
 

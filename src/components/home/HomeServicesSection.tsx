@@ -5,7 +5,7 @@ import { ThemeIcon } from '../common/ThemeIcon';
 import { useSiteTheme } from '../common/DynamicThemeProvider';
 
 const SERVICES = [
-  { icon: 'shipping', title: 'Free Delivery', desc: 'On 2+ products', color: 'var(--pd-primary)' },
+  { icon: 'shipping', title: 'Free Delivery', desc: 'Rawalpindi & Islamabad', color: 'var(--pd-primary)' },
   { icon: 'truck', title: 'Fast Shipping', desc: 'Nationwide delivery', color: 'var(--pd-accent)' },
   { icon: 'headset', title: 'Support 24/7', desc: 'Online WhatsApp help', color: '#8b5cf6' },
   { icon: 'gift', title: 'Bundle Deals', desc: 'Special package discounts', color: '#ec4899' },
@@ -38,7 +38,7 @@ export function HomeServicesSection() {
               </div>
               <div>
                 <h4 className="text-sm font-bold text-slate-900">Free Delivery</h4>
-                <p className="text-xs text-slate-500 mt-0.5">On 2 or more products</p>
+                <p className="text-xs text-slate-500 mt-0.5">Rawalpindi & Islamabad</p>
               </div>
             </div>
             <div className="flex items-center gap-4">

@@ -47,7 +47,7 @@ export const AnnouncementBar: React.FC = () => {
           <div style={{ display: 'flex', alignItems: 'center', gap: '5px', overflow: 'hidden', textOverflow: 'ellipsis' }}>
             <div className="d-flex align-items-center gap-1" style={{ color: '#fed7aa' }}>
               <i className="fas fa-truck" style={{ fontSize: '11px' }} />
-              <span className="fw-semibold">Free Delivery on 2+ Products</span>
+              <span className="fw-semibold">Free Delivery in RWP / ISB</span>
               <span style={{ opacity: 0.75 }} className="d-none d-sm-inline">| Cash On Delivery</span>
             </div>
           </div>

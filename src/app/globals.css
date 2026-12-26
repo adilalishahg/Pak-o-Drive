@@ -1521,3 +1521,18 @@ ins.adsbygoogle:empty {
 .spotlight-card:hover {
   box-shadow: 0 16px 32px -4px rgba(15, 23, 42, 0.08), 0 4px 12px -2px rgba(0, 0, 0, 0.04);
 }
+/* Storefront cards: touch users should see content immediately rather than
+   wait for entrance animations. The announcement ticker remains animated. */
+@media (hover: none), (prefers-reduced-motion: reduce) {
+  .product-card-anim, .animate-on-scroll {
+    opacity: 1 !important;
+    transform: none !important;
+    animation: none !important;
+    transition: none !important;
+  }
+  .badge-shimmer::after, .discount-badge-shimmer::after {
+    animation: none !important;
+    display: none !important;
+  }
+  .spotlight-card { transition: none !important; }
+}

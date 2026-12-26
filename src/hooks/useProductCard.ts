@@ -59,6 +59,7 @@ export function useProductCard({ product }: UseProductCardProps) {
   }, [addToCart, product, router, formattedId]);
 
   const handleMouseEnter = useCallback(() => {
+    if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
     setIsHovered(true);
     if (formattedId) {
       router.prefetch(`/product/${formattedId}`);

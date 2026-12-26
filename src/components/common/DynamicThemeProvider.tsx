@@ -59,7 +59,7 @@ export const DEFAULT_THEME: SiteTheme = {
   heroGradientEnd: '#ffffff',
   iconLibrary: 'fontawesome',
   siteTagline: "Pakistan's Trusted Electronics Store",
-  announcementBarText: '🎉 Free Shipping on orders above PKR 5,000 | 📦 30-Day Easy Returns | Shop Now →',
+  announcementBarText: '🎉 Free Delivery in Rawalpindi & Islamabad | 📦 30-Day Easy Returns | Shop Now →',
   announcementBarEnabled: true,
   layoutTheme: 'classic',
   svgLogo: DEFAULT_SVG_LOGO,
@@ -161,7 +161,7 @@ export function DynamicThemeProvider({ children, initialTheme }: DynamicThemePro
   }, []);
 
   useEffect(() => {
-    fetchAndApply();
+    if (!initialTheme) fetchAndApply();
 
     const handleUpdate = () => {
       fetchAndApply();
@@ -173,7 +173,7 @@ export function DynamicThemeProvider({ children, initialTheme }: DynamicThemePro
       window.removeEventListener('pakodrive:theme_updated', handleUpdate);
       window.removeEventListener('storage', handleUpdate);
     };
-  }, [fetchAndApply]);
+  }, [fetchAndApply, initialTheme]);
 
   // For layoutTheme 'theme1' (Clean White), if the font is default 'Inter' or empty, use 'Plus Jakarta Sans' as a more aesthetic default.
   const activeFontFamily = theme.layoutTheme === 'theme1' && (theme.fontFamily === 'Inter' || !theme.fontFamily)
@@ -182,12 +182,13 @@ export function DynamicThemeProvider({ children, initialTheme }: DynamicThemePro
 
   const fontName = activeFontFamily.replace(/ /g, '+');
   const fontUrl = `https://fonts.googleapis.com/css2?family=${fontName}:wght@300;400;500;600;700;800&display=swap`;
-  const css = `@import url('${fontUrl}');\n` + generateThemeCss({ ...theme, fontFamily: activeFontFamily });
+  const css = generateThemeCss({ ...theme, fontFamily: activeFontFamily });
 
   // Dynamically manage google font link in document.head without body JSX mismatch
   useEffect(() => {
     if (typeof document === 'undefined') return;
     let link = document.getElementById('dynamic-google-font') as HTMLLinkElement | null;
+    if (activeFontFamily === 'Inter') { link?.remove(); return; }
     if (!link) {
       link = document.createElement('link');
       link.id = 'dynamic-google-font';
@@ -197,7 +198,7 @@ export function DynamicThemeProvider({ children, initialTheme }: DynamicThemePro
     if (link.href !== fontUrl) {
       link.href = fontUrl;
     }
-  }, [fontUrl]);
+  }, [fontUrl, activeFontFamily]);
 
   return (
     <ThemeContext.Provider value={{ theme, loading, refresh: fetchAndApply }}>

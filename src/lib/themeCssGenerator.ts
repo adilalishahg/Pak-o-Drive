@@ -42,7 +42,7 @@ export function generateThemeCss(theme: SiteTheme): string {
   --pd-accent-rgb: ${accentRgb};
   --pd-success: ${theme.successColor};
   --pd-light-bg: #f8fafc;
-  --pd-font: '${theme.fontFamily}', system-ui, -apple-system, sans-serif;
+  --pd-font: ${theme.fontFamily === 'Inter' ? 'var(--font-inter)' : `'${theme.fontFamily}'`}, system-ui, -apple-system, sans-serif;
   --pd-font-size-base: ${theme.fontSizeBase};
   --pd-radius: ${theme.borderRadius};
   --pd-btn-radius: ${theme.buttonRadius};

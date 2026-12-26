@@ -102,7 +102,7 @@ export const ProductCardCleanWhite: React.FC<ProductCardCleanWhiteProps> = ({
             alt={product.name}
             fill
             sizes="(max-width: 575px) 50vw, (max-width: 991px) 33vw, (max-width: 1439px) 25vw, 360px"
-            className="w-full h-full object-cover group-hover:scale-105 transition-all duration-300"
+            className="w-full h-full object-contain p-1.5 group-hover:scale-105 transition-transform duration-300"
             onError={handleImageError}
             itemProp="image"
             priority={priority}

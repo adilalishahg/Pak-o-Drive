@@ -72,7 +72,7 @@ export const HomeModernLayout: React.FC<HomeModernLayoutProps> = ({
           <Marquee speed={32} gap="3.5rem" fadeEdges={false} pauseOnHover>
             <span className="announcement-inner d-inline-flex items-center gap-2">
               <Megaphone className="w-4 h-4 text-amber-400 shrink-0" />
-              <span className="leading-normal py-0.5">{theme.announcementBarText}</span>
+              <span className="leading-normal py-0.5">{theme.announcementBarText.replace(/Free Shipping on orders above PKR 5,000/gi, "Free Delivery in Rawalpindi & Islamabad")}</span>
             </span>
           </Marquee>
         </div>
@@ -290,8 +290,8 @@ export const HomeModernLayout: React.FC<HomeModernLayoutProps> = ({
               },
               {
                 icon: 'shipping',
-                title: 'Free Shipping above PKR 5,000',
-                desc: 'Enjoy free shipping on all orders over PKR 5,000 across Pakistan, delivered safely via trusted couriers.',
+                title: 'Free Local Delivery',
+                desc: 'Free delivery in Rawalpindi and Islamabad. Other cities have zone-based rates and order-value discounts, shown at checkout.',
               },
               {
                 icon: 'shield',

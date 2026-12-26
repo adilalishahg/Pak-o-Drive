@@ -152,12 +152,12 @@ function ShopContent({ initialProducts, initialTotal }: ShopClientProps & { init
                   className="product-card-anim"
                   style={{ animationDelay: `${Math.min(idx * 0.04, 0.4)}s` }}
                 >
-                  <ProductCardList product={prod} priority={idx < 4} />
+                  <ProductCardList product={prod} priority={idx < 2} />
                 </div>
               ))}
             </div>
           ) : (
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '8px' }} className="shop-grid">
+            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '8px' }} className="shop-grid">
               <style>{`
                   @media (min-width: 576px) { .shop-grid { grid-template-columns: repeat(2, 1fr) !important; gap: 10px !important; } }
                   @media (min-width: 768px) { .shop-grid { grid-template-columns: repeat(3, 1fr) !important; gap: 12px !important; } }
@@ -170,7 +170,7 @@ function ShopContent({ initialProducts, initialTotal }: ShopClientProps & { init
                   className="product-card-anim"
                   style={{ animationDelay: `${Math.min(idx * 0.04, 0.4)}s` }}
                 >
-                  <ProductCardAuto product={prod} priority={idx < 4} />
+                  <ProductCardAuto product={prod} priority={idx < 2} />
                 </div>
               ))}
             </div>

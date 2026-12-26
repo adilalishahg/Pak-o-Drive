@@ -67,7 +67,7 @@ export const FrequentlyBoughtTogether: React.FC<FrequentlyBoughtTogetherProps> =
           className="badge bg-success-subtle text-success border border-success-subtle px-2.5 py-1"
           style={{ fontSize: '0.72rem', fontWeight: 700 }}
         >
-          <i className="fas fa-shipping-fast me-1" /> Free Delivery Included
+          <i className="fas fa-shipping-fast me-1" /> Free local delivery
         </span>
       </div>
 

@@ -181,7 +181,7 @@ export function calculateDeliveryFee(cityName?: string | null, cartTotal: number
         originalRate: base,
         rate: 0,
         discountApplied: true,
-        discountMessage: '🎉 Rs. 5,000+ Order: 100% FREE Nationwide Delivery!',
+        discountMessage: '🎉 Rs. 5,000+ Order: 100% FREE Delivery in Punjab & KPK!',
         deliveryTime: '1-2 business days',
         courier: 'TCS / Leopards Courier',
       };

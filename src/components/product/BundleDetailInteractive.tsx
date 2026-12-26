@@ -91,7 +91,7 @@ export const BundleDetailInteractive: React.FC<BundleDetailInteractiveProps> = (
       `💰 *Package Deal Price:* Rs. ${(dealPrice * quantity).toLocaleString()} (Qty: ${quantity})\n` +
       (totalSavings > 0 ? `🎉 *Discount Savings:* Rs. ${(totalSavings * quantity).toLocaleString()} (${discountPercent}% OFF)\n` : '') +
       `\n*Included Products in Package:*\n${productList}\n\n` +
-      `📍 Delivery: Cash on Delivery (Free Delivery on 2+ Products Qualified!)\n` +
+      `📍 Delivery: Cash on Delivery (Free local delivery; nationwide rates at checkout)\n` +
       `Please confirm my order and share the delivery time. Thank you!`;
 
     return `https://wa.me/${cleanNum}?text=${encodeURIComponent(msg)}`;
@@ -116,7 +116,7 @@ export const BundleDetailInteractive: React.FC<BundleDetailInteractiveProps> = (
           </span>
         </div>
         <div className="d-flex align-items-center gap-2 small text-warning fw-bold" style={{ fontSize: '0.8rem' }}>
-          <span>🚚 Free Delivery (2+ Products) • Nationwide COD</span>
+          <span>🚚 Free local delivery • Nationwide COD</span>
         </div>
       </div>
 
@@ -263,7 +263,7 @@ export const BundleDetailInteractive: React.FC<BundleDetailInteractiveProps> = (
               <div className="p-2 rounded-3 bg-white border shadow-xs h-100" style={{ borderColor: '#86efac' }}>
                 <span className="fs-5 d-block mb-0.5">🚚</span>
                 <span className="fw-bold text-success d-block small" style={{ fontSize: '0.74rem' }}>Free Delivery</span>
-                <span className="text-muted small" style={{ fontSize: '0.66rem' }}>On 2+ Products</span>
+                <span className="text-muted small" style={{ fontSize: '0.66rem' }}>Rawalpindi & Islamabad</span>
               </div>
             </div>
             <div className="col-4">

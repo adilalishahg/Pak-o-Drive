@@ -90,7 +90,7 @@ export const DEFAULT_SITE_INFO: SiteInfo = {
   privacyPolicy: 'We respect your privacy. Customer contact details are strictly used for delivery and order confirmation purposes.',
   termsConditions: 'By purchasing from Pak-o-Drive, you agree to our standard terms of service. All prices are in PKR including applicable taxes.',
   returnPolicy: 'Easy 7-day return and exchange policy for unused items in original packaging. Cash refund or replacement processed within 48 hours.',
-  shippingPolicy: 'Free shipping on all orders above PKR 2,500 across Pakistan via reliable courier services (Leopards / Trax / TCS). Standard delivery time is 2-4 working days.',
+  shippingPolicy: 'Free shipping in Rawalpindi, Islamabad, Wah Cantt and Taxila. In other cities, delivery rates and order-value discounts vary by zone. The actual fee is shown at checkout before confirming your order.',
   aboutUs: 'Pak-o-Drive is Pakistan’s leading direct-to-consumer store for high-performance automotive accessories, interior gadgets, and smart mobile essentials.',
   newsletterText: 'Subscribe to get special discounts and viral trending updates.',
   trendingProductLimit: 10,

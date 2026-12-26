@@ -52,7 +52,25 @@ export function SmoothScrollProvider({ children }: { children: React.ReactNode }
 
     // Respect user's reduced-motion preference
     const prefersReducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReducedMotion) return;
+    if (prefersReducedMotion || window.matchMedia('(pointer: coarse)').matches) {
+      let lastY = Math.max(0, window.scrollY);
+      const html = document.documentElement;
+      const handleNativeScroll = () => {
+        const y = Math.max(0, window.scrollY);
+        const max = Math.max(1, html.scrollHeight - window.innerHeight);
+        const progress = Math.min(1, y / max);
+        if (y > 80) html.setAttribute('data-scrolled', 'true');
+        else html.removeAttribute('data-scrolled');
+        if (Math.abs(y - lastY) > 3) html.setAttribute('data-scroll-direction', y > lastY ? 'down' : 'up');
+        lastY = y;
+        if (progressBarRef.current && !prefersReducedMotion) {
+          progressBarRef.current.style.transform = `scaleX(${progress})`;
+          progressBarRef.current.style.opacity = progress > 0.005 ? '1' : '0';
+        }
+      };
+      window.addEventListener('scroll', handleNativeScroll, { passive: true });
+      return () => window.removeEventListener('scroll', handleNativeScroll);
+    }
 
     const lenis = new Lenis({
       duration: 1.2,

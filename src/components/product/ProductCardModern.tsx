@@ -125,7 +125,7 @@ export const ProductCardModern: React.FC<ProductCardModernProps> = ({
             alt={product.name}
             fill
             sizes="(max-width: 575px) 50vw, (max-width: 991px) 33vw, (max-width: 1439px) 25vw, 360px"
-            style={{ objectFit: 'cover', objectPosition: 'center', transition: 'all 0.35s ease' }}
+            style={{ objectFit: 'contain', padding: '6px', objectPosition: 'center', transition: 'transform 0.25s ease' }}
             onError={handleImageError}
             itemProp="image"
             priority={priority}
