@@ -14,4 +14,4 @@
 | SEO-10 | Image SEO and performance | Completed | Descriptive alt text generation & management, dual-layer uncropped presentation, responsive `sizes`, WebP/AVIF. |
 | SEO-11 | Content and internal linking | Completed | Internal links switched from `/shop?category=` to `/category/[slug]`, related category & buying guide links, English/Roman Urdu search synonyms. |
 | SEO-12 | Existing product optimization | Completed | Safe non-destructive script applied to all 17 products, 7 categories, and `SiteInfo` (preserved prices, stock, orders, reviews, slugs, images). |
-| SEO-13 | Testing, deployment readiness and monitoring | In Progress | `tsc --noEmit` passed (0 errors); 14/14 unit assertions passed; live XML & Merchant feed verified; production build running. |
+| SEO-13 | Testing, deployment readiness and monitoring | Partial (Build/Lint Pending Re-run) | `tsc --noEmit` passed (0 errors); 14/14 pure unit assertions passed; live XML & Merchant feed verified; DB catalog updated (17/17 products, 7/7 categories); `npm run build` & `eslint` were canceled mid-run and should be re-run before deploy. |
