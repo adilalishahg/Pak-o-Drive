@@ -50,3 +50,12 @@ test('Facebook route verifies brand, publishes once and distinguishes ambiguous 
     await assert.rejects(publishProduct(product,'facebook'),UnknownSubmission);
   } finally {globalThis.fetch=original;delete process.env.FACEBOOK_PAGE_ID;delete process.env.FACEBOOK_PAGE_ACCESS_TOKEN;}
 });
+
+import {isSameOriginAdminRequest} from '../src/lib/product-social/requestAuth';
+test('same-origin authenticated preview is allowed behind proxy without allowing cross-site requests',()=>{
+  const request=(origin:string,site:string)=>new Request('http://internal-runtime:3000/api/admin/products/social',{method:'POST',headers:{origin,'sec-fetch-site':site}});
+  assert(isSameOriginAdminRequest(request('https://www.pakodrive.pk','same-origin'),'https://www.pakodrive.pk'));
+  assert(isSameOriginAdminRequest(request('https://commit-123.appwrite.network','same-origin'),'https://www.pakodrive.pk'));
+  assert(!isSameOriginAdminRequest(request('https://evil.appwrite.network','cross-site'),'https://www.pakodrive.pk'));
+  assert(!isSameOriginAdminRequest(request('https://evil.example','same-origin'),'https://www.pakodrive.pk'));
+});

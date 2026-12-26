@@ -3,6 +3,7 @@ import dbConnect from '@/lib/mongodb';
 import Product from '@/models/Product';
 import Job from '@/models/ProductSocialJob';
 import { platforms, siteUrl } from '@/lib/product-social/content';
+import { isSameOriginAdminRequest } from '@/lib/product-social/requestAuth';
 import { channelStatuses } from '@/lib/product-social/config';
 import { verifyTarget } from '@/lib/product-social/providers';
 import { enqueue, retryJob,runProductSocial } from '@/lib/product-social/worker';
@@ -21,8 +22,7 @@ export async function GET(){
 export async function POST(request:Request){
   if(!(await isAdminAuthenticated()))return Response.json({error:'Unauthorized'},{status:401});
   // Cookie-authenticated side effects only from same-origin admin page.
-  const origin=request.headers.get('origin');
-  if(!origin || ![new URL(request.url).origin,new URL(siteUrl()).origin].includes(origin)) return Response.json({error:'Invalid origin'},{status:403});
+  if(!isSameOriginAdminRequest(request,siteUrl())) return Response.json({error:'Invalid origin'},{status:403});
   let body:any; try{body=await request.json();}catch{return Response.json({error:'Invalid JSON'},{status:400});}
   try{
     if(body.action==='verify'){
