@@ -1,8 +1,12 @@
+import path from "node:path";
 import type { NextConfig } from "next";
 
 const limitedBuild = process.env.PAK_LOW_MEMORY === '1';
 
 const nextConfig: NextConfig = {
+  // Prevent EACCES writes to read-only .next/server/app and .next/cache on Appwrite SSR
+  cacheHandler: path.resolve(process.cwd(), 'cache-handler.cjs'),
+  cacheMaxMemorySize: 0,
   reactCompiler: !limitedBuild,
   compress: true,
   poweredByHeader: false,
@@ -55,6 +59,9 @@ const nextConfig: NextConfig = {
     },
   },
   images: {
+    // Avoid EACCES writes to read-only .next/cache/images on Appwrite SSR and double-processing
+    // (Cloudinary already delivers optimized WebP/AVIF via URL transformations).
+    unoptimized: true,
     formats: ["image/avif", "image/webp"],
     deviceSizes: [390, 640, 750, 828, 1080, 1200, 1920, 2048, 3840],
     imageSizes: [16, 32, 48, 64, 96, 128, 256],
