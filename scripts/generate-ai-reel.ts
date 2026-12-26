@@ -3,9 +3,19 @@ import path from 'path';
 import { execSync } from 'child_process';
 import sharp from 'sharp';
 import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
-import ffmpegInstaller from '@ffmpeg-installer/ffmpeg';
+function getFfmpegPath(): string {
+  try {
+    const ffmpegInstaller = (eval('require'))('@ffmpeg-installer/ffmpeg');
+    if (ffmpegInstaller?.path && fs.existsSync(ffmpegInstaller.path)) {
+      return ffmpegInstaller.path;
+    }
+  } catch {
+    // Fallback to system ffmpeg binary
+  }
+  return 'ffmpeg';
+}
 
-const FFMPEG_PATH = ffmpegInstaller.path;
+const FFMPEG_PATH = getFfmpegPath();
 
 interface ReelScene {
   slideNumber: number;

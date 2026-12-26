@@ -3,11 +3,20 @@ import path from 'path';
 import { execSync } from 'child_process';
 import sharp from 'sharp';
 import { MsEdgeTTS, OUTPUT_FORMAT } from 'msedge-tts';
-import ffmpegInstaller from '@ffmpeg-installer/ffmpeg';
-import ffprobeInstaller from '@ffprobe-installer/ffprobe';
+function getBinaryPath(pkg: string, fallback: string): string {
+  try {
+    const installer = (eval('require'))(pkg);
+    if (installer?.path && fs.existsSync(installer.path)) {
+      return installer.path;
+    }
+  } catch {
+    // Fallback to system binary
+  }
+  return fallback;
+}
 
-const FFMPEG_PATH = ffmpegInstaller.path;
-const FFPROBE_PATH = ffprobeInstaller.path;
+const FFMPEG_PATH = getBinaryPath('@ffmpeg-installer/ffmpeg', 'ffmpeg');
+const FFPROBE_PATH = getBinaryPath('@ffprobe-installer/ffprobe', 'ffprobe');
 
 interface MindsetReelData {
   hook: string;
