@@ -1,12 +1,8 @@
-import path from "node:path";
 import type { NextConfig } from "next";
 
 const limitedBuild = process.env.PAK_LOW_MEMORY === '1';
 
 const nextConfig: NextConfig = {
-  // Prevent EACCES writes to read-only .next/server/app and .next/cache on Appwrite SSR
-  cacheHandler: path.resolve(process.cwd(), 'cache-handler.cjs'),
-  cacheMaxMemorySize: 0,
   reactCompiler: !limitedBuild,
   compress: true,
   poweredByHeader: false,
