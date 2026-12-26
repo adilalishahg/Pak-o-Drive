@@ -14,7 +14,13 @@ export function expectedAccount(platform:Platform) {
   const override=process.env[`PRODUCT_SOCIAL_${platform.toUpperCase()}_ACCOUNT_NAME`]?.trim();
   return override || (platform==='facebook'?'Rasheed Car Sound System':process.env.PRODUCT_SOCIAL_ACCOUNT_NAME?.trim()||'Pakodrive');
 }
+// Explicit per-channel allowlist: never dispatch to an unapproved platform merely because a Buffer token exists.
+export function platformEnabled(platform:Platform) {
+  const value=process.env.PRODUCT_SOCIAL_ENABLED_PLATFORMS ?? 'facebook,tiktok';
+  return value.split(',').map(v=>v.trim().toLowerCase()).includes(platform);
+}
 export function configured(platform:Platform) {
+  if(!platformEnabled(platform)) return false;
   const b=buffer(), f=facebook(), i=instagram();
   if(platform==='facebook' && f.id && f.token) return true;
   if(platform==='instagram' && i.id && i.token) return true;

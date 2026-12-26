@@ -2,24 +2,28 @@ import dbConnect from '@/lib/mongodb';
 import Product from '@/models/Product';
 import Job from '@/models/ProductSocialJob';
 import { isPublished, purchasable, platforms, absoluteMedia, type Platform, type SocialProduct } from './content';
-import { configured } from './config';
+import { configured, platformEnabled } from './config';
 import { publishProduct, refreshBufferStatus, UnknownSubmission } from './providers';
 
 export async function enqueue(productId:string, selected:readonly Platform[]=platforms) {
   await dbConnect();
   const p=await Product.findById(productId).select('name status seoNoIndex stock price image variants').lean() as unknown as SocialProduct|null;
   if(!p || !isPublished(p)) throw new Error('Only published, indexable products can be queued');
-  for (const platform of selected) {
+  const enabled=selected.filter(platformEnabled);
+  if(!enabled.length) throw new Error('Select at least one approved social platform');
+  for (const platform of enabled) {
     // Deterministic primary key and atomic upsert prevent duplicate posts under concurrent requests.
     try{await Job.updateOne({_id:productId+':'+platform},{$setOnInsert:{productId,platform,status:'pending',attempts:0}},{upsert:true});}
     catch(e:any){if(e?.code!==11000) throw e;}
   }
 }
 export async function discoverNewProducts() {
+  const ready=platforms.filter(configured);
+  if(!ready.length) return 0;
   const items=await Product.find({socialPublishAt:{$exists:true},socialEnqueuedAt:{$exists:false},status:'published',seoNoIndex:{$ne:true}}).select('_id').sort({socialPublishAt:1}).limit(30).lean();
   for (const p of items) {
     try {
-      await enqueue(String(p._id));
+      await enqueue(String(p._id),ready);
       await Product.updateOne({_id:p._id},{$set:{socialEnqueuedAt:new Date()}});
     } catch { /* Leave marker available to retry; never abort store publication. */ }
   }
