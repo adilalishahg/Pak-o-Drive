@@ -28,7 +28,7 @@ export function useAdminProducts() {
   const fetchProducts = useCallback(async () => {
     try {
       setLoading(true);
-      const res = await fetch('/api/products');
+      const res = await fetch('/api/products?includeUnpublished=true&limit=100',{cache:'no-store'});
       const json = await res.json();
       if (json.success) {
         setProducts(json.data);

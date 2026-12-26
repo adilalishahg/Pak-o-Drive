@@ -80,11 +80,11 @@ export default async function ProductDetailPage({ params }: PageProps) {
       <ScrollToTopOnMount />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(productSchema) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(productSchema).replace(/</g, '\\u003c') }}
       />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema).replace(/</g, '\\u003c') }}
       />
       <div className="min-h-screen bg-slate-50 text-slate-900 pb-16">
         <ProductBreadcrumb category={product.category} productName={product.name} />

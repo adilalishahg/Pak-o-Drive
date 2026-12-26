@@ -23,7 +23,11 @@ export async function POST(request: Request) {
   try {
     const quota = checkRateLimit(request, {limit: 10, windowMs: 60000, keyPrefix:'admin_login'});
     if (!quota.success) return NextResponse.json({success:false}, {status:429,headers:{'Retry-After':String(quota.reset)}});
-    const body = await request.json().catch(() => ({}));
+    if (Number(request.headers.get('content-length') || 0) > 8192) return NextResponse.json({success:false},{status:413});
+    const text = await request.text();
+    if (text.length > 8192) return NextResponse.json({success:false},{status:413});
+    let body:any;
+    try { body=JSON.parse(text); } catch {body={};}
     const username = String(body?.username ?? '');
     const password = String(body?.password ?? '');
 

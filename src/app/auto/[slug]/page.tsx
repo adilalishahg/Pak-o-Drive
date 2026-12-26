@@ -116,8 +116,8 @@ export default async function AutoGuideDetailPage({ params }: PageProps) {
 
   const articleProducts = await getArticleFeaturedProducts(post.featuredProducts as any[], 4);
   const viralProducts = await getViralTwinCitiesProducts(8);
-  const rawPhone = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || '+923185205667';
-  const cleanPhone = rawPhone.replace(/\D/g, '') || '923185205667';
+  const rawPhone = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || '+923218827748';
+  const cleanPhone = rawPhone.replace(/\D/g, '') || '923218827748';
 
   const whatsappShareUrl = `https://api.whatsapp.com/send?text=${encodeURIComponent(
     `${post.title} - Read this automotive guide on Pak-o-Drive: ${canonicalUrl}`

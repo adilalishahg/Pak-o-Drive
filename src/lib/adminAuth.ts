@@ -5,7 +5,7 @@ import AdminUser from '@/models/AdminUser';
 import { verifyPasswordHash } from '@/lib/passwordHash';
 
 export const ADMIN_SESSION_COOKIE = 'pakodrive_admin_session';
-const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
+const SESSION_TTL_MS = 24 * 60 * 60 * 1000; // New sessions last 24 hours
 
 function safeEqual(a: string, b: string): boolean {
   const bufA = Buffer.from(a);
@@ -27,7 +27,7 @@ export async function verifyAdminCredentials(
   password: string
 ): Promise<{ ok: boolean; username?: string; role?: string }> {
   const normalizedUsername = username.trim().toLowerCase();
-  if (!normalizedUsername || !password) return { ok: false };
+  if (!normalizedUsername || normalizedUsername.length > 128 || !password || password.length > 1024) return { ok: false };
 
   await dbConnect();
   const admin = await AdminUser.findOne({
@@ -58,29 +58,34 @@ export function createAdminSessionToken(username: string): string {
   return `${payload}.${sig}`;
 }
 
-export function verifyAdminSessionToken(token: string | undefined | null): boolean {
-  if (!token) return false;
+export function adminSessionSubject(token: string | undefined | null): string | null {
+  if (!token || token.length > 4096) return null;
   const secret = getSessionSecret();
-  if (!secret) return false;
+  if (!secret) return null;
   const parts = token.split('.');
-  if (parts.length !== 2) return false;
+  if (parts.length !== 2) return null;
   const [payload, sig] = parts;
   const expectedSig = createHmac('sha256', secret).update(payload).digest('base64url');
-  if (!safeEqual(sig, expectedSig)) return false;
+  if (!safeEqual(sig, expectedSig)) return null;
   try {
     const parsed = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
-    return typeof parsed?.exp === 'number' && parsed.exp > Date.now();
+    return typeof parsed?.exp === 'number' && parsed.exp > Date.now() && typeof parsed?.sub === 'string' && parsed.sub.length > 0 ? parsed.sub : null;
   } catch {
-    return false;
+    return null;
   }
 }
 
+export function verifyAdminSessionToken(token:string | undefined | null): boolean { return adminSessionSubject(token) !== null; }
+
 export async function isAdminAuthenticated(): Promise<boolean> {
   const store = await cookies();
-  return verifyAdminSessionToken(store.get(ADMIN_SESSION_COOKIE)?.value);
+  const username=adminSessionSubject(store.get(ADMIN_SESSION_COOKIE)?.value);
+  if (!username) return false;
+  try { await dbConnect();return Boolean(await AdminUser.exists({username,isActive:true})); }
+  catch {return false;}
 }
 
-export function adminSessionCookieOptions(maxAgeSeconds = 7 * 24 * 60 * 60) {
+export function adminSessionCookieOptions(maxAgeSeconds = SESSION_TTL_MS / 1000) {
   return {
     httpOnly: true,
     sameSite: 'lax' as const,

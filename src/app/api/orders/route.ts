@@ -1,5 +1,12 @@
 import { NextResponse } from 'next/server';
 import mongoose from 'mongoose';
+import { createHash } from 'node:crypto';
+import { publicProductFilter, isActiveOffer } from '@/lib/productVisibility';
+import { CheckoutRequestSchema } from '@/lib/commerce/validation';
+import { escapeRegex } from '@/lib/security';
+import type { IStockAllocation } from '@/models/Order';
+import { selectCheckoutVariant } from '@/lib/commerce/selectCheckoutVariant';
+import { reserveStock, rollbackStock } from '@/lib/commerce/stockReservation';
 import dbConnect from '../../../lib/mongodb';
 import Order from '../../../models/Order';
 import Product from '../../../models/Product';
@@ -29,7 +36,7 @@ export async function GET(request: Request) {
       query.status = status;
     }
     if (search) {
-      const cleanSearch = search.trim();
+      const cleanSearch = escapeRegex(search.trim().slice(0, 96));
       query.$or = [
         { 'customerDetails.name': { $regex: cleanSearch, $options: 'i' } },
         { 'customerDetails.phone': { $regex: cleanSearch, $options: 'i' } },
@@ -88,52 +95,28 @@ export async function POST(request: Request) {
       );
     }
 
+    if (Number(request.headers.get('content-length') || 0) > 65536) return NextResponse.json({success:false,error:'Order too large.'},{status:413});
+    const text = await request.text();
+    if (text.length > 65536) return NextResponse.json({success:false,error:'Order too large.'},{status:413});
+    let body: unknown;
+    try { body = JSON.parse(text); } catch { return NextResponse.json({success:false,error:'Invalid order.'},{status:400}); }
+    const parsed = CheckoutRequestSchema.safeParse(body);
+    if (!parsed.success) return NextResponse.json({success:false,error:parsed.error.issues[0]?.message || 'Invalid order.'},{status:400});
+    const {customerDetails,items,paymentMethod:rawPaymentMethod,utmSource,utmMedium,utmCampaign,idempotencyKey} = parsed.data;
+    const requestFingerprint = createHash('sha256').update(JSON.stringify({customerDetails,items,rawPaymentMethod})).digest('hex');
     await dbConnect();
-    const body = await request.json();
-
-
-    const { customerDetails, items, paymentMethod: rawPaymentMethod, utmSource, utmMedium, utmCampaign } = body;
-
-    // 1. Validate inputs
-    if (!customerDetails || !customerDetails.name || !customerDetails.phone || !customerDetails.address || !customerDetails.city) {
-      return NextResponse.json(
-        { success: false, error: 'Please provide all required shipping details: Name, Phone, Address, and City.' },
-        { status: 400 }
-      );
-    }
-
-    if (!items || !Array.isArray(items) || items.length === 0) {
-      return NextResponse.json(
-        { success: false, error: 'Your cart is empty. Please add items to checkout.' },
-        { status: 400 }
-      );
-    }
-
-    if (items.length > 100 || items.some(item => !Number.isSafeInteger(item?.quantity) ||
-        item.quantity < 1 || item.quantity > 10000 || typeof item.productId !== 'string' || !item.productId.trim())) {
-      return NextResponse.json({success:false, error:'Invalid cart item or quantity.'}, {status:400});
-    }
-    // 2. Idempotency & Double-Click Guard:
-    // Check if an identical order was placed by this phone within the last 20 seconds
-    const cleanPhone = customerDetails.phone.trim();
-    const recentDuplicate = await Order.findOne({
-      'customerDetails.phone': cleanPhone,
-      createdAt: { $gte: new Date(Date.now() - 20 * 1000) },
-    }).sort({ createdAt: -1 });
-
-    if (recentDuplicate) {
-      return NextResponse.json({
-        success: true,
-        message: 'Order already processed!',
-        orderId: recentDuplicate._id.toString(),
-        data: { totalAmount: recentDuplicate.totalAmount },
-      });
+    if (idempotencyKey) {
+      const existing = await Order.findOne({idempotencyKey});
+      if (existing) {
+        if (existing.requestFingerprint !== requestFingerprint) return NextResponse.json({success:false,error:'Order changed. Please start a new checkout attempt.'},{status:409});
+        return NextResponse.json({success:true,orderId:existing._id.toString(),data:orderConfirmation(existing)});
+      }
     }
 
     // 3. Resolve product info & calculate totals
     const resolvedItems = [];
     let calculatedTotal = 0;
-    const stockDecrementsToRollback: { productId: string; variantId?: string; quantity: number }[] = [];
+    const stockDecrementsToRollback: IStockAllocation[] = [];
     try {
     for (const cartItem of items) {
       // Check if item is a promotional Campaign Offer / Bundle
@@ -148,11 +131,24 @@ export async function POST(request: Request) {
           offer = await CampaignOffer.findById(rawOfferId);
         }
 
+        if (!offer || !isActiveOffer(offer)) return NextResponse.json({success:false,error:'This offer is no longer available.'},{status:400});
         if (offer) {
           const dealPrice =
             offer.offerType === 'combo_bundle' && offer.bundlePrice > 0
               ? offer.bundlePrice
               : offer.products.reduce((a: number, b: any) => a + (b.offerPrice || 0), 0);
+          if (!Number.isFinite(dealPrice) || dealPrice <= 0 || !offer.products?.length) return NextResponse.json({success:false,error:'Offer configuration is invalid.'},{status:400});
+          for (const component of offer.products) {
+            if (!mongoose.Types.ObjectId.isValid(component.productId)) return NextResponse.json({success:false,error:'Offer component unavailable.'},{status:400});
+            const componentProduct = await Product.findOne({_id:component.productId,...publicProductFilter});
+            if (!componentProduct) return NextResponse.json({success:false,error:'Offer component unavailable.'},{status:400});
+            const chosen = selectCheckoutVariant(componentProduct,component.variantId,component.variantName);
+            if (componentProduct.variants?.length && !chosen) return NextResponse.json({success:false,error:'Offer variant unavailable. Please contact support.'},{status:400});
+            const perBundle = component.quantity ?? 1;
+            const units = perBundle * cartItem.quantity;
+            if (!Number.isSafeInteger(units) || units < 1 || units > 10000) return NextResponse.json({success:false,error:'Invalid bundle quantity.'},{status:400});
+            if (!(await reserveStock(componentProduct,chosen,units,stockDecrementsToRollback,'bundle',offer._id.toString()))) return NextResponse.json({success:false,error:'A bundle component is out of stock.'},{status:409});
+          }
           const includedNames = offer.products.map((p: any) => p.name).join(' + ');
 
           resolvedItems.push({
@@ -161,21 +157,21 @@ export async function POST(request: Request) {
             price: dealPrice,
             quantity: cartItem.quantity,
             image: offer.products[0]?.image || '/img/product-placeholder.png',
-            variantName: cartItem.variantName || `Package Deal: ${includedNames}`,
-            variantId: cartItem.variantId || `var_${offer._id}`,
+            variantName: `Package Deal: ${includedNames}`,
+            variantId: `var_${offer._id}`,
           });
 
           calculatedTotal += dealPrice * cartItem.quantity;
-          continue; // Bundle items bypass individual single-product stock decrements
+          continue; // All bundle component stock has been reserved above.
         }
       }
 
       let dbProduct = null;
       if (mongoose.Types.ObjectId.isValid(cartItem.productId)) {
-        dbProduct = await Product.findById(cartItem.productId);
+        dbProduct = await Product.findOne({_id:cartItem.productId,...publicProductFilter});
       }
       if (!dbProduct) {
-        dbProduct = await Product.findOne({ slug: cartItem.productId });
+        dbProduct = await Product.findOne({ slug: cartItem.productId, ...publicProductFilter });
       }
 
       if (!dbProduct) {
@@ -185,99 +181,12 @@ export async function POST(request: Request) {
         );
       }
 
-      let resolvedPrice = dbProduct.price;
-      let resolvedImage = dbProduct.image;
-      let stockLimit = dbProduct.stock;
-      let matchedVariant: any = null;
-
-      if (dbProduct.variants && dbProduct.variants.length > 0) {
-        if (cartItem.variantId) {
-          matchedVariant = dbProduct.variants.find(
-            (v: any) => v._id?.toString() === cartItem.variantId.toString()
-          );
-        }
-        if (!matchedVariant && cartItem.variantName) {
-          matchedVariant = dbProduct.variants.find(
-            (v: any) => v.name === cartItem.variantName
-          );
-        }
-      }
-
-      if (matchedVariant) {
-        resolvedPrice = matchedVariant.price;
-        resolvedImage = matchedVariant.image || dbProduct.image;
-        stockLimit = matchedVariant.stock;
-      }
-
-      // Check stock before atomic operation
-      if (stockLimit >= 0 && stockLimit < cartItem.quantity) {
-        // Rollback any earlier decremented items in this transaction
-        return NextResponse.json(
-          {
-            success: false,
-            error: `Insufficient stock for "${dbProduct.name}${matchedVariant ? ` (${matchedVariant.name})` : ''}". Only ${stockLimit} items remaining.`,
-          },
-          { status: 400 }
-        );
-      }
-
-      // 4. Atomic Stock Decrement (prevents race-condition overselling in flash sales)
-      if (stockLimit >= 0) {
-        if (matchedVariant && matchedVariant._id) {
-          const updated = await Product.findOneAndUpdate(
-            {
-              _id: dbProduct._id,
-              variants: { $elemMatch: { _id: matchedVariant._id, stock: { $gte: cartItem.quantity } } },
-            },
-            {
-              $inc: { 'variants.$.stock': -cartItem.quantity },
-            },
-            { new: true }
-          );
-
-          if (!updated) {
-            return NextResponse.json(
-              {
-                success: false,
-                error: `Stock ran out for "${dbProduct.name} (${matchedVariant.name})" just now. Please adjust your cart.`,
-              },
-              { status: 400 }
-            );
-          }
-
-          stockDecrementsToRollback.push({
-            productId: dbProduct._id.toString(),
-            variantId: matchedVariant._id.toString(),
-            quantity: cartItem.quantity,
-          });
-        } else {
-          const updated = await Product.findOneAndUpdate(
-            {
-              _id: dbProduct._id,
-              stock: { $gte: cartItem.quantity },
-            },
-            {
-              $inc: { stock: -cartItem.quantity },
-            },
-            { new: true }
-          );
-
-          if (!updated) {
-            return NextResponse.json(
-              {
-                success: false,
-                error: `Stock ran out for "${dbProduct.name}" just now. Please adjust your cart.`,
-              },
-              { status: 400 }
-            );
-          }
-
-          stockDecrementsToRollback.push({
-            productId: dbProduct._id.toString(),
-            quantity: cartItem.quantity,
-          });
-        }
-      }
+      const matchedVariant = selectCheckoutVariant(dbProduct,cartItem.variantId,cartItem.variantName);
+      if (dbProduct.variants?.length && !matchedVariant) return NextResponse.json({success:false,error:'Please select an available product option.'},{status:400});
+      const resolvedPrice = matchedVariant?.price ?? dbProduct.price;
+      const resolvedImage = matchedVariant?.image || dbProduct.image;
+      if (!Number.isFinite(resolvedPrice) || resolvedPrice < 0) return NextResponse.json({success:false,error:'Product price unavailable.'},{status:400});
+      if (!(await reserveStock(dbProduct,matchedVariant,cartItem.quantity,stockDecrementsToRollback,'direct'))) return NextResponse.json({success:false,error:'Insufficient stock. Please adjust your cart.'},{status:409});
 
       const itemTotal = resolvedPrice * cartItem.quantity;
       calculatedTotal += itemTotal;
@@ -306,6 +215,9 @@ export async function POST(request: Request) {
     // Save order in MongoDB
     const order = new Order({
       customerDetails,
+      idempotencyKey,
+      requestFingerprint,
+      stockAllocations: stockDecrementsToRollback.map(a=>({...a})),
       items: resolvedItems,
       shippingFee,
       onlineDiscount,
@@ -318,7 +230,14 @@ export async function POST(request: Request) {
       utmCampaign: utmCampaign || undefined,
     });
 
-    const savedOrder = await order.save();
+    let savedOrder;
+    try { savedOrder = await order.save(); } catch (err) {
+      if (idempotencyKey && (err as {code?:number})?.code === 11000) {
+        const existing = await Order.findOne({idempotencyKey});
+        if (existing && existing.requestFingerprint === requestFingerprint) return NextResponse.json({success:true,orderId:existing._id.toString(),data:orderConfirmation(existing)});
+      }
+      throw err;
+    }
     stockDecrementsToRollback.length = 0;
 
     // 6. Asynchronous WhatsApp Admin Order Notification
@@ -348,7 +267,7 @@ export async function POST(request: Request) {
       success: true,
       message: 'Order created successfully!',
       orderId: savedOrder._id.toString(),
-      data: savedOrder,
+      data: orderConfirmation(savedOrder),
     });
     } finally {
       if (stockDecrementsToRollback.length) await rollbackStock(stockDecrementsToRollback);
@@ -359,25 +278,9 @@ export async function POST(request: Request) {
   }
 }
 
-/**
- * Helper to roll back stock in case a later item fails in a multi-item checkout
- */
-async function rollbackStock(decrements: { productId: string; variantId?: string; quantity: number }[]) {
-  for (const dec of decrements) {
-    try {
-      if (dec.variantId) {
-        await Product.updateOne(
-          { _id: dec.productId, 'variants._id': dec.variantId },
-          { $inc: { 'variants.$.stock': dec.quantity } }
-        );
-      } else {
-        await Product.updateOne(
-          { _id: dec.productId },
-          { $inc: { stock: dec.quantity } }
-        );
-      }
-    } catch (err) {
-      console.error('Failed to rollback stock item:', dec, err);
-    }
-  }
+// Deliberately keep only the fields used by the confirmation receipt.
+function orderConfirmation(order: any) {
+  return {_id:String(order._id),customerDetails:order.customerDetails,items:order.items,status:order.status,
+    shippingFee:order.shippingFee,onlineDiscount:order.onlineDiscount,totalAmount:order.totalAmount,
+    paymentMethod:order.paymentMethod,createdAt:order.createdAt};
 }

@@ -1,4 +1,6 @@
 import { isAdminAuthenticated } from '@/lib/adminAuth';
+import { publicProductFilter } from '@/lib/productVisibility';
+import mongoose from 'mongoose';
 import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { purgeCacheTags } from '@/lib/cache';
@@ -12,7 +14,10 @@ export async function GET(
   try {
     await dbConnect();
     const { id } = await params;
-    const product = await Product.findById(id).lean();
+    if (!mongoose.Types.ObjectId.isValid(id)) return NextResponse.json({success:false,error:'Invalid product ID.'},{status:400});
+    const includeUnpublished = new URL(request.url).searchParams.get('includeUnpublished') === 'true';
+    if (includeUnpublished && !(await isAdminAuthenticated())) return NextResponse.json({success:false,error:'Unauthorized'},{status:401});
+    const product = await Product.findOne({ _id:id, ...(includeUnpublished ? {} : publicProductFilter) }).lean();
 
     if (!product) {
       return NextResponse.json({ success: false, error: 'Product not found' }, { status: 404 });
@@ -20,12 +25,12 @@ export async function GET(
 
     return NextResponse.json({ success: true, data: product }, {
       headers: {
-        'Cache-Control': 'public, s-maxage=120, stale-while-revalidate=300'
+        'Cache-Control': includeUnpublished ? 'private, no-store' : 'public, s-maxage=120, stale-while-revalidate=300'
       }
     });
   } catch (error: any) {
     console.error('Error fetching single product API:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: 'Failed to fetch product.' }, { status: 500 });
   }
 }
 

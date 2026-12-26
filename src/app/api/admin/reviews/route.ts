@@ -17,7 +17,9 @@ export async function GET(request: Request) {
 
     const query: Record<string, unknown> = {};
     if (['pending', 'approved', 'rejected'].includes(status)) {
-      query.moderationStatus = status;
+      query.$or = [{ moderationStatus: status },
+        { moderationStatus: { $exists: false }, isApproved: status === 'approved' }];
+      if (status === 'rejected') query.$or = [{ moderationStatus: 'rejected' }];
     }
 
     const reviews = await Review.find(query).sort({ createdAt: -1 }).limit(limit).lean();

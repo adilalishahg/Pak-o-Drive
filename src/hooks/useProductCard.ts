@@ -44,17 +44,19 @@ export function useProductCard({ product }: UseProductCardProps) {
 
   const handleAddToCart = useCallback((e: React.MouseEvent) => {
     e.stopPropagation();
+    if (product.variants?.length) { router.push(`/product/${formattedId}`); return; }
     setAdding(true);
     addToCart(product, 1);
     const t = setTimeout(() => setAdding(false), 900);
     return () => clearTimeout(t);
-  }, [addToCart, product]);
+  }, [addToCart, product, router, formattedId]);
 
   const handleQuickBuy = useCallback((e: React.MouseEvent) => {
     e.stopPropagation();
+    if (product.variants?.length) { router.push(`/product/${formattedId}`); return; }
     addToCart(product, 1);
     router.push('/checkout', { scroll: true });
-  }, [addToCart, product, router]);
+  }, [addToCart, product, router, formattedId]);
 
   const handleMouseEnter = useCallback(() => {
     setIsHovered(true);

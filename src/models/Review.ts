@@ -11,6 +11,10 @@ export interface IReviewDocument extends Document {
   images: string[];
   isVerifiedBuyer: boolean;
   isApproved: boolean;
+  moderationStatus?: 'pending' | 'approved' | 'rejected';
+  moderatedAt?: Date;
+  moderatedBy?: string;
+  rejectionReason?: string;
   helpfulCount: number;
   createdAt: Date;
   updatedAt: Date;
@@ -65,13 +69,17 @@ const ReviewSchema = new Schema<IReviewDocument>(
     },
     isVerifiedBuyer: {
       type: Boolean,
-      default: true,
+      default: false,
     },
     isApproved: {
       type: Boolean,
-      default: true,
+      default: false,
       index: true,
     },
+    moderationStatus: { type: String, enum: ['pending', 'approved', 'rejected'], default: 'pending', index: true },
+    moderatedAt: Date,
+    moderatedBy: String,
+    rejectionReason: String,
     helpfulCount: {
       type: Number,
       default: 0,

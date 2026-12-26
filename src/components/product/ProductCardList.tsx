@@ -153,13 +153,13 @@ export const ProductCardList: React.FC<ProductCardListProps> = ({ product, prior
                   key={i}
                   className="fas fa-star"
                   style={{
-                    color: i < Math.floor(product.rating || 5) ? '#f59e0b' : '#e2e8f0',
+                    color: i < Math.floor(product.rating || 0) ? '#f59e0b' : '#e2e8f0',
                   }}
                 />
               ))}
             </div>
             <span className="text-[9px] sm:text-[10px] font-medium text-slate-400">
-              ({product.reviewsCount || 14})
+              ({product.reviewsCount || 0})
             </span>
           </div>
 

@@ -11,7 +11,7 @@ export function useOrderConfirmation() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  const whatsappNumber = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || '+923185205667';
+  const whatsappNumber = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || '+923218827748';
 
   useEffect(() => {
     if (!id) return;
@@ -20,15 +20,21 @@ export function useOrderConfirmation() {
     (async () => {
       try {
         setLoading(true);
-        const res = await fetch(`/api/orders/${id}`);
-        const data = await res.json();
+        const key=`pakodrive:receipt:${id}`;
+        const raw=sessionStorage.getItem(key);
+        const receipt=raw ? JSON.parse(raw) : null;
+        const data = receipt?.expires > Date.now() && receipt?.order?._id === id
+          ? {success:true,data:receipt.order}
+          : {success:false,data:null,error:'This receipt is no longer available in this tab. Use Track Order with your order number and checkout phone or email.'};
+        if (!data.success) sessionStorage.removeItem(key);
 
         if (data.success && isMounted) {
           setOrder(data.data);
           confetti({ particleCount: 120, spread: 70, origin: { y: 0.5 } });
 
           // Browser-side Purchase pixel events with deduplicated event_id
-          if (typeof window !== 'undefined') {
+          if (typeof window !== 'undefined' && !sessionStorage.getItem(`pakodrive:purchase-tracked:${id}`)) {
+            sessionStorage.setItem(`pakodrive:purchase-tracked:${id}`, '1');
             const eventId = `order_${data.data._id}`;
             const value = data.data.totalAmount || 0;
 

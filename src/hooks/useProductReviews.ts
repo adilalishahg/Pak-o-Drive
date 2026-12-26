@@ -64,7 +64,7 @@ export function useProductReviews({
       const data = await res.json();
       if (data.success) {
         setReviews(data.reviews || []);
-        if (data.stats && data.stats.totalReviews > 0) {
+        if (data.stats) {
           setStats(data.stats);
         }
       }

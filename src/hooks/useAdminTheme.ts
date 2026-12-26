@@ -43,7 +43,7 @@ export function useAdminTheme(): AdminThemeHookReturn {
       try {
         const [themeRes, prodRes] = await Promise.all([
           fetch('/api/site-settings'),
-          fetch('/api/products?limit=100'),
+          fetch('/api/products?limit=100&includeUnpublished=true',{cache:'no-store'}),
         ]);
 
         if (themeRes.ok) {

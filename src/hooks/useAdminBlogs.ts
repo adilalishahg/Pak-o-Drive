@@ -139,7 +139,7 @@ export function useAdminBlogs() {
   // Fetch products for selector
   const fetchProducts = useCallback(async () => {
     try {
-      const res = await fetch('/api/products?limit=50');
+      const res = await fetch('/api/products?limit=50&includeUnpublished=true',{cache:'no-store'});
       const json = await res.json();
       if (json.success && Array.isArray(json.data)) {
         setAvailableProducts(json.data);

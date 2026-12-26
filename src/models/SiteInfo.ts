@@ -139,7 +139,7 @@ const SiteInfoSchema = new Schema<ISiteInfoDocument>(
     email: { type: String, default: 'support@pakodrive.pk' },
     supportEmail: { type: String, default: 'support@pakodrive.pk' },
     website: { type: String, default: 'https://www.pakodrive.pk' },
-    whatsapp: { type: String, default: '03185205667' },
+    whatsapp: { type: String, default: '03218827748' },
     facebook: { type: String, default: '#' },
     instagram: { type: String, default: '#' },
     tiktok: { type: String, default: '#' },

@@ -8,6 +8,7 @@ import Category from '../models/Category';
 import CampaignOffer from '../models/CampaignOffer';
 import Review from '../models/Review';
 import { buildCategoryTree } from './categoryTree';
+import { publicProductFilter, isActiveOffer } from './productVisibility';
 
 /**
  * Enterprise Cross-Request Data Caching Layer
@@ -68,7 +69,7 @@ const productDetailFetcher = unstable_cache(
         const rawOfferId = target.replace(/^(bundle_|offer_)/, '');
         if (mongoose.Types.ObjectId.isValid(rawOfferId)) {
           const offer = await CampaignOffer.findById(rawOfferId).lean();
-          if (offer) {
+          if (offer && isActiveOffer(offer)) {
             const dealPrice =
               offer.offerType === 'combo_bundle' && offer.bundlePrice > 0
                 ? offer.bundlePrice
@@ -91,8 +92,8 @@ const productDetailFetcher = unstable_cache(
               category: 'Special Deals',
               subcategory: offer.offerType === 'combo_bundle' ? 'Combo Package' : 'Flash Sale',
               stock: 99,
-              rating: 4.9,
-              reviewsCount: 38,
+              rating: 0,
+              reviewsCount: 0,
               isFeatured: true,
               isTopSelling: true,
               isBundle: true,
@@ -104,13 +105,13 @@ const productDetailFetcher = unstable_cache(
 
       let p = null;
       if (mongoose.Types.ObjectId.isValid(target)) {
-        p = await Product.findById(target).lean();
+        p = await Product.findOne({ _id: target, ...publicProductFilter }).lean();
       }
       if (!p) {
-        p = await Product.findOne({ slug: target }).lean();
+        p = await Product.findOne({ slug: target, ...publicProductFilter }).lean();
       }
       if (!p) {
-        p = await Product.findOne({ previousSlugs: target }).lean();
+        p = await Product.findOne({ previousSlugs: target, ...publicProductFilter }).lean();
       }
       return p ? JSON.parse(JSON.stringify(p)) : null;
     } catch (err) {
@@ -118,7 +119,7 @@ const productDetailFetcher = unstable_cache(
       return null;
     }
   },
-  ['product-detail-cache-v4'],
+  ['product-detail-cache-v5'],
   { revalidate: 120, tags: ['products'] }
 );
 
@@ -135,6 +136,8 @@ const verifiedReviewsFetcher = unstable_cache(
       const reviews = await Review.find({
         productId: new mongoose.Types.ObjectId(productId),
         isApproved: true,
+        isVerifiedBuyer: true,
+        orderId: { $exists:true, $nin:['',null] },
       })
         .sort({ createdAt: -1 })
         .limit(20)
@@ -145,7 +148,7 @@ const verifiedReviewsFetcher = unstable_cache(
       return [];
     }
   },
-  ['verified-product-reviews-v1'],
+  ['verified-product-reviews-v2'],
   { revalidate: 300, tags: ['reviews', 'products'] }
 );
 

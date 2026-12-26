@@ -33,7 +33,7 @@ export default function ContactPage() {
   const { info } = useSiteInfo();
   const { theme } = useSiteTheme();
   const isCleanWhite = theme.layoutTheme === 'theme1';
-  const whatsappNumber = info.whatsapp || process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || '+923185205667';
+  const whatsappNumber = info.whatsapp || process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || '+923218827748';
 
   const {
     name,

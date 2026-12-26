@@ -21,13 +21,13 @@ const SOCIAL_BOTS = [
  * 2. Serves lightweight OG crawler HTML for social media bots only.
  */
 export function proxy(request: NextRequest) {
-  const host = (request.headers.get('host') || '').toLowerCase();
+  const host = (request.headers.get('host') || '').toLowerCase().split(':')[0];
 
   // Canonical host enforcement: permanent redirect apex domain -> www
   if (host === 'pakodrive.pk') {
-    const redirectUrl = request.nextUrl.clone();
-    redirectUrl.protocol = 'https:';
-    redirectUrl.host = 'www.pakodrive.pk';
+    const redirectUrl = new URL('https://www.pakodrive.pk/');
+    redirectUrl.pathname = request.nextUrl.pathname;
+    redirectUrl.search = request.nextUrl.search;
     return NextResponse.redirect(redirectUrl, 308);
   }
 

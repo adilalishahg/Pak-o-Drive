@@ -243,12 +243,12 @@ export const ProductCardModern: React.FC<ProductCardModernProps> = ({
               <i
                 key={i}
                 className="fas fa-star"
-                style={{ fontSize: '9px', color: i < Math.floor(product.rating || 5) ? '#f59e0b' : '#e2e8f0' }}
+                style={{ fontSize: '9px', color: i < Math.floor(product.rating || 0) ? '#f59e0b' : '#e2e8f0' }}
               />
             ))}
           </div>
           <span style={{ fontSize: '0.68rem', color: '#94a3b8', fontWeight: 500 }}>
-            ({product.reviewsCount || 15})
+            ({product.reviewsCount || 0})
           </span>
         </div>
 

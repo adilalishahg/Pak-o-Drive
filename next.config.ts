@@ -90,6 +90,9 @@ const nextConfig: NextConfig = {
     const isProd = process.env.NODE_ENV === 'production';
     const cspDirectives = [
       "default-src 'self'",
+      "base-uri 'self'",
+      "object-src 'none'",
+      "frame-ancestors 'self'",
       "script-src 'self' 'unsafe-inline' 'unsafe-eval' https://va.vercel-scripts.com https://cdn.jsdelivr.net https://ssl.gstatic.com https://trends.google.com https://unpkg.com https://connect.facebook.net https://*.facebook.com https://*.facebook.net https://analytics.tiktok.com https://*.tiktok.com https://*.posthog.com",
       "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://unpkg.com https://ssl.gstatic.com https://trends.google.com",
       "font-src 'self' https://fonts.gstatic.com https://cdnjs.cloudflare.com https://cdn.jsdelivr.net https://unpkg.com data:",
@@ -103,6 +106,8 @@ const nextConfig: NextConfig = {
       {
         source: "/:path*",
         headers: [
+          ...(isProd ? [{ key: "Strict-Transport-Security", value: "max-age=31536000" }] : []),
+          { key: "Permissions-Policy", value: "camera=(self), microphone=(self), geolocation=(self), payment=(self), usb=()" },
           {
             key: "X-Frame-Options",
             value: "SAMEORIGIN",

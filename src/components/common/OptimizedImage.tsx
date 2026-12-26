@@ -14,7 +14,7 @@ import { OptimizedImageProps } from '@/types/common';
  */
 export const cloudinaryLoader = ({ src, width, quality }: { src: string; width: number; quality?: number }) => {
   // If the image is not hosted on Cloudinary, return as-is
-  if (!src || !src.includes('res.cloudinary.com')) {
+  if (!src || !src.startsWith('https://res.cloudinary.com/')) {
     return src;
   }
 
@@ -28,7 +28,7 @@ export const cloudinaryLoader = ({ src, width, quality }: { src: string; width: 
   if (uploadIndex !== -1) {
     const prefix = src.substring(0, uploadIndex + 8);
     const suffix = src.substring(uploadIndex + 8);
-    if (suffix.startsWith('s--')) return src;
+    if (suffix.startsWith('s--') || /^f_auto(?:,|\/)/.test(suffix)) return src;
     return `${prefix}${transformations}/${suffix}`;
   }
 
@@ -73,6 +73,7 @@ export const OptimizedImage: React.FC<OptimizedImageProps> = ({
   ...props
 }) => {
   const [hasError, setHasError] = React.useState(false);
+  const [useOriginal, setUseOriginal] = React.useState(false);
 
   // Parse and clean the source string to protect against stringified arrays, invalid formatting, etc.
   const cleanImageSrc = (inputSrc: unknown): string => {
@@ -122,9 +123,11 @@ export const OptimizedImage: React.FC<OptimizedImageProps> = ({
   // Reset error state if image source changes
   React.useEffect(() => {
     setHasError(false);
+    setUseOriginal(false);
   }, [src]);
 
   const handleImageError = (e: React.SyntheticEvent<HTMLImageElement, Event>) => {
+    if (!useOriginal && finalSrc.includes('res.cloudinary.com')) {setUseOriginal(true);return;}
     setHasError(true);
     if (onError) {
       onError(e);
@@ -135,7 +138,7 @@ export const OptimizedImage: React.FC<OptimizedImageProps> = ({
   const defaultSizes = sizes || '(max-width: 768px) 100vw, (max-width: 1200px) 50vw, 33vw';
 
   // Check if we can use custom loader (only for Cloudinary assets)
-  const isCloudinary = finalSrc.includes('res.cloudinary.com');
+  const isCloudinary = finalSrc.startsWith('https://res.cloudinary.com/');
   // Only bypass optimization for data-URIs or SVGs unless explicitly specified
   const isSvgOrData = finalSrc.startsWith('data:') || finalSrc.toLowerCase().endsWith('.svg');
 
@@ -144,15 +147,17 @@ export const OptimizedImage: React.FC<OptimizedImageProps> = ({
 
   // Build image props — when priority is set we must NOT pass loading at all to prevent Next.js warnings
   const imageProps: Record<string, unknown> = {
-    src: finalSrc || fallbackSrc,
+    src: isCloudinary && !useOriginal
+      ? cloudinaryLoader({src:finalSrc,width:typeof props.width==='number' ? Math.min(1600,Math.max(240,props.width*2)) : (isPriority?1280:720),quality:typeof props.quality==='number'?props.quality:undefined})
+      : finalSrc || fallbackSrc,
     alt: alt || 'Product Image',
     sizes: defaultSizes,
     placeholder,
     blurDataURL: placeholder === 'blur' ? (blurDataURL || getBlurPlaceholder(finalSrc)) : undefined,
-    loader: isCloudinary ? cloudinaryLoader : undefined,
-    unoptimized: props.unoptimized !== undefined ? props.unoptimized : isSvgOrData,
-    onError: handleImageError,
+    loader: undefined,
+    unoptimized: isCloudinary || isSvgOrData,
     ...props,
+    onError: handleImageError,
   };
 
   if (isPriority) {
@@ -165,7 +170,7 @@ export const OptimizedImage: React.FC<OptimizedImageProps> = ({
   }
 
   return (
-    <Image {...(imageProps as ImageProps)} />
+    <Image {...(imageProps as unknown as ImageProps)} />
   );
 };
 

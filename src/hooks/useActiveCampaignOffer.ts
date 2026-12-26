@@ -45,7 +45,7 @@ export function useActiveCampaignOffer() {
   const { addToCart } = useCart();
 
   // Normalize WhatsApp number
-  const rawPhone = info?.whatsapp || info?.phone || process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || '+923185205667';
+  const rawPhone = info?.whatsapp || info?.phone || process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || '+923218827748';
   const cleanDigits = rawPhone.replace(/\D/g, '');
   const formattedWhatsapp = cleanDigits.startsWith('92') ? cleanDigits : `92${cleanDigits.replace(/^0/, '')}`;
 

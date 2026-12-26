@@ -67,7 +67,7 @@ export function useAdminCampaignOffers() {
       setError(null);
       const [offersRes, productsRes] = await Promise.all([
         fetch('/api/admin/campaign-offers'),
-        fetch('/api/products?limit=100'),
+        fetch('/api/products?limit=100&includeUnpublished=true',{cache:'no-store'}),
       ]);
 
       const offersData = await offersRes.json();

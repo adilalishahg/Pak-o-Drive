@@ -21,6 +21,7 @@ export const CheckoutRequestSchema = z.object({
     address: z.string().trim().min(5, 'Please provide your complete delivery address.').max(500),
     city: z.string().trim().min(2, 'Please select your delivery city.').max(100),
     province: z.string().trim().max(60).optional(),
+    notes: z.string().trim().max(500).optional(),
   }),
   items: z.array(CheckoutItemSchema).min(1, 'Your cart is empty.').max(100),
   paymentMethod: z.enum(['COD', 'JazzCash', 'Easypaisa', 'Bank Transfer']).optional().default('COD'),

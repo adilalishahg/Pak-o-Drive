@@ -130,7 +130,7 @@ export const Footer: React.FC = () => {
             <ul className="list-unstyled mb-0 space-y-1" style={{ fontSize: '0.74rem' }}>
               <li><Link href="/contact" className="text-slate-400 text-decoration-none hover:text-white py-0.5 d-inline-block leading-normal">Contact Us</Link></li>
               <li><Link href="/privacy-policy" className="text-slate-400 text-decoration-none hover:text-white py-0.5 d-inline-block leading-normal">Privacy</Link></li>
-              <li><a href="https://wa.me/923185205667" target="_blank" rel="noopener noreferrer" className="text-slate-400 text-decoration-none hover:text-white py-0.5 d-inline-block leading-normal">WhatsApp</a></li>
+              <li><a href="https://wa.me/923218827748" target="_blank" rel="noopener noreferrer" className="text-slate-400 text-decoration-none hover:text-white py-0.5 d-inline-block leading-normal">WhatsApp</a></li>
             </ul>
           </div>
 

@@ -14,6 +14,7 @@
 **/%USERPROFILE%/**
 *%USERPROFILE%*
 *pnpm*
+!pnpm-workspace.yaml
 
 # Next.js & Desktop build & cache output
 .next/

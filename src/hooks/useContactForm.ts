@@ -2,7 +2,7 @@
 
 import { useState } from 'react';
 
-export function useContactForm(whatsappNumber: string = '+923185205667') {
+export function useContactForm(whatsappNumber: string = '+923218827748') {
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
   const [phone, setPhone] = useState('');

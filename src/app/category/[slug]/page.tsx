@@ -247,7 +247,7 @@ export default async function CategoryProgrammaticPage({ params, searchParams }:
       <ScrollToTopOnMount />
       <script
         type="application/ld+json"
-        dangerouslySetInnerHTML={{ __html: JSON.stringify(collectionJsonLd) }}
+        dangerouslySetInnerHTML={{ __html: JSON.stringify(collectionJsonLd).replace(/</g, '\\u003c') }}
       />
 
       <div className="min-h-screen bg-slate-50 text-slate-900 pb-16">

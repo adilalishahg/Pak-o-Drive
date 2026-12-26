@@ -85,7 +85,7 @@ export function useProductForm({ productId }: ProductFormHookOptions = {}) {
     async function fetchProduct() {
       try {
         setFetchingInitial(true);
-        const res = await fetch(`/api/products/${productId}`);
+        const res = await fetch(`/api/products/${productId}?includeUnpublished=true`,{cache:"no-store"});
         const json = await res.json();
         if (json.success && json.data) {
           const p = json.data;

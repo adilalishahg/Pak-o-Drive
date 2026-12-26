@@ -23,7 +23,7 @@ export function useProductActions({ product, selectedVariant }: UseProductAction
   const [showSticky, setShowSticky] = useState(false);
   const [copied, setCopied] = useState(false);
 
-  const whatsappNumber = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || '+923185205667';
+  const whatsappNumber = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || '+923218827748';
   const stockLimit = selectedVariant !== undefined ? selectedVariant.stock : product.stock;
   const outOfStock = stockLimit === 0;
   const isUnlimited = stockLimit < 0;

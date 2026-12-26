@@ -9,7 +9,7 @@ export const AnnouncementBar: React.FC = () => {
   const { info } = useSiteInfo();
   const isModernGreen = theme.layoutTheme === 'modern-green';
 
-  const rawPhone = info?.whatsapp || info?.phone || process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || '+923185205667';
+  const rawPhone = info?.whatsapp || info?.phone || process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || '+923218827748';
   const cleanPhone = rawPhone.replace(/[^\d+]/g, '');
   const digitsOnly = cleanPhone.replace('+', '');
 

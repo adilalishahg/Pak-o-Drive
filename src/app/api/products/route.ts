@@ -1,4 +1,5 @@
 import { isAdminAuthenticated } from '@/lib/adminAuth';
+import { publicProductFilter } from '@/lib/productVisibility';
 import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { shopProjection, purgeCacheTags } from '@/lib/cache';
@@ -27,7 +28,11 @@ export async function GET(request: Request) {
     const isTopSelling = searchParams.get('isTopSelling');
 
     // Build query object
-    const query: any = {};
+    const includeUnpublished = searchParams.get('includeUnpublished') === 'true';
+    if (includeUnpublished && !(await isAdminAuthenticated())) {
+      return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
+    }
+    const query: any = includeUnpublished ? {} : { ...publicProductFilter };
 
     if (category) {
       const allCategories = await Category.find({}).lean();
@@ -157,12 +162,12 @@ export async function GET(request: Request) {
     }, {
 
       headers: {
-        'Cache-Control': 'public, s-maxage=120, stale-while-revalidate=300'
+        'Cache-Control': includeUnpublished ? 'private, no-store' : 'public, s-maxage=120, stale-while-revalidate=300'
       }
     });
   } catch (error: any) {
     console.error('Error fetching products API:', error);
-    return NextResponse.json({ success: false, error: error.message }, { status: 500 });
+    return NextResponse.json({ success: false, error: 'Failed to fetch products.' }, { status: 500 });
   }
 }
 

@@ -2,7 +2,7 @@
 
 import React, { useEffect, useRef, useState, useCallback } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
+import { OptimizedImage } from './OptimizedImage';
 import { HeroSlide } from '@/types/common';
 import { Smooothy } from '@/lib/smooothy';
 import { ShimmerButton } from '../ui/ShimmerButton';
@@ -288,7 +288,7 @@ export function SmooothyHeroSlider({
                       filter: 'drop-shadow(0 14px 24px rgba(0,0,0,0.1))',
                     }}
                   >
-                    <Image
+                    <OptimizedImage
                       src={slide.productImage}
                       alt={slide.productImageAlt || slide.title}
                       fill

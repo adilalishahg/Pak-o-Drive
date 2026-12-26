@@ -55,6 +55,7 @@ export function useCheckout() {
   const [phoneSuggestedProfile, setPhoneSuggestedProfile] = useState<SavedDeliveryProfile | null>(null);
   const [isLookingUpPhone, setIsLookingUpPhone] = useState(false);
   const lastLookedUpPhoneRef = useRef<string>('');
+  const checkoutAttemptRef = useRef<{fingerprint:string;key:string}|null>(null);
 
   // 1. Hydrate Layer 1 on mount (Strictly in useEffect to satisfy Rule #1 SSR Hydration Guard)
   useEffect(() => {
@@ -117,48 +118,7 @@ export function useCheckout() {
     setIsSavedCardDismissed(true);
   }, []);
 
-  // 2. Layer 2: Debounced phone lookup when 10+ digits are entered
-  useEffect(() => {
-    const rawPhone = formData.phone.trim();
-    const digitsOnly = rawPhone.replace(/\D/g, '');
-
-    // Skip if less than 10 digits or if already identical to savedProfile or already looked up
-    if (digitsOnly.length < 10 || digitsOnly === lastLookedUpPhoneRef.current) {
-      return;
-    }
-
-    if (savedProfile && savedProfile.phone.replace(/\D/g, '') === digitsOnly) {
-      return; // Already known in Layer 1
-    }
-
-    const timer = setTimeout(async () => {
-      try {
-        setIsLookingUpPhone(true);
-        lastLookedUpPhoneRef.current = digitsOnly;
-        const res = await fetch(`/api/customer/saved-address?phone=${encodeURIComponent(rawPhone)}`);
-        if (res.ok) {
-          const data = await res.json();
-          if (data.success && data.found && data.profile) {
-            setPhoneSuggestedProfile({
-              fullName: data.profile.fullName || '',
-              phone: rawPhone,
-              city: data.profile.city || '',
-              address: data.profile.address || '',
-              email: data.profile.email || '',
-            });
-          } else {
-            setPhoneSuggestedProfile(null);
-          }
-        }
-      } catch {
-        // Silently ignore network lookup errors
-      } finally {
-        setIsLookingUpPhone(false);
-      }
-    }, 450);
-
-    return () => clearTimeout(timer);
-  }, [formData.phone, savedProfile]);
+  // Cross-device address lookups require verified identity; never fetch PII using a phone alone.
 
   // Apply Layer 2 suggestion
   const applyPhoneSuggestedProfile = useCallback(() => {
@@ -235,10 +195,7 @@ export function useCheckout() {
       const utmMedium = typeof window !== 'undefined' ? sessionStorage.getItem('utm_medium') || '' : '';
       const utmCampaign = typeof window !== 'undefined' ? sessionStorage.getItem('utm_campaign') || '' : '';
 
-      const res = await fetch('/api/orders', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify({
+      const checkoutData = {
           customerDetails: {
             name: formData.fullName.trim(),
             email: formData.email.trim() || undefined,
@@ -260,7 +217,14 @@ export function useCheckout() {
           utmSource: utmSource || undefined,
           utmMedium: utmMedium || undefined,
           utmCampaign: utmCampaign || undefined,
-        }),
+        };
+      const fingerprint = JSON.stringify(checkoutData);
+      if (checkoutAttemptRef.current?.fingerprint !== fingerprint) {
+        checkoutAttemptRef.current = {fingerprint,key:crypto.randomUUID()};
+      }
+      const res = await fetch('/api/orders', {
+        method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({...checkoutData,idempotencyKey:checkoutAttemptRef.current.key}),
       });
 
       const data = await res.json();
@@ -277,6 +241,10 @@ export function useCheckout() {
         itemsCount: cart.length,
       });
 
+      try {
+        if (data.data?._id === data.orderId) sessionStorage.setItem(`pakodrive:receipt:${data.orderId}`,JSON.stringify({order:data.data,expires:Date.now()+30*60*1000}));
+      } catch { /* Receipt storage unavailable, tracking remains available. */ }
+      checkoutAttemptRef.current=null;
       clearCart();
       router.push(`/order-confirmation/${data.orderId}`);
     } catch (err: any) {
@@ -289,7 +257,7 @@ export function useCheckout() {
   const handleOrderViaWhatsApp = () => {
     saveProfileLocally();
 
-    const whatsappNumber = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || '+923185205667';
+    const whatsappNumber = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || '+923218827748';
     const itemsSummary = cart
       .map(
         (i) =>

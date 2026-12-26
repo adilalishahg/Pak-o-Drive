@@ -121,7 +121,7 @@ export const ProductDetailInteractive: React.FC<ProductDetailInteractiveProps> =
                 <Star
                   key={i}
                   className={`w-4 h-4 ${
-                    i < Math.floor(product.rating || 5)
+                    i < Math.floor(product.rating || 0)
                       ? 'fill-amber-400 text-amber-400'
                       : 'fill-slate-200 text-slate-200'
                   }`}
@@ -129,7 +129,7 @@ export const ProductDetailInteractive: React.FC<ProductDetailInteractiveProps> =
               ))}
             </div>
             <span className="text-xs text-slate-500 font-medium">
-              {product.rating?.toFixed(1) || '5.0'} · {product.reviewsCount || 0} customer reviews
+              {product.reviewsCount > 0 ? (product.rating || 0).toFixed(1) : 'Not rated'} · {product.reviewsCount || 0} customer reviews
             </span>
           </div>
 
@@ -390,7 +390,7 @@ export const ProductDetailInteractive: React.FC<ProductDetailInteractiveProps> =
       {/* ── Verified Customer Ratings & Photo Reviews ── */}
       <ProductReviewsSection
         productId={product._id || ''}
-        initialRating={product.rating || 5}
+        initialRating={product.rating || 0}
         initialReviewCount={product.reviewsCount || 0}
       />
       </div>

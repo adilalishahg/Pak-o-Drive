@@ -78,7 +78,7 @@ export const BundleDetailInteractive: React.FC<BundleDetailInteractiveProps> = (
 
   // WhatsApp 1-Click Order Link (Rule #2 E.164 Deep Link)
   const getWhatsAppOrderUrl = () => {
-    const rawNumber = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || '923185205667';
+    const rawNumber = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || '923218827748';
     const cleanNum = rawNumber.replace(/\+/g, '').trim();
     const productList = products
       .map((p, i) => `${i + 1}. *${p.name}* (Deal Rate: Rs. ${p.offerPrice.toLocaleString()})`)

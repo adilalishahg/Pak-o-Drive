@@ -1,3 +1,4 @@
+import { isIP } from 'node:net';
 /**
  * Enterprise In-Memory Sliding Window Rate Limiter
  * Protects APIs from DDoS, bot flooding, credential stuffing, and scraping spam.
@@ -42,14 +43,12 @@ export interface RateLimitResult {
 export function getClientIp(request: Request): string {
   const headers = request.headers;
   const forwarded = headers.get('x-forwarded-for');
-  if (forwarded) {
-    return forwarded.split(',')[0].trim();
-  }
+  if (forwarded) { const ip=forwarded.split(',')[0].trim(); if(isIP(ip)) return ip; }
   const realIp = headers.get('x-real-ip');
-  if (realIp) return realIp.trim();
+  if (realIp && isIP(realIp.trim())) return realIp.trim();
   
   const cfIp = headers.get('cf-connecting-ip');
-  if (cfIp) return cfIp.trim();
+  if (cfIp && isIP(cfIp.trim())) return cfIp.trim();
 
   return '127.0.0.1';
 }
@@ -62,6 +61,10 @@ export function checkRateLimit(request: Request, options: RateLimitOptions): Rat
   const prefix = options.keyPrefix || 'global';
   const key = `${prefix}:${ip}`;
   const now = Date.now();
+  if (rateLimitStore.size >= 50000) {
+    for (const [k,v] of rateLimitStore) { if (v.resetAt<=now) rateLimitStore.delete(k); }
+    if (rateLimitStore.size>=50000 && !rateLimitStore.has(key)) return {success:false,limit:options.limit,remaining:0,reset:Math.ceil(options.windowMs/1000)};
+  }
 
   let record = rateLimitStore.get(key);
 

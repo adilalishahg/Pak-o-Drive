@@ -1,3 +1,4 @@
+import { checkRateLimit } from '@/lib/rateLimiter';
 import { NextRequest, NextResponse } from 'next/server';
 import { PAKISTAN_MAJOR_CITIES } from '@/lib/constants';
 
@@ -12,6 +13,8 @@ interface SuggestionItem {
 }
 
 export async function GET(req: NextRequest) {
+  const quota=checkRateLimit(req,{limit:60,windowMs:60000,keyPrefix:'location_autocomplete'});
+  if(!quota.success) return NextResponse.json({success:false,error:'Please try again shortly.'},{status:429,headers:{'Retry-After':String(quota.reset)}});
   try {
     const { searchParams } = new URL(req.url);
     const rawQuery = (searchParams.get('q') || '').trim();

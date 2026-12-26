@@ -53,7 +53,7 @@ export function useStoreChatBot() {
   const lastReply = useRef('');
   const messagesEndRef = useRef<HTMLDivElement | null>(null);
 
-  const whatsappNumber = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || '+923185205667';
+  const whatsappNumber = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || '+923218827748';
   const isProductPage = pathname?.startsWith('/product/');
   const isBlogPage = isBlogPath(pathname);
 

@@ -55,7 +55,7 @@ const ProductSchema = new Schema<IProductDocument>(
         answer: { type: String, required: true },
       },
     ],
-    rating: { type: Number, required: true, default: 5, index: true },
+    rating: { type: Number, required: true, default: 0, index: true },
     reviewsCount: { type: Number, required: true, default: 0 },
     isNewArrival: { type: Boolean, default: false, index: true },
     isFeatured: { type: Boolean, default: false, index: true },

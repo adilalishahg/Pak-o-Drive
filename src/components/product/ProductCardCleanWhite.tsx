@@ -131,10 +131,10 @@ export const ProductCardCleanWhite: React.FC<ProductCardCleanWhiteProps> = ({
           <div className="flex items-center gap-1.5 mb-1.5 sm:mb-2">
             <div className="flex text-amber-400 text-[10px] sm:text-xs">
               {Array.from({ length: 5 }, (_, i) => (
-                <i key={i} className="fas fa-star" style={{ color: i < Math.floor(product.rating || 5) ? '#f59e0b' : '#e2e8f0', fontSize: '9px' }} />
+                <i key={i} className="fas fa-star" style={{ color: i < Math.floor(product.rating || 0) ? '#f59e0b' : '#e2e8f0', fontSize: '9px' }} />
               ))}
             </div>
-            <span className="text-[9px] sm:text-[10px] font-medium text-slate-400">({product.reviewsCount || 12})</span>
+            <span className="text-[9px] sm:text-[10px] font-medium text-slate-400">({product.reviewsCount || 0})</span>
           </div>
           <div className="flex items-baseline gap-1.5 flex-wrap">
             <span className="text-sm sm:text-base font-extrabold text-slate-900 leading-normal">Rs. {product.price.toLocaleString()}</span>

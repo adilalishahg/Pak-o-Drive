@@ -118,7 +118,7 @@ export const ProductReviewsSection: React.FC<ProductReviewsSectionProps> = ({
           </div>
           <div className="my-1.5">{renderStars(Math.round(stats.averageRating), '16px')}</div>
           <span style={{ fontSize: '0.75rem', color: '#64748b', fontWeight: 600 }}>
-            Based on {stats.totalReviews || allReviewsCount || 1} verified ratings
+            Based on {stats.totalReviews} approved reviews
           </span>
         </div>
 
@@ -153,7 +153,7 @@ export const ProductReviewsSection: React.FC<ProductReviewsSectionProps> = ({
             <span className="fw-bold" style={{ fontSize: '0.78rem' }}>100% Authentic</span>
           </div>
           <p className="mb-0 text-muted" style={{ fontSize: '0.7rem', lineHeight: 1.4 }}>
-            All reviews are from verified purchasers across Pakistan with doorstep Cash on Delivery delivery.
+            Reviews are moderated before publication. Verified buyer labels require order verification.
           </p>
         </div>
       </div>
@@ -371,7 +371,7 @@ export const ProductReviewsSection: React.FC<ProductReviewsSectionProps> = ({
             {submitSuccess ? (
               <div className="alert alert-success text-center py-3">
                 <i className="fas fa-check-circle fs-3 text-success d-block mb-2" />
-                <strong>Thank you!</strong> Your review has been submitted successfully.
+                <strong>Thank you!</strong> Your review has been submitted for moderation.
               </div>
             ) : (
               <form onSubmit={handleSubmitReview}>

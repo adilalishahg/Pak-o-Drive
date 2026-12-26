@@ -3,6 +3,10 @@ import mongoose from 'mongoose';
 import dbConnect from '@/lib/mongodb';
 import Review from '@/models/Review';
 import Product from '@/models/Product';
+import { ReviewSubmitSchema } from '@/lib/commerce/validation';
+import { verifyReviewInviteToken } from '@/lib/commerce/reviewService';
+import { publicProductFilter } from '@/lib/productVisibility';
+import { checkRateLimit } from '@/lib/rateLimiter';
 
 export async function GET(request: Request) {
   try {
@@ -18,9 +22,11 @@ export async function GET(request: Request) {
     }
 
     const objectId = new mongoose.Types.ObjectId(productId);
+    if (!(await Product.exists({_id:objectId,...publicProductFilter}))) return NextResponse.json({success:false,error:'Product not found.'},{status:404});
 
     const [reviews, statsAggregation] = await Promise.all([
       Review.find({ productId: objectId, isApproved: true })
+        .select('userName userCity rating title comment images isVerifiedBuyer orderId createdAt helpfulCount')
         .sort({ createdAt: -1 })
         .limit(50)
         .lean(),
@@ -57,7 +63,7 @@ export async function GET(request: Request) {
 
     const stats = statsAggregation[0] || {
       totalReviews: 0,
-      averageRating: 5.0,
+      averageRating: 0,
       star5: 0,
       star4: 0,
       star3: 0,
@@ -70,7 +76,7 @@ export async function GET(request: Request) {
       success: true,
       stats: {
         totalReviews: stats.totalReviews,
-        averageRating: Number((stats.averageRating || 5).toFixed(1)),
+        averageRating: Number((stats.averageRating || 0).toFixed(1)),
         ratingBreakdown: {
           5: stats.star5,
           4: stats.star4,
@@ -80,7 +86,7 @@ export async function GET(request: Request) {
         },
         withPhotosCount: stats.withPhotos,
       },
-      reviews,
+      reviews: reviews.map(({orderId,...review}:any)=>({...review,isVerifiedBuyer:Boolean(review.isVerifiedBuyer && orderId && mongoose.Types.ObjectId.isValid(orderId))})),
     });
   } catch (error: any) {
     console.error('Error fetching reviews:', error);
@@ -92,85 +98,26 @@ export async function GET(request: Request) {
 }
 
 export async function POST(request: Request) {
+  const quota = checkRateLimit(request, {limit: 5, windowMs: 600000, keyPrefix:'review_submit'});
+  if (!quota.success) return NextResponse.json({success:false,error:'Too many review attempts. Please try again later.'},{status:429,headers:{'Retry-After':String(quota.reset)}});
   try {
+    if (Number(request.headers.get('content-length') || 0) > 32000) return NextResponse.json({success:false,error:'Review too large.'},{status:413});
+    const text = await request.text();
+    if (text.length > 32000) return NextResponse.json({success:false,error:'Review too large.'},{status:413});
+    let body: unknown;
+    try { body = JSON.parse(text); } catch { return NextResponse.json({success:false,error:'Invalid review.'},{status:400}); }
+    const parsed = ReviewSubmitSchema.safeParse(body);
+    if (!parsed.success) return NextResponse.json({success:false,error:parsed.error.issues[0]?.message || 'Invalid review.'},{status:400});
+    const {productId,userName,userCity,rating,title,comment,images,reviewToken} = parsed.data;
+    if (!mongoose.Types.ObjectId.isValid(productId)) return NextResponse.json({success:false,error:'Valid productId is required.'},{status:400});
     await dbConnect();
-    const body = await request.json();
-    const { productId, userName, userCity, rating, title, comment, images } = body;
-
-    if (!productId || !mongoose.Types.ObjectId.isValid(productId)) {
-      return NextResponse.json(
-        { success: false, error: 'Valid productId is required' },
-        { status: 400 }
-      );
-    }
-
-    if (!userName || !userName.trim()) {
-      return NextResponse.json(
-        { success: false, error: 'Your name is required' },
-        { status: 400 }
-      );
-    }
-
-    const numericRating = Number(rating);
-    if (!numericRating || numericRating < 1 || numericRating > 5) {
-      return NextResponse.json(
-        { success: false, error: 'Rating must be between 1 and 5 stars' },
-        { status: 400 }
-      );
-    }
-
-    if (!comment || comment.trim().length < 5) {
-      return NextResponse.json(
-        { success: false, error: 'Please enter a review comment (minimum 5 characters)' },
-        { status: 400 }
-      );
-    }
-
-    const cleanImages = Array.isArray(images)
-      ? images.filter((img) => typeof img === 'string' && img.trim().length > 0)
-      : [];
-
-    const newReview = await Review.create({
-      productId: new mongoose.Types.ObjectId(productId),
-      userName: userName.trim(),
-      userCity: userCity && userCity.trim() ? userCity.trim() : 'Pakistan',
-      rating: numericRating,
-      title: title && title.trim() ? title.trim() : '',
-      comment: comment.trim(),
-      images: cleanImages,
-      isVerifiedBuyer: true,
-      isApproved: true,
-    });
-
-    // Update Product average rating and reviewCount
-    const aggregate = await Review.aggregate([
-      { $match: { productId: new mongoose.Types.ObjectId(productId), isApproved: true } },
-      {
-        $group: {
-          _id: '$productId',
-          average: { $avg: '$rating' },
-          count: { $sum: 1 },
-        },
-      },
-    ]);
-
-    if (aggregate.length > 0) {
-      await Product.findByIdAndUpdate(productId, {
-        rating: Number(aggregate[0].average.toFixed(1)),
-        reviewCount: aggregate[0].count,
-      });
-    }
-
-    return NextResponse.json({
-      success: true,
-      message: 'Review submitted successfully!',
-      review: newReview,
-    });
-  } catch (error: any) {
+    if (!(await Product.exists({_id:productId,...publicProductFilter}))) return NextResponse.json({success:false,error:'Product not found.'},{status:404});
+    const verification = reviewToken ? await verifyReviewInviteToken({rawToken:reviewToken,productId,consume:true}) : {valid:false,orderId:undefined};
+    if (reviewToken && !verification.valid) return NextResponse.json({success:false,error:'Review invitation is invalid or expired.'},{status:400});
+    await Review.create({productId,userName,userCity:userCity||'Pakistan',rating,title:title||'',comment,images:images||[],orderId:verification.orderId||'',isVerifiedBuyer:verification.valid,isApproved:false,moderationStatus:'pending'});
+    return NextResponse.json({success:true,message:'Review submitted for moderation.'},{status:201});
+  } catch (error) {
     console.error('Error submitting review:', error);
-    return NextResponse.json(
-      { success: false, error: error.message || 'Internal Server Error' },
-      { status: 500 }
-    );
+    return NextResponse.json({success:false,error:'Failed to submit review.'},{status:500});
   }
 }

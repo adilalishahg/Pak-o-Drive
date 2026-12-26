@@ -1,8 +1,11 @@
+import { checkRateLimit } from '@/lib/rateLimiter';
 import { NextRequest, NextResponse } from 'next/server';
 import dbConnect from '@/lib/mongodb';
 import WebChatSession from '@/models/WebChatSession';
 
 export async function GET(req: NextRequest) {
+  const quota=checkRateLimit(req,{limit:90,windowMs:60000,keyPrefix:'chat_sync'});
+  if(!quota.success) return NextResponse.json({success:false,error:'Please try again shortly.'},{status:429,headers:{'Retry-After':String(quota.reset)}});
   try {
     const sessionId = req.headers.get('X-Chat-Session');
 

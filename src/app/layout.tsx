@@ -1,6 +1,4 @@
 import type { Metadata } from 'next';
-import { Analytics } from '@vercel/analytics/next';
-import { SpeedInsights } from '@vercel/speed-insights/next';
 import localFont from 'next/font/local';
 import './bootstrap.min.css';
 import '@fortawesome/fontawesome-free/css/all.min.css';
@@ -142,7 +140,7 @@ export default async function RootLayout({
   let siteAddress = 'Main Muslim Town, Sadiqabad';
   let siteCity = 'Rawalpindi';
   let siteCountry = 'PK';
-  let siteWhatsapp = 'https://wa.me/923185205667';
+  let siteWhatsapp = 'https://wa.me/923218827748';
 
   try {
     const [settings, info] = await Promise.all([
@@ -223,11 +221,11 @@ export default async function RootLayout({
         {/* JSON-LD Structured Data */}
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationSchema) }}
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(organizationSchema).replace(/</g, '\\u003c') }}
         />
         <script
           type="application/ld+json"
-          dangerouslySetInnerHTML={{ __html: JSON.stringify(webSiteSchema) }}
+          dangerouslySetInnerHTML={{ __html: JSON.stringify(webSiteSchema).replace(/</g, '\\u003c') }}
         />
         {/* Disable automatic browser scroll restoration to prevent bottom-of-page flashes on route change */}
         <script
@@ -247,12 +245,6 @@ export default async function RootLayout({
                   {children}
                 </LayoutWrapper>
                 <LiveSalesNotification />
-                {process.env.NODE_ENV === 'production' && (
-                  <>
-                    <Analytics />
-                    <SpeedInsights />
-                  </>
-                )}
               </CartProvider>
             </WishlistProvider>
           </SiteInfoProvider>
