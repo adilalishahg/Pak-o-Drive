@@ -3,8 +3,8 @@ import {useCallback,useEffect,useState} from 'react';
 import Link from 'next/link';
 type Platform='facebook'|'instagram'|'tiktok';
 const platforms:Platform[]=['facebook','instagram','tiktok'];
-type Product={_id:string;name:string;price:number;stock:number};
-type Job={_id:string;productId:string;platform:Platform;status:string;error?:string;externalId?:string;postUrl?:string;attempts:number};
+type Product={_id:string;name:string;slug?:string;price:number;stock:number;variants?:{name:string;price:number;stock:number}[]};
+type Job={_id:string;kind?:'launch'|'rotation';rotationSlot?:string;productId:string;platform:Platform;status:string;error?:string;externalId?:string;postUrl?:string;attempts:number};
 type Config={autoEnabled:boolean;facebook:boolean;instagram:boolean;tiktok:boolean;cloudinary:boolean;catalogConfigured:boolean;catalogFeed:string;cronConfigured:boolean};
 export default function ProductSocialPage(){
   const [products,setProducts]=useState<Product[]>([]),[jobs,setJobs]=useState<Job[]>([]);
@@ -28,10 +28,22 @@ export default function ProductSocialPage(){
       await load();
     }catch(e){setNotice(e instanceof Error?e.message:'Request failed');}finally{setBusy(false);}
   }
+  const current=products.find(p=>p._id===productId);
+  const groupUrl=current?'https://www.pakodrive.pk/product/'+encodeURIComponent(current.slug||current._id)+'?utm_source=facebook&utm_medium=group&utm_campaign=twin_cities':'';
+  async function copyGroupDraft(){
+    if(!current) return;
+    const available=current.variants?.filter(v=>v.stock>0&&v.price>0)||[];
+    const prices=available.length?available.map(v=>v.price):[current.price];
+    const currency=(v:number)=>'Rs. '+v.toLocaleString('en-PK');
+    const price=Math.min(...prices)===Math.max(...prices)?currency(Math.min(...prices)):currency(Math.min(...prices))+' – '+currency(Math.max(...prices));
+    const variantText=available.length?'\nAvailable variants: '+available.map(v=>v.name).join(', '):'';
+    try{await navigator.clipboard.writeText(current.name+'\n'+price+variantText+'\nRawalpindi & Islamabad: order online. Cash on delivery across Pakistan, subject to store policies.\n'+groupUrl+'\n#Rawalpindi #Islamabad #Pakodrive');setNotice('Group draft copied. Share only in groups that allow this product promotion.');}
+    catch{setNotice('Clipboard access unavailable. Open the product link to share manually.');}
+  }
   return <div className="container-fluid py-3">
     <Link href="/admin/products" className="btn btn-outline-secondary btn-sm mb-3">← Products</Link>
     <h3 className="fw-bold">Product Social Publishing</h3>
-    <p className="text-muted">One catalog, three social channels. New products are queued once; price and stock remain sourced from the store.</p>
+    <p className="text-muted">New products are queued once. Existing in-stock products rotate twice daily (12 PM and 7 PM Pakistan time), without reposting the same product within 24 hours.</p>
     {notice&&<div className="alert alert-info">{notice}</div>}
     <section className="card border-0 shadow-sm p-4 mb-3"><h5>Connections &amp; automation</h5>
       {config?<><div className="row g-2 mb-3">{platforms.map(p=><div className="col-sm-4" key={p}><div className="border rounded-3 p-3"><strong className="text-capitalize">{p}</strong><div className={config[p]?'text-success':'text-warning'}>{config[p]?'Credentials configured':'Not configured'}</div><small>{checks.find(c=>c.platform===p)?.ok?'Account verified':checks.find(c=>c.platform===p)?.error||'Permissions not yet tested'}</small></div></div>)}</div>
@@ -45,13 +57,19 @@ export default function ProductSocialPage(){
     </section>
     <section className="card border-0 shadow-sm p-4 mb-3"><h5>Queue a product manually</h5>
       <select className="form-select mb-3" value={productId} onChange={e=>setProductId(e.target.value)}><option value="">Choose published product</option>{products.map(p=><option value={p._id} key={p._id}>{p.name} — PKR {p.price.toLocaleString()}</option>)}</select>
-      <div className="d-flex flex-wrap gap-3 mb-3">{platforms.map(p=><label key={p} className="text-capitalize"><input type="checkbox" className="form-check-input me-1" checked={selected.includes(p)} onChange={e=>setSelected(s=>e.target.checked?[...s,p]:s.filter(v=>v!==p))}/>{p}</label>)}</div>
+      <div className="d-flex flex-wrap gap-3 mb-3">{platforms.map(p=><label key={p} className="text-capitalize"><input type="checkbox" className="form-check-input me-1" checked={selected.includes(p)&&!!config?.[p]} disabled={!config?.[p]} onChange={e=>setSelected(s=>e.target.checked?[...s,p]:s.filter(v=>v!==p))}/>{p}</label>)}</div>
+      <div className="border rounded p-3 mb-3">
+        <strong>Rawalpindi / Islamabad Facebook groups</strong>
+        <p className="small text-muted mb-2">Prepare a localized product message. Only share in a group with rules permitting commercial posts; you choose the group and submit manually.</p>
+        <button className="btn btn-outline-secondary btn-sm me-2" disabled={!current} onClick={copyGroupDraft}>Copy group post</button>
+        {current&&<a className="btn btn-outline-primary btn-sm" href={'https://www.facebook.com/sharer/sharer.php?u='+encodeURIComponent(groupUrl)} target="_blank" rel="noreferrer">Open Facebook share</a>}
+      </div>
       <p className="small text-muted">Queued content uses the current primary product image. Instagram and TikTok use a silent vertical photo reel. Existing posts are never submitted twice automatically.</p>
-      <div className="d-flex flex-wrap gap-2"><button className="btn btn-primary" disabled={busy||!productId||!selected.length} onClick={()=>action({action:'enqueue',productId,platforms:selected})}>Queue selected product</button>
+      <div className="d-flex flex-wrap gap-2"><button className="btn btn-primary" disabled={busy||!productId||!selected.some(p=>config?.[p])} onClick={()=>action({action:'enqueue',productId,platforms:selected.filter(p=>config?.[p])})}>Queue selected product</button>
       <button className="btn btn-outline-danger" disabled={busy} onClick={()=>{if(window.confirm('Process the next queued item? This can publish live to the connected social account.'))action({action:'run'});}}>Process next queue item</button></div>
     </section>
     <section className="card border-0 shadow-sm p-4 mb-3"><h5>Publishing history</h5><div className="table-responsive"><table className="table align-middle"><thead><tr><th>Product</th><th>Platform</th><th>Status</th><th>Provider response</th><th>Action</th></tr></thead><tbody>
-      {jobs.length===0?<tr><td colSpan={5}>No product social jobs yet.</td></tr>:jobs.map(j=><tr key={j._id}><td>{products.find(p=>p._id===j.productId)?.name||j.productId}</td><td className="text-capitalize">{j.platform}</td><td>{j.status==='submitted'?'Submitted / scheduled':j.status==='needs_review'?'Needs review (do not repost)':j.status==='pending'&&!config?.[j.platform]?'Pending credentials':j.status}</td><td>{j.error||j.externalId||'—'} {j.postUrl&&/^https:\/\//.test(j.postUrl)&&<a href={j.postUrl} target="_blank" rel="noreferrer">View post</a>}</td><td>{['failed','skipped'].includes(j.status)&&!j.externalId&&<button className="btn btn-outline-primary btn-sm" disabled={busy} onClick={()=>action({action:'retry',id:j._id})}>Retry</button>}</td></tr>)}
+      {jobs.length===0?<tr><td colSpan={5}>No product social jobs yet.</td></tr>:jobs.map(j=><tr key={j._id}><td>{products.find(p=>p._id===j.productId)?.name||j.productId}{j.kind==='rotation'&&<small className="d-block text-muted">Daily promotion</small>}</td><td className="text-capitalize">{j.platform}</td><td>{j.status==='submitted'?'Submitted / scheduled':j.status==='needs_review'?'Needs review (do not repost)':j.status==='pending'&&!config?.[j.platform]?'Pending credentials':j.status}</td><td>{j.error||j.externalId||'—'} {j.postUrl&&/^https:\/\//.test(j.postUrl)&&<a href={j.postUrl} target="_blank" rel="noreferrer">View post</a>}</td><td>{['failed','skipped'].includes(j.status)&&!j.externalId&&<button className="btn btn-outline-primary btn-sm" disabled={busy} onClick={()=>action({action:'retry',id:j._id})}>Retry</button>}</td></tr>)}
     </tbody></table></div></section>
   </div>;
 }

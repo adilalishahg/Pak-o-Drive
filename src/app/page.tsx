@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { getCachedHomeProducts, getCachedAllCategories, getCachedSiteSettings } from '../lib/cache';
 import { HomePageClient } from '../components/home/HomePageClient';
 import {
@@ -79,7 +80,7 @@ export default async function Home() {
             Pakodrive Pakistan — Car, Bike, Mobile Accessories &amp; Everyday Gadgets
           </h1>
           <span className="text-xs text-slate-500">
-            Cash on Delivery available across Pakistan
+            Cash on Delivery across Pakistan · <Link href="/car-accessories-rawalpindi-islamabad" className="font-semibold underline">Shop car accessories in Rawalpindi &amp; Islamabad</Link>
           </span>
         </div>
       </div>

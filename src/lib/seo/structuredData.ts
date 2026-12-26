@@ -61,7 +61,12 @@ export function buildOrganizationJsonLd(siteInfo?: any) {
       url: `${siteUrl}/icon-192x192.png`,
     },
     description:
-      'Pakistani online store offering car accessories, bike accessories, mobile accessories, electronics, and everyday gadgets with Cash on Delivery nationwide.',
+      'Rawalpindi-based Pakistani online store offering car accessories, bike accessories, mobile accessories, electronics, and everyday gadgets with cash on delivery in Islamabad and across Pakistan.',
+    areaServed: [
+      { '@type': 'City', name: 'Rawalpindi' },
+      { '@type': 'City', name: 'Islamabad' },
+      { '@type': 'Country', name: 'Pakistan' },
+    ],
     currenciesAccepted: 'PKR',
     paymentAccepted: 'Cash on Delivery',
     contactPoint: {

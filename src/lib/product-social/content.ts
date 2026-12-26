@@ -19,7 +19,7 @@ export function isPublished(p: SocialProduct) { return (p.status || 'published')
 export function purchasable(p: SocialProduct) {
   return p.variants?.length ? p.variants.some(v => v.stock > 0 && v.price > 0) : p.stock > 0 && p.price > 0;
 }
-export function productCaption(p: SocialProduct, platform: Platform) {
+export function productCaption(p: SocialProduct, platform: Platform, kind:'launch'|'rotation'='launch') {
   const available = p.variants?.filter(v=>v.stock > 0 && v.price > 0) || [];
   const prices = available.length ? available.map(v=>v.price) : [p.price];
   const min = Math.min(...prices), max = Math.max(...prices);
@@ -27,8 +27,8 @@ export function productCaption(p: SocialProduct, platform: Platform) {
   const variants = available.length ? '\nAvailable: ' + available.map(v=>v.name).join(', ') : '';
   // Use only verified catalog fields; no invented claims, reviews or performance.
   const tags = [p.brand, p.category, p.subcategory].filter(Boolean).map(s=>'#'+s!.replace(/[^a-zA-Z0-9]/g,'')).filter(s=>s.length>1);
-  const cta = platform === 'facebook' ? productUrl(p) + '?utm_source=facebook&utm_medium=social&utm_campaign=product_launch' : 'Shop at pakodrive.pk (link in bio)';
-  return `${p.name}\n${price}${variants}\nCash on delivery in Pakistan, subject to store policies.\n${cta}\n#Pakodrive #Pakistan #AutoAccessories ${[...new Set(tags)].join(' ')}`.slice(0,2000);
+  const cta = platform === 'facebook' ? productUrl(p) + '?utm_source=facebook&utm_medium=social&utm_campaign=product_'+kind : 'Shop at pakodrive.pk (link in bio)';
+  return `${p.name}\n${price}${variants}\nRawalpindi & Islamabad: order online. Cash on delivery across Pakistan, subject to store policies.\n${cta}\n#Pakodrive #Rawalpindi #Islamabad #Pakistan ${[...new Set(tags)].join(' ')}`.slice(0,2000);
 }
 export function catalogRows(p: SocialProduct) {
   if (!isPublished(p) || !absoluteMedia(p.image)) return [];

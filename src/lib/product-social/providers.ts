@@ -87,8 +87,8 @@ export async function verifyTarget(platform:Platform) {
   }
   const t=await bufferTarget(platform); return {provider:'buffer',account:t.account,channel:t.channelId};
 }
-export async function publishProduct(p:SocialProduct,platform:Platform):Promise<Published> {
-  const f=facebook(), i=instagram(), caption=productCaption(p,platform);
+export async function publishProduct(p:SocialProduct,platform:Platform,kind:'launch'|'rotation'='launch'):Promise<Published> {
+  const f=facebook(), i=instagram(), caption=productCaption(p,platform,kind);
   await verifyTarget(platform);
   if(platform==='facebook'&&f.id&&f.token) {
     const result=await graph(checkId(f.id)+'/photos',f.token,{url:absoluteMedia(p.image),caption,published:'true'},true);
@@ -117,7 +117,7 @@ export async function publishProduct(p:SocialProduct,platform:Platform):Promise<
   const t=await bufferTarget(platform);
   const asset=await bufferAsset(t.token,t.org,video||absoluteMedia(p.image),video?'product.mp4':'product.jpg');
   const metadata=platform==='tiktok'?{tiktok:{isBrandOrganic:true,isAiGenerated:false}}:platform==='instagram'?{instagram:{type:'reel',shouldShareToFeed:true}}:undefined;
-  const result=await bufferQuery(t.token,'mutation($input:CreatePostInput!) { createPost(input:$input) { __typename ... on PostActionSuccess { post { id status externalLink } } ... on MutationError { message } } }',{input:{channelId:t.channelId,text:caption,schedulingType:'automatic',mode:'addToQueue',metadata,assets:[video?{video:{id:asset}}:{image:{id:asset}}]}},true);
+  const result=await bufferQuery(t.token,'mutation($input:CreatePostInput!) { createPost(input:$input) { __typename ... on PostActionSuccess { post { id status externalLink } } ... on MutationError { message } } }',{input:{channelId:t.channelId,text:caption,schedulingType:'automatic',mode:platform==='instagram'?'addToQueue':'shareNow',metadata,assets:[video?{video:{id:asset}}:{image:{id:asset}}]}},true);
   const post=result.createPost?.post;
   if(!post?.id) {
     if(result.createPost?.__typename && result.createPost.__typename!=='PostActionSuccess') throw new Error('Buffer refused post: '+String(result.createPost.__typename).replace(/[^A-Za-z]/g,''));

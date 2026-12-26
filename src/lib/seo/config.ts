@@ -10,7 +10,7 @@ export const BRAND_DISPLAY_NAME = 'Pak-o-Drive';
 export const DEFAULT_HOME_TITLE =
   'Pakodrive Pakistan | Car, Bike, Mobile Accessories & Everyday Gadgets';
 export const DEFAULT_HOME_DESCRIPTION =
-  'Shop car accessories, car perfumes, car care, bike accessories, mobile accessories, electronics and everyday gadgets at Pakodrive with Cash on Delivery in Pakistan.';
+  'Shop car accessories, car perfumes, car care and mobile gadgets from Pakodrive, based in Rawalpindi. Order in Islamabad and throughout Pakistan with cash on delivery.';
 export const DEFAULT_SHOP_TITLE =
   'Shop All Products Online in Pakistan';
 export const DEFAULT_SHOP_DESCRIPTION =

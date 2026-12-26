@@ -84,6 +84,7 @@ export async function buildPagesSitemapXml(): Promise<string> {
   const pages = [
     { path: '', changefreq: 'weekly' as const, priority: '1.0' },
     { path: '/shop', changefreq: 'daily' as const, priority: '0.9' },
+    { path: '/car-accessories-rawalpindi-islamabad', changefreq: 'weekly' as const, priority: '0.8' },
     { path: '/blog', changefreq: 'weekly' as const, priority: '0.8' },
     { path: '/auto', changefreq: 'weekly' as const, priority: '0.8' },
     { path: '/general', changefreq: 'weekly' as const, priority: '0.7' },

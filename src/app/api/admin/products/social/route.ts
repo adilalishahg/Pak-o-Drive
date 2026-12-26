@@ -15,7 +15,7 @@ export async function GET(){
   try{
     await dbConnect();
     const jobs=await Job.find().sort({createdAt:-1}).limit(200).lean();
-    const products=await Product.find({status:'published',seoNoIndex:{$ne:true}}).select('name price stock image').sort({createdAt:-1}).limit(200).lean();
+    const products=await Product.find({status:'published',seoNoIndex:{$ne:true}}).select('name slug price stock image variants').sort({createdAt:-1}).limit(200).lean();
     return Response.json({config:channelStatuses(),jobs,products},{headers:{'Cache-Control':'no-store'}});
   }catch{return Response.json({error:'Unable to load social queue'},{status:500});}
 }
@@ -37,7 +37,7 @@ export async function POST(request:Request){
       await enqueue(body.productId,selected);
       return Response.json({status:'queued'});
     }
-    if(body.action==='retry'&&typeof body.id==='string'&&/^[a-f0-9]{24}:(facebook|instagram|tiktok)$/i.test(body.id)){
+    if(body.action==='retry'&&typeof body.id==='string'&&/^(?:[a-f0-9]{24}:(?:facebook|instagram|tiktok)|rotation:[0-9]{8}-(?:12|19):(?:facebook|tiktok))$/i.test(body.id)){
       return Response.json({status:await retryJob(body.id)?'queued':'unchanged'});
     }
     if(body.action==='run') return Response.json(await runProductSocial());
