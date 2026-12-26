@@ -1,5 +1,8 @@
 import { createHmac, timingSafeEqual } from 'node:crypto';
 import { cookies } from 'next/headers';
+import dbConnect from '@/lib/mongodb';
+import AdminUser from '@/models/AdminUser';
+import { verifyPasswordHash } from '@/lib/passwordHash';
 
 export const ADMIN_SESSION_COOKIE = 'pakodrive_admin_session';
 const SESSION_TTL_MS = 7 * 24 * 60 * 60 * 1000; // 7 days
@@ -15,11 +18,33 @@ function getSessionSecret(): string | null {
   return s && s.length >= 16 ? s : null;
 }
 
-export function verifyAdminCredentials(username: string, password: string): boolean {
-  const expectedUser = (process.env.ADMIN_USERNAME || 'admin').trim();
-  const expectedPass = process.env.ADMIN_PASSWORD;
-  if (!expectedPass || !username || !password) return false;
-  return safeEqual(username.trim(), expectedUser) && safeEqual(password, expectedPass);
+export function hasAdminSessionSecret(): boolean {
+  return getSessionSecret() !== null;
+}
+
+export async function verifyAdminCredentials(
+  username: string,
+  password: string
+): Promise<{ ok: boolean; username?: string; role?: string }> {
+  const normalizedUsername = username.trim().toLowerCase();
+  if (!normalizedUsername || !password) return { ok: false };
+
+  await dbConnect();
+  const admin = await AdminUser.findOne({
+    username: normalizedUsername,
+    isActive: true,
+  })
+    .select('+passwordHash username role isActive')
+    .exec();
+
+  if (!admin || !verifyPasswordHash(password, admin.passwordHash)) {
+    return { ok: false };
+  }
+
+  // Record last login timestamp (non-blocking if update fails)
+  AdminUser.updateOne({ _id: admin._id }, { $set: { lastLoginAt: new Date() } }).catch(() => {});
+
+  return { ok: true, username: admin.username, role: admin.role };
 }
 
 export function createAdminSessionToken(username: string): string {

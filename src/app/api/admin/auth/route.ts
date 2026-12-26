@@ -4,6 +4,7 @@ import {
   ADMIN_SESSION_COOKIE,
   adminSessionCookieOptions,
   createAdminSessionToken,
+  hasAdminSessionSecret,
   isAdminAuthenticated,
   verifyAdminCredentials,
 } from '@/lib/adminAuth';
@@ -26,24 +27,25 @@ export async function POST(request: Request) {
     const username = String(body?.username ?? '');
     const password = String(body?.password ?? '');
 
-    if (!process.env.ADMIN_PASSWORD || !process.env.ADMIN_SESSION_SECRET) {
+    if (!hasAdminSessionSecret()) {
       return NextResponse.json(
         {
           success: false,
-          error: 'Admin authentication is not configured on the server.',
+          error: 'ADMIN_SESSION_SECRET (min 16 chars) is not configured on the server.',
         },
         { status: 503 }
       );
     }
 
-    if (!verifyAdminCredentials(username, password)) {
+    const auth = await verifyAdminCredentials(username, password);
+    if (!auth.ok || !auth.username) {
       return NextResponse.json(
         { success: false, error: 'Invalid credentials.' },
         { status: 401 }
       );
     }
 
-    const token = createAdminSessionToken(username.trim());
+    const token = createAdminSessionToken(auth.username);
     const res = NextResponse.json({ success: true });
     res.cookies.set(ADMIN_SESSION_COOKIE, token, adminSessionCookieOptions());
     return res;

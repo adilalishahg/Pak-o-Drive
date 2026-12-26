@@ -8,6 +8,7 @@
     "build": "next build",
     "build:small": "node scripts/build-small.cjs",
     "start": "next start",
+    "seed:admin": "npx tsx scripts/seed-admin.ts",
     "lint": "eslint",
     "desktop:build": "npm --prefix desktop run build",
     "desktop:dev": "npm --prefix desktop run start",
