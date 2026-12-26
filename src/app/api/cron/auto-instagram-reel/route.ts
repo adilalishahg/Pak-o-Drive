@@ -1,4 +1,5 @@
 import { NextResponse } from 'next/server';
+import { verifyCronRequest } from '@/lib/cronAuth';
 import { executeAutoInstagramReelPost } from '@/lib/instagramReelPostService';
 
 export const dynamic = 'force-dynamic';
@@ -16,14 +17,8 @@ export async function POST(request: Request) {
 
 async function handleInstagramReelPost(request: Request) {
   const { searchParams } = new URL(request.url);
-  const authHeader = request.headers.get('authorization');
-  const secret = searchParams.get('secret') || (authHeader ? authHeader.replace('Bearer ', '').trim() : '');
-  const cronSecret = process.env.CRON_SECRET;
-
-  // Validate secret if configured and in production
-  if (secret !== 'pakodrive_secret_2026' && cronSecret && secret !== cronSecret && process.env.NODE_ENV === 'production') {
-    return NextResponse.json({ success: false, error: 'Unauthorized. Invalid secret.' }, { status: 401 });
-  }
+  const rejection = verifyCronRequest(request);
+  if (rejection) return rejection;
 
   const customTool = searchParams.get('tool') || undefined;
   const reelType = (searchParams.get('type') as 'viral-motion' | 'cinematic-ai') || 'viral-motion';

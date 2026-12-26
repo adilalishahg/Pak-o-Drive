@@ -4,6 +4,8 @@ import { IProduct } from '../types';
 export interface IProductDocument extends Omit<IProduct, '_id'>, Document {
   createdAt: Date;
   updatedAt: Date;
+  socialPublishAt?: Date;
+  socialEnqueuedAt?: Date;
 }
 
 const ProductSchema = new Schema<IProductDocument>(
@@ -23,6 +25,8 @@ const ProductSchema = new Schema<IProductDocument>(
     // Publishing & indexing status (default 'published' for backward compatibility)
     status: { type: String, enum: ['published', 'draft', 'archived'], default: 'published', index: true },
     seoNoIndex: { type: Boolean, default: false, index: true },
+    socialPublishAt: { type: Date, index: true },
+    socialEnqueuedAt: { type: Date },
     // Brand & product identifiers (only populate genuine values)
     brand: { type: String, default: '', trim: true },
     sku: { type: String, default: '', trim: true },
@@ -77,6 +81,7 @@ const ProductSchema = new Schema<IProductDocument>(
 
 // Deterministic, manual-override-safe auto SEO & slug hook (no paid API required)
 ProductSchema.pre('save', async function (this: any) {
+  if (this.isNew && (this.status || 'published') === 'published' && !this.seoNoIndex) this.socialPublishAt = new Date();
   try {
     const {
       generateDeterministicProductSeo,

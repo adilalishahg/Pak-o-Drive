@@ -195,7 +195,7 @@ export async function POST(request: Request) {
       // Upsert: Match by name (case-insensitive) or create new
       const saved = await Product.findOneAndUpdate(
         { name: new RegExp(`^${item.name.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}$`, 'i') },
-        { $set: productPayload },
+        { $set: productPayload, $setOnInsert: { socialPublishAt: new Date() } },
         { upsert: true, new: true, setDefaultsOnInsert: true }
       );
 

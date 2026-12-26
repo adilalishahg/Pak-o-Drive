@@ -1,0 +1,26 @@
+name: Pakodrive product social queue
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pakodrive-product-social
+  cancel-in-progress: false
+jobs:
+  dispatch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 6
+    env:
+      CRON_SECRET: ${{ secrets.CRON_SECRET }}
+    steps:
+      - name: Process authorized queue
+        run: |
+          if [ -z "$CRON_SECRET" ]; then
+            echo "CRON_SECRET is not configured; no publication attempted."
+            exit 0
+          fi
+          curl --silent --show-error --fail-with-body --max-time 285 -X POST \
+            -H "Authorization: Bearer $CRON_SECRET" \
+            https://www.pakodrive.pk/api/cron/product-social

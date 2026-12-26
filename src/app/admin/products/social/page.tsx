@@ -1,0 +1,57 @@
+'use client';
+import {useCallback,useEffect,useState} from 'react';
+import Link from 'next/link';
+type Platform='facebook'|'instagram'|'tiktok';
+const platforms:Platform[]=['facebook','instagram','tiktok'];
+type Product={_id:string;name:string;price:number;stock:number};
+type Job={_id:string;productId:string;platform:Platform;status:string;error?:string;externalId?:string;postUrl?:string;attempts:number};
+type Config={autoEnabled:boolean;facebook:boolean;instagram:boolean;tiktok:boolean;cloudinary:boolean;catalogConfigured:boolean;catalogFeed:string;cronConfigured:boolean};
+export default function ProductSocialPage(){
+  const [products,setProducts]=useState<Product[]>([]),[jobs,setJobs]=useState<Job[]>([]);
+  const [config,setConfig]=useState<Config|null>(null),[productId,setProductId]=useState('');
+  const [selected,setSelected]=useState<Platform[]>(platforms),[busy,setBusy]=useState(false),[notice,setNotice]=useState('');
+  const [checks,setChecks]=useState<{platform:Platform;ok:boolean;account?:string;error?:string}[]>([]);
+  const load=useCallback(async()=>{
+    const res=await fetch('/api/admin/products/social',{cache:'no-store'});
+    const data=await res.json();
+    if(!res.ok)throw new Error(data.error||'Unable to open queue');
+    setJobs(data.jobs);setProducts(data.products);setConfig(data.config);
+  },[]);
+  useEffect(()=>{load().catch(e=>setNotice(e.message));},[load]);
+  async function action(payload:Record<string,unknown>){
+    setBusy(true);setNotice('');
+    try{
+      const res=await fetch('/api/admin/products/social',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
+      const data=await res.json();if(!res.ok)throw new Error(data.error||'Action failed');
+      if(data.results){setChecks(data.results);setNotice('Read-only connection check completed. No posts sent.');}
+      else setNotice('Queue result: '+data.status);
+      await load();
+    }catch(e){setNotice(e instanceof Error?e.message:'Request failed');}finally{setBusy(false);}
+  }
+  return <div className="container-fluid py-3">
+    <Link href="/admin/products" className="btn btn-outline-secondary btn-sm mb-3">← Products</Link>
+    <h3 className="fw-bold">Product Social Publishing</h3>
+    <p className="text-muted">One catalog, three social channels. New products are queued once; price and stock remain sourced from the store.</p>
+    {notice&&<div className="alert alert-info">{notice}</div>}
+    <section className="card border-0 shadow-sm p-4 mb-3"><h5>Connections &amp; automation</h5>
+      {config?<><div className="row g-2 mb-3">{platforms.map(p=><div className="col-sm-4" key={p}><div className="border rounded-3 p-3"><strong className="text-capitalize">{p}</strong><div className={config[p]?'text-success':'text-warning'}>{config[p]?'Credentials configured':'Not configured'}</div><small>{checks.find(c=>c.platform===p)?.ok?'Account verified':checks.find(c=>c.platform===p)?.error||'Permissions not yet tested'}</small></div></div>)}</div>
+      <div>Automatic dispatch: <b>{config.autoEnabled?'Enabled':'Paused (server configuration)'}</b> · Cloudinary: {config.cloudinary?'Configured':'Missing'} · Cron: {config.cronConfigured?'Configured':'Missing'}</div>
+      <div className="mt-3 d-flex flex-wrap gap-2"><button className="btn btn-outline-primary" disabled={busy} onClick={()=>action({action:'verify'})}>Check connections (read only)</button><button className="btn btn-outline-secondary" disabled={busy} onClick={()=>load().catch(e=>setNotice(e.message))}>Refresh queue</button></div></>:<p>Loading…</p>}
+    </section>
+    <section className="card border-0 shadow-sm p-4 mb-3"><h5>Facebook &amp; WhatsApp Business catalog</h5>
+      <p>Connect this scheduled data feed in Meta Commerce Manager, then link the catalog to your Facebook Page and WhatsApp Business account. The feed includes each variant, live PKR price and availability. No unsolicited WhatsApp messages are sent.</p>
+      <a href="/feeds/meta-catalog.csv" target="_blank" rel="noreferrer">Open Meta catalog CSV</a>
+      <small className="text-muted mt-2">Feed ready is not confirmation that Meta has imported or linked the catalog. Verify in Commerce Manager.</small>
+    </section>
+    <section className="card border-0 shadow-sm p-4 mb-3"><h5>Queue a product manually</h5>
+      <select className="form-select mb-3" value={productId} onChange={e=>setProductId(e.target.value)}><option value="">Choose published product</option>{products.map(p=><option value={p._id} key={p._id}>{p.name} — PKR {p.price.toLocaleString()}</option>)}</select>
+      <div className="d-flex flex-wrap gap-3 mb-3">{platforms.map(p=><label key={p} className="text-capitalize"><input type="checkbox" className="form-check-input me-1" checked={selected.includes(p)} onChange={e=>setSelected(s=>e.target.checked?[...s,p]:s.filter(v=>v!==p))}/>{p}</label>)}</div>
+      <p className="small text-muted">Queued content uses the current primary product image. Instagram and TikTok use a silent vertical photo reel. Existing posts are never submitted twice automatically.</p>
+      <div className="d-flex flex-wrap gap-2"><button className="btn btn-primary" disabled={busy||!productId||!selected.length} onClick={()=>action({action:'enqueue',productId,platforms:selected})}>Queue selected product</button>
+      <button className="btn btn-outline-danger" disabled={busy} onClick={()=>{if(window.confirm('Process the next queued item? This can publish live to the connected social account.'))action({action:'run'});}}>Process next queue item</button></div>
+    </section>
+    <section className="card border-0 shadow-sm p-4 mb-3"><h5>Publishing history</h5><div className="table-responsive"><table className="table align-middle"><thead><tr><th>Product</th><th>Platform</th><th>Status</th><th>Provider response</th><th>Action</th></tr></thead><tbody>
+      {jobs.length===0?<tr><td colSpan={5}>No product social jobs yet.</td></tr>:jobs.map(j=><tr key={j._id}><td>{products.find(p=>p._id===j.productId)?.name||j.productId}</td><td className="text-capitalize">{j.platform}</td><td>{j.status==='submitted'?'Submitted / scheduled':j.status==='needs_review'?'Needs review (do not repost)':j.status==='pending'&&!config?.[j.platform]?'Pending credentials':j.status}</td><td>{j.error||j.externalId||'—'} {j.postUrl&&/^https:\/\//.test(j.postUrl)&&<a href={j.postUrl} target="_blank" rel="noreferrer">View post</a>}</td><td>{['failed','skipped'].includes(j.status)&&!j.externalId&&<button className="btn btn-outline-primary btn-sm" disabled={busy} onClick={()=>action({action:'retry',id:j._id})}>Retry</button>}</td></tr>)}
+    </tbody></table></div></section>
+  </div>;
+}

@@ -79,6 +79,7 @@ export default function AdminProductsPage() {
             ) : null}
           </div>
           <div className="col-12 col-md-4 d-flex gap-2 justify-content-start justify-content-md-end">
+            <Link href="/admin/products/social" className="btn btn-outline-primary rounded-pill px-3 fw-bold small">Social publishing</Link>
             <Link href="/admin/products/import" className="btn btn-outline-success rounded-pill px-3 fw-bold small">
               <i className="fas fa-file-import me-1" /> Bulk Import
             </Link>

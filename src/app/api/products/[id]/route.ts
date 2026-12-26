@@ -123,6 +123,14 @@ export async function PUT(
     if (autoFill.relatedKeywords && body.relatedKeywords === undefined) body.relatedKeywords = autoFill.relatedKeywords;
     if (autoFill.imageAlts && body.imageAlts === undefined) body.imageAlts = autoFill.imageAlts;
 
+    // Never accept a client-supplied automation timestamp.
+    delete body.socialPublishAt;
+    delete body.socialEnqueuedAt;
+    const nextStatus = body.status ?? existing.status ?? 'published';
+    const nextNoIndex = body.seoNoIndex ?? existing.seoNoIndex;
+    if ((existing.status === 'draft' || existing.status === 'archived' || existing.seoNoIndex) && nextStatus === 'published' && !nextNoIndex && !existing.socialPublishAt) {
+      body.socialPublishAt = new Date();
+    }
     const updatedProduct = await Product.findByIdAndUpdate(
       id,
       { $set: body },
