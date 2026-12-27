@@ -10,6 +10,7 @@ import { ProductViewLogger } from '../common/ProductViewLogger';
 import { MarkdownRenderer } from '../common/MarkdownRenderer';
 import { ProductDetailInteractiveProps } from '@/types/product';
 import { useProductDetail } from '@/hooks/useProductDetail';
+import { splitProductImageNote } from '@/lib/productDetailPresentation';
 import { CategoryIcon } from '../common/ThemeIcon';
 import { getBestCategoryIcon } from '@/lib/categoryIconService';
 import { FrequentlyBoughtTogether } from './FrequentlyBoughtTogether';
@@ -28,6 +29,8 @@ export const ProductDetailInteractive: React.FC<ProductDetailInteractiveProps> =
     discountPercent,
     specs,
   } = useProductDetail({ product });
+
+  const { body: productCopy, imageNote } = splitProductImageNote(cleanedDescription);
 
   const [reviewSummary, setReviewSummary] = React.useState({ rating: product.rating || 0, count: product.reviewsCount || 0, unavailable: !!product.ratingSummaryUnavailable });
   const updateReviewSummary = React.useCallback((rating: number, count: number) => setReviewSummary({ rating, count, unavailable: false }), []);
@@ -52,7 +55,15 @@ export const ProductDetailInteractive: React.FC<ProductDetailInteractiveProps> =
             video={product.video}
             showVideoOnFront={product.showVideoOnFront}
           />
-
+          {imageNote && (
+            <details className="pd-image-disclosure">
+              <summary>
+                <span>{/AI-generated|AI-enhanced|illustrat/i.test(imageNote) ? 'Illustrative / AI-assisted images' : 'Product image information'}</span>
+                <ChevronDown aria-hidden="true" />
+              </summary>
+              <p>{imageNote}</p>
+            </details>
+          )}
 
         </div>
 
@@ -95,7 +106,7 @@ export const ProductDetailInteractive: React.FC<ProductDetailInteractiveProps> =
 
           {/* Stars + review count */}
           <div className="flex items-center gap-2 mb-3">
-            <div className="flex items-center gap-0.5">
+            {reviewSummary.count > 0 && <div className="flex items-center gap-0.5">
               {Array.from({ length: 5 }, (_, i) => (
                 <Star
                   key={i}
@@ -106,7 +117,7 @@ export const ProductDetailInteractive: React.FC<ProductDetailInteractiveProps> =
                   }`}
                 />
               ))}
-            </div>
+            </div>}
             <a href="#customer-reviews" className="text-xs text-slate-600 font-medium">
               {reviewSummary.unavailable ? 'Reviews' : reviewSummary.count ? reviewSummary.rating.toFixed(1) + ' · ' + reviewSummary.count + ' reviews' : 'No reviews yet'}
             </a>
@@ -120,14 +131,14 @@ export const ProductDetailInteractive: React.FC<ProductDetailInteractiveProps> =
               </label>
               <div className="flex flex-wrap gap-2">
                 {product.variants.map((v) => {
-                  const isSelected = selectedVariant?._id === v._id || selectedVariant?.name === v.name;
+                  const isSelected = Boolean(selectedVariant && ((v._id && selectedVariant._id === v._id) || selectedVariant.name === v.name));
                   return (
                     <button
                       key={v._id || v.name}
                       onClick={() => handleSelectVariant(v)}
                       type="button"
                       aria-pressed={isSelected}
-                      className={`inline-flex items-center gap-2 px-3.5 py-2 text-xs font-semibold rounded-xl border transition-all cursor-pointer ${
+                      className={`inline-flex items-center gap-2 px-3.5 py-2 min-h-11 text-xs font-semibold rounded-xl border transition-all cursor-pointer ${
                         isSelected
                           ? 'border-primary bg-primary/10 text-primary shadow-xs ring-1 ring-primary'
                           : 'border-slate-200 bg-white text-slate-700 hover:border-slate-300'
@@ -205,25 +216,25 @@ export const ProductDetailInteractive: React.FC<ProductDetailInteractiveProps> =
         </div>
       </div>
 
-      <div className="bg-slate-50 border-t border-slate-100 p-2 sm:p-5 flex flex-col gap-3">
-        {cleanedDescription && (
-          <details open className="group rounded-xl bg-white border border-slate-200">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 p-3 sm:p-4 font-bold text-sm text-slate-900">
-              <span>Product details &amp; key features</span><ChevronDown className="w-4 h-4 shrink-0 group-open:rotate-180" />
+      <div className="pd-product-lower bg-slate-50 border-t border-slate-100">
+        {productCopy && (
+          <details className="pd-detail-accordion">
+            <summary className="pd-accordion-summary">
+              <span>Product details &amp; key features</span><ChevronDown aria-hidden="true" />
             </summary>
-            <div className="px-3 pb-3 sm:px-4 text-sm border-t border-slate-100 pt-2">
-              <MarkdownRenderer content={cleanedDescription} className="pd-compact-description" />
+            <div className="pd-accordion-content">
+              <MarkdownRenderer content={productCopy} className="pd-compact-description" />
             </div>
           </details>
         )}
         {specs.length > 0 && (
-          <details className="group rounded-xl bg-white border border-slate-200">
-            <summary className="flex cursor-pointer list-none items-center justify-between gap-2 p-3 sm:p-4 font-bold text-sm text-slate-900">
-              <span>Specifications &amp; compatibility</span><ChevronDown className="w-4 h-4 shrink-0 group-open:rotate-180" />
+          <details className="pd-detail-accordion">
+            <summary className="pd-accordion-summary">
+              <span>Specifications &amp; compatibility</span><ChevronDown aria-hidden="true" />
             </summary>
-            <dl className="m-0 text-sm px-3 pb-3 sm:px-4">
+            <dl className="pd-accordion-content pd-spec-list">
               {specs.map(([key, val]) => (
-                <div key={key} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)] gap-2 py-2 border-t border-slate-100 break-words">
+                <div key={key} className="pd-spec-row">
                   <dt className="font-semibold text-slate-800">{key}</dt>
                   <dd className="m-0 text-slate-600">{String(val)}</dd>
                 </div>

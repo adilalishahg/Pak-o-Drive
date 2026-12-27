@@ -69,7 +69,7 @@ export const ProductReviewsSection: React.FC<ProductReviewsSectionProps> = ({
   return (
     <div
       id="customer-reviews"
-      className="pd-card p-3 p-lg-4 scroll-mt-24"
+      className="pd-card pd-review-panel scroll-mt-24"
       style={{
         background: '#ffffff',
         borderRadius: '12px',
@@ -78,7 +78,7 @@ export const ProductReviewsSection: React.FC<ProductReviewsSectionProps> = ({
       }}
     >
       {/* ── Section Header ── */}
-      <div className="d-flex align-items-center justify-content-between flex-wrap gap-2 pb-3 mb-3 border-bottom">
+      <div className="pd-review-header">
         <div className="d-flex align-items-center gap-2">
           <span
             style={{
@@ -96,11 +96,11 @@ export const ProductReviewsSection: React.FC<ProductReviewsSectionProps> = ({
             <i className="fas fa-star" />
           </span>
           <div>
-            <h3 className="mb-0 fw-bold text-dark" style={{ fontSize: '1.05rem', lineHeight: 1.2 }}>
+            <h3 className="pd-section-title">
               Customer reviews
             </h3>
             <span style={{ fontSize: '0.72rem', color: '#64748b' }}>
-              Approved reviews; verified purchases are labeled
+              Verified purchases are labeled
             </span>
           </div>
         </div>
@@ -108,7 +108,7 @@ export const ProductReviewsSection: React.FC<ProductReviewsSectionProps> = ({
         <button
           type="button"
           onClick={() => setIsWriteModalOpen(true)}
-          className="btn btn-sm btn-outline-primary fw-bold px-3 py-1.5 rounded-pill d-inline-flex align-items-center gap-1.5"
+          className="pd-review-write"
           style={{ fontSize: '0.78rem' }}
         >
           <i className="fas fa-pen" style={{ fontSize: '11px' }} />

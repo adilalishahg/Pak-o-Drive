@@ -93,7 +93,7 @@ export default async function ProductDetailPage({ params }: PageProps) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema).replace(/</g, '\\u003c') }}
       />
-      <div className="pd-product-page min-h-screen bg-slate-50 text-slate-900 pb-24">
+      <div className="pd-product-page min-h-screen bg-slate-50 text-slate-900">
         <ProductBreadcrumb category={product.category} productName={product.name} />
 
         <div className="max-w-7xl mx-auto px-2 sm:px-6 lg:px-8 pt-2 sm:pt-4">
@@ -185,14 +185,14 @@ export default async function ProductDetailPage({ params }: PageProps) {
 
           {/* Crawlable Category Navigation Links */}
           {!product.isBundle && (catSlug || subSlug) && (
-            <nav aria-label="Explore Categories" className="mt-4 flex flex-wrap items-center gap-2 text-xs">
+            <nav aria-label="Explore Categories" className="pd-explore-links">
               <span className="text-slate-500 font-semibold">Explore more:</span>
               {catSlug && (
                 <Link
                   href={`/category/${catSlug}`}
                   className="px-3 py-1.5 rounded-full bg-white border border-slate-200 text-slate-700 hover:border-orange-400 hover:text-orange-600 font-medium text-decoration-none"
                 >
-                  Browse {formatCategoryLabel(product.category)}
+                  {formatCategoryLabel(product.category)}
                 </Link>
               )}
               {subSlug && subSlug !== catSlug && (
@@ -200,7 +200,7 @@ export default async function ProductDetailPage({ params }: PageProps) {
                   href={`/category/${subSlug}`}
                   className="px-3 py-1.5 rounded-full bg-white border border-slate-200 text-slate-700 hover:border-orange-400 hover:text-orange-600 font-medium text-decoration-none"
                 >
-                  Explore {formatCategoryLabel(product.subcategory)}
+                  {formatCategoryLabel(product.subcategory)}
                 </Link>
               )}
               <Link

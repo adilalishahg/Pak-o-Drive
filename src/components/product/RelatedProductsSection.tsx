@@ -27,25 +27,14 @@ export async function RelatedProductsSection({ category, excludeId }: RelatedPro
   if (!relatedProducts || relatedProducts.length === 0) return null;
 
   return (
-    <div className="pd-card" style={{ marginTop: '12px', marginBottom: '16px' }}>
-      <div style={{ padding: '16px 16px 8px' }}>
-        <h2
-          style={{
-            fontSize: '0.95rem',
-            fontWeight: 800,
-            color: '#111',
-            marginBottom: '12px',
-            paddingBottom: '8px',
-            borderBottom: '2px solid var(--pd-primary)',
-            display: 'inline-block',
-          }}
-        >
-          Related Products
-        </h2>
+    <div className="pd-related-section">
+      <div className="pd-related-header">
+        <h2 className="pd-section-title">Related products</h2>
+        {relatedProducts.length > 2 && <span className="pd-related-hint">Swipe for more →</span>}
       </div>
-      <div className="pd-related-grid">
+      <div className="pd-related-grid" role="region" aria-label="Related products, scroll for more" tabIndex={0}>
         {relatedProducts.map((prod: any) => (
-          <div key={prod._id} className="pd-related-item">
+          <div key={prod._id} className="pd-related-item" data-reviewed={prod.reviewsCount > 0 ? "yes" : "no"}>
             <ProductCard product={prod} />
           </div>
         ))}

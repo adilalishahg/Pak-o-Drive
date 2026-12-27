@@ -4,11 +4,24 @@ import type { IProduct } from '../types/product';
 // never by outdated price-threshold marketing sentences in stored descriptions.
 export function cleanProductDescription(description: string): string {
   return description
+    // Remove standalone social-video hype, not product names or features.
+    .replace(/^﻿?[\s#*_🔥]*(?:VIRAL MUST BUY TIKTOK CAR & BIKE LIGHTING MOD!?)[\s*_]*$/gimu, '')
+    .replace(/\bPOV review:\s*Unboxing and testing\s+/gi, '')
+    .replace(/(?:🛒\s*)?Order now via Cash on Delivery across Pakistan\.?/gi, '')
     .replace(/\b(?:add(?: items)?(?: worth)?|spend|shop for|order worth|buy items worth)\s+(?:Rs\.?|PKR)\s*[\d,]+\s+(?:for|to get|to qualify for)\s+free (?:delivery|shipping)[.!?]?/gi, '')
     .replace(/\b(?:free (?:delivery|shipping))\s+(?:on|over|above|for)\s+(?:(?:orders?|purchases?)\s+)?(?:worth\s+)?(?:Rs\.?|PKR)\s*[\d,]+[^.!?\n]*[.!?]?/gi, '')
     .replace(/(?:\*\*)?Limited Stock Available!?(?:\*\*)?/gi, '')
-    .replace(/^[\s🛒]+$/gmu, '')
+    .replace(/^[ \t🛒]+$/gmu, '')
+    .replace(/\n{3,}/g, '\n\n')
     .trim();
+}
+
+// The note is a separate visible gallery disclosure, not a long sales paragraph.
+export function splitProductImageNote(description: string): { body: string; imageNote: string } {
+  // A catalog image note occupies a dedicated final paragraph.
+  const match = description.match(/(?:^|\n)\s*(?:\*\*)?Image notes?:\s*(?:\*\*)?([^\n]+(?:\n[^\n]+)*)$/i);
+  if (!match || !match[1].trim()) return { body: description, imageNote: '' };
+  return { body: description.slice(0, match.index).trim(), imageNote: match[1].trim() };
 }
 
 // Never select the first arbitrary item in a broad category: offer a relevant,

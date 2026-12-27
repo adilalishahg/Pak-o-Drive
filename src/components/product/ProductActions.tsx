@@ -71,9 +71,7 @@ export const ProductActions: React.FC<ProductActionsProps> = ({ product, selecte
           </div>
         </div>
 
-        {!outOfStock && <span className="text-xs text-emerald-700 font-semibold">
-          {stockLimit > 0 && stockLimit <= 5 ? `Only ${stockLimit} left` : 'In stock'}
-        </span>}
+
       </div>
 
       {/* Main Action Buttons */}
@@ -200,7 +198,7 @@ export const ProductActions: React.FC<ProductActionsProps> = ({ product, selecte
         </div>
       </div>
 
-      <button type="button" className="pd-inline-product-help mt-2 text-xs text-blue-700 underline"
+      <button type="button" className="pd-inline-product-help"
         onClick={() => window.dispatchEvent(new Event('pakodrive:open-product-chat'))}>Need help? Chat with us</button>
       {showSticky && (
         <div className="pd-mobile-buy-bar" aria-label="Quick purchase">

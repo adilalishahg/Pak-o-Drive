@@ -25,3 +25,28 @@ test('display only a known complementary pair and never duplicate a combo or cho
   assert.equal(chooseCompanion(combo, [drl, t10]), null);
   assert.equal(chooseCompanion(t10, [item('5','17cm COB DRL', 'car-lights', 0)]), null);
 });
+
+test('phone screenshots: only marketing copy removed; separate honest image note', async () => {
+  const { splitProductImageNote } = await import('../src/lib/productDetailPresentation.ts');
+  const raw = '**🔥 VIRAL MUST BUY TIKTOK CAR & BIKE LIGHTING MOD!**\n\nPOV review: Unboxing and testing 16-color RGB T10 lights.\n\nPlug & play W5W.\n\n🛒 Order now via Cash on Delivery across Pakistan.\n\nImage note: AI-generated illustrations. Exact casing may vary; confirm socket fit.';
+  const clean = cleanProductDescription(raw);
+  assert.doesNotMatch(clean, /VIRAL MUST BUY|POV review|Order now via/);
+  const {body,imageNote} = splitProductImageNote(clean);
+  assert.match(body, /16-color RGB T10/);
+  assert.match(body, /W5W/);
+  assert.doesNotMatch(body, /Image note:/);
+  assert.match(imageNote, /AI-generated illustrations/);
+  assert.match(imageNote, /confirm socket fit/);
+  assert.deepEqual(splitProductImageNote('Actual product description.'),{body:'Actual product description.',imageNote:''});
+});
+
+test('scoped responsive rules override Bootstrap default label and summary display', async () => {
+  const {readFileSync} = await import('node:fs');
+  const css=readFileSync('src/app/globals.css','utf8');
+  assert.match(css,/\.pd-product-page \.pd-accordion-summary,[\s\S]*?display: grid; grid-template-columns: minmax\(0, 1fr\) 20px/);
+  assert.match(css,/\.pd-product-page \.pd-pair-option\s*\{\s*grid-template-columns: 54px minmax\(0, 1fr\) 20px/);
+  assert.match(css,/grid-auto-columns: calc\(\(100% - 8px\) \/ 2\)/);
+  const component=readFileSync('src/components/product/ProductDetailInteractive.tsx','utf8');
+  assert.doesNotMatch(component,/<details open/);
+  assert.match(component,/pd-image-disclosure/);
+});
