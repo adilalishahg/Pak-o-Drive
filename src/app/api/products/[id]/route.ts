@@ -1,7 +1,8 @@
 import { isAdminAuthenticated } from '@/lib/adminAuth';
 import { publicProductFilter } from '@/lib/productVisibility';
 import mongoose from 'mongoose';
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
+import { queueNewlyPublishedProduct } from '@/lib/product-social/queue';
 import { revalidatePath } from 'next/cache';
 import { purgeCacheTags } from '@/lib/cache';
 import dbConnect from '../../../../lib/mongodb';
@@ -146,6 +147,10 @@ export async function PUT(
       return NextResponse.json({ success: false, error: 'Product not found' }, { status: 404 });
     }
 
+    if(body.socialPublishAt && process.env.PRODUCT_SOCIAL_AUTO_PUBLISH==='true') {
+      after(async()=>{ await queueNewlyPublishedProduct(id); });
+    }
+
     purgeCacheTags([
       'products',
       'categories',
@@ -163,6 +168,7 @@ export async function PUT(
       revalidatePath('/sitemap-products.xml');
       revalidatePath('/sitemap-categories.xml');
       revalidatePath('/feeds/google-shopping.xml');
+        revalidatePath('/feeds/meta-catalog.csv');
     } catch (err) {
       console.warn('Revalidation warning on PUT:', err);
     }

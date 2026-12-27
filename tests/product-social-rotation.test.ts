@@ -42,7 +42,7 @@ test('Buffer sends now to the verified Facebook page without modifying previous 
   globalThis.fetch=async (url:any,init?:RequestInit)=>{
    const body=JSON.parse(String(init?.body||'{}'));calls.push({url:String(url),body});
    if(String(url).includes('uploads.buffer.com')) return Response.json({id:'asset-1',status:'ready'});
-   if(body.query.includes('channels')) return Response.json({data:{channels:[{id:'fb',service:'facebook',name:'Rasheed Car Sound System'}]}});
+   if(body.query.includes('channels')) return Response.json({data:{channels:[{id:'fb',service:'facebook',type:'page',name:'Rasheed Car Sound System',isDisconnected:false,isLocked:false,isQueuePaused:false}]}});
    if(body.query.includes('createPost')) return Response.json({data:{createPost:{__typename:'PostActionSuccess',post:{id:'post1',status:'scheduled'}}}});
    throw new Error('unexpected call');
   };

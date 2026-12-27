@@ -27,7 +27,7 @@ export function productCaption(p: SocialProduct, platform: Platform, kind:'launc
   const variants = available.length ? '\nAvailable: ' + available.map(v=>v.name).join(', ') : '';
   // Use only verified catalog fields; no invented claims, reviews or performance.
   const tags = [p.brand, p.category, p.subcategory].filter(Boolean).map(s=>'#'+s!.replace(/[^a-zA-Z0-9]/g,'')).filter(s=>s.length>1);
-  const cta = platform === 'facebook' ? productUrl(p) + '?utm_source=facebook&utm_medium=social&utm_campaign=product_'+kind : 'Shop at pakodrive.pk (link in bio)';
+  const cta = platform === 'facebook' ? productUrl(p) + '?utm_source=facebook&utm_medium=social&utm_campaign=product_'+kind : 'Shop at www.pakodrive.pk — search the product name';
   return `${p.name}\n${price}${variants}\nRawalpindi & Islamabad: order online. Cash on delivery across Pakistan, subject to store policies.\n${cta}\n#Pakodrive #Rawalpindi #Islamabad #Pakistan ${[...new Set(tags)].join(' ')}`.slice(0,2000);
 }
 export function catalogRows(p: SocialProduct) {

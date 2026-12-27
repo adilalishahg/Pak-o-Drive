@@ -13,7 +13,9 @@ const schema = new Schema({
   externalId: {type:String,default:''},
   postUrl: {type:String,default:''},
   provider: {type:String,default:''},
+  providerState: {type:String,default:''},
   lockedAt: Date,
 }, {timestamps:true});
 schema.index({status:1,createdAt:1});
+schema.index({status:1,platform:1,createdAt:1});
 export default mongoose.models.ProductSocialJob || mongoose.model('ProductSocialJob', schema);

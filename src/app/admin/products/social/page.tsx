@@ -4,7 +4,7 @@ import Link from 'next/link';
 type Platform='facebook'|'instagram'|'tiktok';
 const platforms:Platform[]=['facebook','instagram','tiktok'];
 type Product={_id:string;name:string;slug?:string;price:number;stock:number;variants?:{name:string;price:number;stock:number}[]};
-type Job={_id:string;kind?:'launch'|'rotation';rotationSlot?:string;productId:string;platform:Platform;status:string;error?:string;externalId?:string;postUrl?:string;attempts:number};
+type Job={_id:string;kind?:'launch'|'rotation';rotationSlot?:string;rotationExpiresAt?:string;productId:string;platform:Platform;status:string;error?:string;externalId?:string;postUrl?:string;providerState?:string;attempts:number};
 type Config={autoEnabled:boolean;facebook:boolean;instagram:boolean;tiktok:boolean;cloudinary:boolean;catalogConfigured:boolean;catalogFeed:string;cronConfigured:boolean};
 export default function ProductSocialPage(){
   const [products,setProducts]=useState<Product[]>([]),[jobs,setJobs]=useState<Job[]>([]);
@@ -23,7 +23,8 @@ export default function ProductSocialPage(){
     try{
       const res=await fetch('/api/admin/products/social',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(payload)});
       const data=await res.json();if(!res.ok)throw new Error(data.error||'Action failed');
-      if(data.results){setChecks(data.results);setNotice('Read-only connection check completed. No posts sent.');}
+      if(payload.action==='verify'&&data.results){setChecks(data.results);setNotice('Read-only connection check completed. No posts sent.');}
+      else if(payload.action==='run'&&Array.isArray(data.results)) setNotice('Queue '+data.status+': '+data.results.map((r:{platform:string;status:string;error?:string})=>r.platform+': '+r.status+(r.error?' ('+r.error+')':'')).join(' · '));
       else setNotice('Queue result: '+data.status);
       await load();
     }catch(e){setNotice(e instanceof Error?e.message:'Request failed');}finally{setBusy(false);}
@@ -43,7 +44,7 @@ export default function ProductSocialPage(){
   return <div className="container-fluid py-3">
     <Link href="/admin/products" className="btn btn-outline-secondary btn-sm mb-3">← Products</Link>
     <h3 className="fw-bold">Product Social Publishing</h3>
-    <p className="text-muted">New products are queued once. Existing in-stock products rotate twice daily (12 PM and 7 PM Pakistan time), without reposting the same product within 24 hours.</p>
+    <p className="text-muted">New products are queued once. Dispatch processes at most one job per approved channel per run, spaced at least 10 minutes apart, with a conservative limit of eight posts per channel per rolling day. Existing in-stock products rotate twice daily (12 PM and 7 PM Pakistan time), without reposting the same product within 24 hours.</p>
     {notice&&<div className="alert alert-info">{notice}</div>}
     <section className="card border-0 shadow-sm p-4 mb-3"><h5>Connections &amp; automation</h5>
       {config?<><div className="row g-2 mb-3">{platforms.map(p=><div className="col-sm-4" key={p}><div className="border rounded-3 p-3"><strong className="text-capitalize">{p}</strong><div className={config[p]?'text-success':'text-warning'}>{config[p]?'Credentials configured':'Not configured'}</div><small>{checks.find(c=>c.platform===p)?.ok?'Account verified':checks.find(c=>c.platform===p)?.error||'Permissions not yet tested'}</small></div></div>)}</div>
@@ -66,10 +67,10 @@ export default function ProductSocialPage(){
       </div>
       <p className="small text-muted">Queued content uses the current primary product image. Instagram and TikTok use a silent vertical photo reel. Existing posts are never submitted twice automatically.</p>
       <div className="d-flex flex-wrap gap-2"><button className="btn btn-primary" disabled={busy||!productId||!selected.some(p=>config?.[p])} onClick={()=>action({action:'enqueue',productId,platforms:selected.filter(p=>config?.[p])})}>Queue selected product</button>
-      <button className="btn btn-outline-danger" disabled={busy} onClick={()=>{if(window.confirm('Process the next queued item? This can publish live to the connected social account.'))action({action:'run'});}}>Process next queue item</button></div>
+      <button className="btn btn-outline-danger" disabled={busy} onClick={()=>{if(window.confirm('Process one queued job per connected approved platform? This can publish live organically.'))action({action:'run'});}}>Process per-channel queue</button></div>
     </section>
     <section className="card border-0 shadow-sm p-4 mb-3"><h5>Publishing history</h5><div className="table-responsive"><table className="table align-middle"><thead><tr><th>Product</th><th>Platform</th><th>Status</th><th>Provider response</th><th>Action</th></tr></thead><tbody>
-      {jobs.length===0?<tr><td colSpan={5}>No product social jobs yet.</td></tr>:jobs.map(j=><tr key={j._id}><td>{products.find(p=>p._id===j.productId)?.name||j.productId}{j.kind==='rotation'&&<small className="d-block text-muted">Daily promotion</small>}</td><td className="text-capitalize">{j.platform}</td><td>{j.status==='submitted'?'Submitted / scheduled':j.status==='needs_review'?'Needs review (do not repost)':j.status==='pending'&&!config?.[j.platform]?'Pending credentials':j.status}</td><td>{j.error||j.externalId||'—'} {j.postUrl&&/^https:\/\//.test(j.postUrl)&&<a href={j.postUrl} target="_blank" rel="noreferrer">View post</a>}</td><td>{['failed','skipped'].includes(j.status)&&!j.externalId&&<button className="btn btn-outline-primary btn-sm" disabled={busy} onClick={()=>action({action:'retry',id:j._id})}>Retry</button>}</td></tr>)}
+      {jobs.length===0?<tr><td colSpan={5}>No product social jobs yet.</td></tr>:jobs.map(j=><tr key={j._id}><td>{products.find(p=>p._id===j.productId)?.name||j.productId}{j.kind==='rotation'&&<small className="d-block text-muted">Daily promotion</small>}</td><td className="text-capitalize">{j.platform}</td><td>{j.status==='submitted'?(j.providerState==='sent'?'Sent by provider · public link unverified':'Submitted / scheduled'):j.status==='needs_review'?'Needs review (do not repost)':j.status==='pending'&&!config?.[j.platform]?'Pending credentials':j.status}</td><td>{j.error||j.externalId||'—'} {j.postUrl&&/^https:\/\//.test(j.postUrl)&&<a href={j.postUrl} target="_blank" rel="noreferrer">View post</a>}</td><td>{['failed','skipped'].includes(j.status)&&!j.externalId&&!(j.kind==='rotation'&&j.rotationExpiresAt&&new Date(j.rotationExpiresAt)<=new Date())&&<button className="btn btn-outline-primary btn-sm" disabled={busy} onClick={()=>action({action:'retry',id:j._id})}>Retry</button>}</td></tr>)}
     </tbody></table></div></section>
   </div>;
 }

@@ -2,10 +2,40 @@ import { absoluteMedia, productCaption, type Platform, type SocialProduct } from
 import { buffer, facebook, instagram, graphVersion, expectedAccount } from './config';
 import { productVideo } from './media';
 
-type Published = {status:'submitted'|'published',provider:string,externalId:string,postUrl?:string};
+type Published = {status:'submitted'|'published',provider:string,externalId:string,postUrl?:string,providerState?:string};
 export class UnknownSubmission extends Error {}
+export class ChannelUnavailable extends Error {}
+
+// Fixed diagnostic categories only: do not expose provider bodies, credentials, URLs or raw tokens.
+export function classifyBufferMutationError(type:unknown,message:unknown):Error {
+  const t=typeof type==='string'&&['InvalidInputError','NotFoundError','UnauthorizedError','ForbiddenError','ReconnectRequiredError','RateLimitError','LimitError'].includes(type)?type:'';
+  const m=typeof message==='string'?message.toLowerCase():'';
+  if(/disconnect|reconnect|lost access|refresh.*connection|expired.*connection/.test(m)||/ReconnectRequired/.test(t)) return new ChannelUnavailable('Buffer channel disconnected; refresh its existing connection.');
+  if(/permission|unauthori[sz]ed|forbidden|access token/.test(m)||/Unauthorized|Forbidden/.test(t)) return new ChannelUnavailable('Buffer rejected channel permissions; verify authorization.');
+  if(/locked|queue.*paused|channel.*paused/.test(m)) return new ChannelUnavailable('Buffer channel is locked or paused; check channel settings.');
+  if(/limit|quota|rate|too many/.test(m)||/Limit/.test(t)) return new Error('Buffer post limit reached; review rate or plan limits before retrying.');
+  if(/media|asset|image|video|duration|dimension|mime|file/.test(m)) return new Error('Buffer rejected media; check file format, size, duration or dimensions.');
+  if(/notification|scheduling|schedule|mode|share now/.test(m)) return new Error('Buffer rejected automatic scheduling mode; verify channel publishing support.');
+  if(/caption|text.*length|character/.test(m)) return new Error('Buffer rejected caption or character limits.');
+  if(/duplicate|already exists/.test(m)) return new UnknownSubmission('Buffer indicated a duplicate; verify provider history before any retry.');
+  return new Error('Buffer refused post'+(t?' ('+t+')':'')+'; inspect channel and provider validation.');
+}
+export function safeProviderError(e:unknown):string {
+  if(e instanceof UnknownSubmission || e instanceof ChannelUnavailable) return e.message.slice(0,240);
+  if(e instanceof Error && /^(Cloudinary (?:media credentials missing|slideshow upload failed|slideshow format was unexpected|MP4 conversion not ready)|Primary photo (?:is unavailable|exceeds media limit)|Upload the primary photo to the store Cloudinary before generating a reel|Configured account does not match the approved |Invalid configured account ID|Buffer (?:token missing|connection failed|rejected request \(HTTP [0-9]+\)|has multiple matching approved channels|asset upload rejected \(HTTP [0-9]+\)|asset not ready|asset processing incomplete|post limit reached|rejected media|rejected automatic scheduling|rejected caption|refused post)|Configured Buffer channel was not found|Meta (?:connection failed|rejected request \(HTTP [0-9]+)|Instagram (?:did not return a media container|media processing failed|media container still processing))/.test(e.message)) return e.message.slice(0,240);
+  return 'Dispatch failed; review channel configuration and provider logs.';
+}
+function safeProviderState(value:unknown):string|undefined {
+  return typeof value==='string'&&['sent','scheduled','buffer','draft','failed','error','pending','sending','submitted','queued','processing'].includes(value)?value:undefined;
+}
+function verifiedPostLink(value:unknown,platform:Platform):string|undefined {
+  if(typeof value!=='string') return;
+  try { const u=new URL(value); const hosts=platform==='facebook'?['facebook.com','fb.com','fb.me']:platform==='tiktok'?['tiktok.com']:['instagram.com'];
+    if(u.protocol==='https:'&&!u.username&&!u.password&&hosts.some(h=>u.hostname===h||u.hostname.endsWith('.'+h))) return u.href;
+  } catch {}
+}
 const norm=(s:string)=>s.toLowerCase().replace(/[^a-z0-9]/g,'');
-const brandMatches=(platform:Platform,s:string)=>norm(expectedAccount(platform)).length>0 && (platform==='facebook'?norm(s)===norm(expectedAccount(platform)):norm(s).includes(norm(expectedAccount(platform))));
+const brandMatches=(platform:Platform,s:string)=>norm(expectedAccount(platform)).length>0 && norm(s)===norm(expectedAccount(platform));
 function assertAccount(platform:Platform,s:string) { if(!brandMatches(platform,s)) throw new Error('Configured account does not match the approved '+platform+' account: '+expectedAccount(platform)); }
 function checkId(v:string) { if(!/^[A-Za-z0-9_-]+$/.test(v)) throw new Error('Invalid configured account ID'); return v; }
 
@@ -31,7 +61,7 @@ async function graph(path:string, token:string, args?:Record<string,string>, sub
 async function bufferQuery(token:string,query:string,variables:Record<string,unknown>={},submission=false):Promise<any> {
   let r:Response, data:any;
   try {
-    r=await fetch('https://api.buffer.com',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({query,variables}),signal:AbortSignal.timeout(30000),cache:'no-store'});
+    r=await fetch('https://api.buffer.com',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({query,variables}),signal:AbortSignal.timeout(15000),cache:'no-store'});
     data=await r.json();
   } catch {
     if(submission) throw new UnknownSubmission('Buffer response lost; verify the queue before retrying');
@@ -43,31 +73,36 @@ async function bufferQuery(token:string,query:string,variables:Record<string,unk
   }
   return data.data;
 }
-async function bufferTarget(platform:Platform) {
+async function bufferTarget(platform:Platform,forPublication=true) {
   const b=buffer();
   if(!b.token) throw new Error('Buffer token missing');
   const channelId=b.channels[platform];
   const ids=b.organization?[b.organization]:(await bufferQuery(b.token,'query { account { organizations { id } } }')).account?.organizations?.map((o:any)=>o.id)||[];
-  const candidates:{token:string;org:string;channelId:string;account:string}[]=[];
+  const candidates:{token:string;org:string;channelId:string;account:string;isDisconnected:boolean;isLocked:boolean;isQueuePaused:boolean}[]=[];
   for (const org of ids.slice(0,10)) {
-    const channels=(await bufferQuery(b.token,`query { channels(input:{organizationId:${JSON.stringify(org)}}) { id name displayName service } }`)).channels||[];
+    const channels=(await bufferQuery(b.token,`query { channels(input:{organizationId:${JSON.stringify(org)}}) { id name displayName service type isDisconnected isLocked isQueuePaused } }`)).channels||[];
     for (const c of channels) {
-      if(c.service===platform && (!channelId || c.id===channelId) && (brandMatches(platform,c.name||'')||brandMatches(platform,c.displayName||''))) {
-        candidates.push({token:b.token,org,channelId:c.id,account:c.displayName||c.name});
+      if(c.service===platform && (platform!=='facebook'||c.type==='page') && (!channelId || c.id===channelId) && (brandMatches(platform,c.name||'')||brandMatches(platform,c.displayName||''))) {
+        candidates.push({token:b.token,org,channelId:c.id,account:c.displayName||c.name,isDisconnected:c.isDisconnected===true,isLocked:c.isLocked===true,isQueuePaused:c.isQueuePaused===true});
       }
     }
   }
-  if(candidates.length===1) return candidates[0];
+  if(candidates.length===1) {
+    const target=candidates[0];
+    if(forPublication && target.isDisconnected) throw new ChannelUnavailable('Buffer channel disconnected; refresh its existing connection.');
+    if(forPublication && (target.isLocked||target.isQueuePaused)) throw new ChannelUnavailable('Buffer channel is locked or paused; check channel settings.');
+    return target;
+  }
   throw new Error(candidates.length?'Buffer has multiple matching approved channels; configure the channel ID':'Configured Buffer channel was not found or does not match the approved account');
 
 }
 async function bufferAsset(token:string,org:string,url:string,filename:string) {
-  const res=await fetch('https://uploads.buffer.com/uploads/url',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json',Prefer:'wait=30'},body:JSON.stringify({url,metadata:{filename,organizationId:org}}),signal:AbortSignal.timeout(45000)});
+  const res=await fetch('https://uploads.buffer.com/uploads/url',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json',Prefer:'wait=30'},body:JSON.stringify({url,metadata:{filename,organizationId:org}}),signal:AbortSignal.timeout(35000)});
   if(!res.ok) throw new Error('Buffer asset upload rejected (HTTP '+res.status+')');
   const data=await res.json();
   if(data.status==='ready' && data.id) return String(data.id);
   if(data.status!=='processing'||!data.id) throw new Error('Buffer asset not ready');
-  for (const delay of [5000,10000,15000]) {
+  for (const delay of [3000,6000,10000]) {
     await new Promise(resolve=>setTimeout(resolve,delay));
     const asset=(await bufferQuery(token,`query { assets(input:{organizationId:${JSON.stringify(org)},ids:[${JSON.stringify(data.id)}]}) { edges { node { id status } } } }`)).assets?.edges?.[0]?.node;
     if(asset?.status==='ready') return String(asset.id);
@@ -89,14 +124,18 @@ export async function verifyTarget(platform:Platform) {
 }
 export async function publishProduct(p:SocialProduct,platform:Platform,kind:'launch'|'rotation'='launch'):Promise<Published> {
   const f=facebook(), i=instagram(), caption=productCaption(p,platform,kind);
-  await verifyTarget(platform);
   if(platform==='facebook'&&f.id&&f.token) {
+    await verifyTarget(platform);
     const result=await graph(checkId(f.id)+'/photos',f.token,{url:absoluteMedia(p.image),caption,published:'true'},true);
     if(!result.post_id&&!result.id) throw new UnknownSubmission('Facebook did not provide a publication ID');
     const id=String(result.post_id||result.id);
     return {status:'published',provider:'facebook',externalId:id,postUrl:'https://www.facebook.com/'+id};
   }
-  const video=platform!=='facebook'?await productVideo(p):'';
+  // Preflight the existing approved Buffer target before expensive media generation.
+  const directInstagram=platform==='instagram'&&i.id&&i.token;
+  const t=directInstagram?undefined:await bufferTarget(platform);
+  if(directInstagram) await verifyTarget(platform);
+  const video=platform!=='facebook'?await productVideo(p,kind):'';
   if(platform==='instagram'&&i.id&&i.token) {
     const container=await graph(checkId(i.id)+'/media',i.token,{media_type:'REELS',video_url:video,caption,share_to_feed:'true'});
     if(!container.id) throw new Error('Instagram did not return a media container');
@@ -114,19 +153,22 @@ export async function publishProduct(p:SocialProduct,platform:Platform,kind:'lau
     try{postUrl=(await graph(checkId(post.id)+'?fields=permalink',i.token)).permalink;}catch{}
     return {status:'published',provider:'instagram',externalId:String(post.id),postUrl};
   }
-  const t=await bufferTarget(platform);
-  const asset=await bufferAsset(t.token,t.org,video||absoluteMedia(p.image),video?'product.mp4':'product.jpg');
-  const metadata=platform==='tiktok'?{tiktok:{isBrandOrganic:true,isAiGenerated:false}}:platform==='instagram'?{instagram:{type:'reel',shouldShareToFeed:true}}:undefined;
+  if(!t) throw new ChannelUnavailable('Buffer channel unavailable; verify account.');
+  const mediaUrl=video||absoluteMedia(p.image);
+  const extension=video?'mp4':(new URL(mediaUrl).pathname.match(/\.(jpe?g|png|webp|avif)$/i)?.[1].toLowerCase()||'jpg');
+  const asset=await bufferAsset(t.token,t.org,mediaUrl,'product.'+extension);
+  const metadata=platform==='tiktok'?{tiktok:{isBrandOrganic:true,isAiGenerated:true}}:platform==='instagram'?{instagram:{type:'reel',shouldShareToFeed:true}}:undefined;
   const result=await bufferQuery(t.token,'mutation($input:CreatePostInput!) { createPost(input:$input) { __typename ... on PostActionSuccess { post { id status externalLink } } ... on MutationError { message } } }',{input:{channelId:t.channelId,text:caption,schedulingType:'automatic',mode:platform==='instagram'?'addToQueue':'shareNow',metadata,assets:[video?{video:{id:asset}}:{image:{id:asset}}]}},true);
   const post=result.createPost?.post;
   if(!post?.id) {
-    if(result.createPost?.__typename && result.createPost.__typename!=='PostActionSuccess') throw new Error('Buffer refused post: '+String(result.createPost.__typename).replace(/[^A-Za-z]/g,''));
+    if(result.createPost?.__typename && result.createPost.__typename!=='PostActionSuccess') throw classifyBufferMutationError(result.createPost.__typename,result.createPost.message);
     throw new UnknownSubmission('Buffer did not provide a post ID; verify queue');
   }
-  return {status:post.status==='sent'?'published':'submitted',provider:'buffer',externalId:String(post.id),postUrl:typeof post.externalLink==='string'?post.externalLink:undefined};
+  const postUrl=verifiedPostLink(post.externalLink,platform);
+  return {status:post.status==='sent'&&postUrl?'published':'submitted',provider:'buffer',providerState:safeProviderState(post.status)||'submitted',externalId:String(post.id),postUrl};
 }
 export async function refreshBufferStatus(id:string,platform:Platform) {
-  const t=await bufferTarget(platform);
+  const t=await bufferTarget(platform,false);
   const result=await bufferQuery(t.token,`query { post(input:{id:${JSON.stringify(id)}}) { id status externalLink } }`);
-  return {status:result.post?.status as string|undefined,postUrl:typeof result.post?.externalLink==='string'?result.post.externalLink:undefined};
+  return {status:safeProviderState(result.post?.status),postUrl:verifiedPostLink(result.post?.externalLink,platform)};
 }

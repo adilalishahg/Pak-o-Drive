@@ -2,34 +2,14 @@ import dbConnect from '@/lib/mongodb';
 import Product from '@/models/Product';
 import Job from '@/models/ProductSocialJob';
 import { isPublished, purchasable, platforms, absoluteMedia, type Platform, type SocialProduct } from './content';
-import { configured, platformEnabled } from './config';
-import { publishProduct, refreshBufferStatus, UnknownSubmission } from './providers';
+import { configured } from './config';
+import { publishProduct, refreshBufferStatus, UnknownSubmission, ChannelUnavailable, safeProviderError, verifyTarget } from './providers';
 import { productRotationSlot, selectRotationProduct, rotationJobId } from './rotation';
 
-export async function enqueue(productId:string, selected:readonly Platform[]=platforms) {
-  await dbConnect();
-  const p=await Product.findById(productId).select('name status seoNoIndex stock price image variants').lean() as unknown as SocialProduct|null;
-  if(!p || !isPublished(p)) throw new Error('Only published, indexable products can be queued');
-  const enabled=selected.filter(platformEnabled);
-  if(!enabled.length) throw new Error('Select at least one approved social platform');
-  for (const platform of enabled) {
-    // Deterministic primary key and atomic upsert prevent duplicate posts under concurrent requests.
-    try{await Job.updateOne({_id:productId+':'+platform},{$setOnInsert:{productId,platform,status:'pending',attempts:0}},{upsert:true});}
-    catch(e:any){if(e?.code!==11000) throw e;}
-  }
-}
-export async function discoverNewProducts() {
-  const ready=platforms.filter(configured);
-  if(!ready.length) return 0;
-  const items=await Product.find({socialPublishAt:{$exists:true},socialEnqueuedAt:{$exists:false},status:'published',seoNoIndex:{$ne:true}}).select('_id').sort({socialPublishAt:1}).limit(30).lean();
-  for (const p of items) {
-    try {
-      await enqueue(String(p._id),ready);
-      await Product.updateOne({_id:p._id},{$set:{socialEnqueuedAt:new Date()}});
-    } catch { /* Leave marker available to retry; never abort store publication. */ }
-  }
-  return items.length;
-}
+export { enqueue } from './queue';
+import { discoverNewProducts } from './queue';
+import { dispatchPerPlatform, summarizeBatch, type DispatchOutcome } from './batch';
+
 /** A single product per local slot, with one durable job per approved channel. */
 export async function enqueueDailyRotation(now=new Date()) {
   if(process.env.PRODUCT_SOCIAL_ROTATION_ENABLED==='false') return;
@@ -64,46 +44,76 @@ export async function enqueueDailyRotation(now=new Date()) {
 
 export async function runProductSocial({discover=false}:{discover?:boolean}={}) {
   await dbConnect();
-  if(discover && process.env.PRODUCT_SOCIAL_AUTO_PUBLISH!=='true') return {status:'disabled'};
+  if(discover && process.env.PRODUCT_SOCIAL_AUTO_PUBLISH!=='true') return {status:'disabled',results:[],processed:0};
   if(discover) {await discoverNewProducts(); await enqueueDailyRotation();}
   await Job.updateMany({kind:'rotation',status:'pending',rotationExpiresAt:{$lte:new Date()}},{$set:{status:'skipped',error:'Promotion window elapsed; no late automatic repost.'}});
   // A crashed/expired worker may have already submitted a post; never silently repost.
   await Job.updateMany({status:'processing',lockedAt:{$lt:new Date(Date.now()-15*60*1000)}},{$set:{status:'needs_review',error:'Interrupted dispatch; check provider before retrying.'}});
-  const submitted=await Job.find({status:'submitted',provider:'buffer'}).sort({updatedAt:1}).limit(10).lean();
-  for(const job of submitted){
+  // Refresh a bounded batch of provider submissions; status polling is read-only and never resubmits.
+  const submitted=await Job.find({status:'submitted',provider:'buffer'}).sort({updatedAt:1}).limit(4).lean();
+  await Promise.allSettled(submitted.map(async job=>{
     try{
       const {status,postUrl}=await refreshBufferStatus(String(job.externalId),job.platform as Platform);
-      if(status==='sent') await Job.updateOne({_id:job._id,status:'submitted'},{$set:{status:'published',error:'',...(postUrl?{postUrl}:{})}});
-      else if(status==='failed'||status==='error') await Job.updateOne({_id:job._id,status:'submitted'},{$set:{status:'needs_review',error:'Buffer reports failed; check provider history before reposting.'}});
-      else await Job.updateOne({_id:job._id},{$set:{updatedAt:new Date()}});
+      if(status==='sent' && postUrl) await Job.updateOne({_id:job._id,status:'submitted'},{$set:{status:'published',providerState:'sent',error:'',postUrl}});
+      else if(status==='sent') await Job.updateOne({_id:job._id,status:'submitted'},{$set:{providerState:'sent',error:'Buffer reports sent; public post link not available.'}});
+      else if(status==='failed'||status==='error') await Job.updateOne({_id:job._id,status:'submitted'},{$set:{status:'needs_review',providerState:status,error:'Buffer reports failed; check provider history before reposting.'}});
+      else await Job.updateOne({_id:job._id},{$set:{updatedAt:new Date(),...(status?{providerState:status}:{})}});
     }catch{await Job.updateOne({_id:job._id},{$set:{updatedAt:new Date()}});}
-  }
+  }));
   const ready=platforms.filter(configured);
-  if(!ready.length) return {status:'not_configured'};
-  const job=await Job.findOneAndUpdate({status:'pending',platform:{$in:ready}},{$set:{status:'processing',lockedAt:new Date(),error:''},$inc:{attempts:1}},{new:true,sort:{createdAt:1}}).lean();
-  if(!job) return {status:'idle'};
+  if(!ready.length) return {status:'not_configured',results:[],processed:0};
+  // One Facebook job and one TikTok job may progress together. Never process a backlog in a burst.
+  const outcomes=await dispatchPerPlatform(ready,dispatchNextPlatform);
+  return summarizeBatch(outcomes);
+}
+
+async function dispatchNextPlatform(platform:Platform):Promise<DispatchOutcome> {
+  const now=new Date();
+  // Do not stack a second concurrent publish on the same social account.
+  if(await Job.exists({platform,status:'processing'})) return {platform,status:'deferred'};
+  const acceptedStatus=['submitted','published','needs_review'];
+  const lastTenMinutes=new Date(now.getTime()-10*60*1000);
+  const lastDay=new Date(now.getTime()-24*60*60*1000);
+  if(await Job.exists({platform,status:{$in:acceptedStatus},lockedAt:{$gte:lastTenMinutes}})) return {platform,status:'deferred'};
+  if(await Job.countDocuments({platform,status:{$in:acceptedStatus},lockedAt:{$gte:lastDay}})>=8) return {platform,status:'deferred'};
+  const query={status:'pending',platform,$or:[{kind:{$ne:'rotation'}},{rotationExpiresAt:{$gt:now}}]};
+  const next=await Job.findOne(query).sort({createdAt:1}).select('_id').lean();
+  if(!next) return {platform,status:'idle'};
+  // Preflight before spending media resources or consuming a job attempt. A disconnected
+  // channel stays queued for the owner to reconnect while healthy channels keep working.
+  try { await verifyTarget(platform); }
+  catch(e){
+    const error=safeProviderError(e);
+    await Job.updateOne({_id:next._id,status:'pending'},{$set:{error}});
+    return {platform,status:'blocked',error};
+  }
+  const job=await Job.findOneAndUpdate({ ...query, _id:next._id, $or:[{kind:{$ne:'rotation'}},{rotationExpiresAt:{$gt:new Date()}}] },{$set:{status:'processing',lockedAt:new Date(),error:''},$inc:{attempts:1}},{new:true}).lean();
+  if(!job) return {platform,status:'idle'};
   const id=String(job._id), lock=job.lockedAt;
   const finish=async (data:Record<string,unknown>)=>Job.updateOne({_id:id,status:'processing',lockedAt:lock},{$set:data});
   try {
     const p=await Product.findById(job.productId).lean() as unknown as SocialProduct|null;
     if(!p || !isPublished(p) || !purchasable(p) || !absoluteMedia(p.image)) {
       await finish({status:'skipped',error:'Product is hidden, unavailable or lacks a valid photo.'});
-      return {status:'skipped',id};
+      return {platform,status:'skipped',id};
     }
-    const result=await publishProduct(p,job.platform as Platform,job.kind==='rotation'?'rotation':'launch');
+    if(job.kind==='rotation' && job.rotationExpiresAt && new Date(job.rotationExpiresAt)<=new Date()) {
+      await finish({status:'skipped',error:'Promotion window elapsed; no late automatic repost.'});
+      return {platform,status:'skipped',id};
+    }
+    const result=await publishProduct(p,platform,job.kind==='rotation'?'rotation':'launch');
     await finish({...result,error:''});
-    return {status:result.status,id};
+    return {platform,status:result.status,id};
   } catch(e) {
-    // Providers redact raw errors; unexpected exceptions can include secrets, so do not expose them.
-    const message=e instanceof UnknownSubmission?e.message:
-      e instanceof Error && /^(Cloudinary|Primary photo|Upload the primary|Configured|Invalid configured|Buffer|Meta|Instagram)/.test(e.message) ? e.message.slice(0,250):'Dispatch failed; review channel configuration and logs.';
-    const status=e instanceof UnknownSubmission?'needs_review':'failed';
-    await finish({status,error:message});
-    return {status,id};
+    const error=safeProviderError(e);
+    const status=e instanceof UnknownSubmission?'needs_review':e instanceof ChannelUnavailable?'pending':'failed';
+    await finish({status,error});
+    return {platform,status:status==='pending'?'blocked':status,id,error};
   }
 }
+
 export async function retryJob(id:string) {
   await dbConnect();
-  const result=await Job.updateOne({_id:id,status:{$in:['failed','skipped']},externalId:{$in:['',null]}},{$set:{status:'pending',error:''}});
+  const result=await Job.updateOne({_id:id,status:{$in:['failed','skipped']},externalId:{$in:['',null]},$or:[{kind:{$ne:'rotation'}},{rotationExpiresAt:{$gt:new Date()}}]},{$set:{status:'pending',error:''}});
   return result.modifiedCount===1;
 }

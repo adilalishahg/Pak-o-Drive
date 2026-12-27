@@ -4,8 +4,8 @@ import Product from '@/models/Product';
 import Job from '@/models/ProductSocialJob';
 import { platforms, siteUrl } from '@/lib/product-social/content';
 import { isSameOriginAdminRequest } from '@/lib/product-social/requestAuth';
-import { channelStatuses } from '@/lib/product-social/config';
-import { verifyTarget } from '@/lib/product-social/providers';
+import { channelStatuses, configured } from '@/lib/product-social/config';
+import { verifyTarget, safeProviderError } from '@/lib/product-social/providers';
 import { enqueue, retryJob,runProductSocial } from '@/lib/product-social/worker';
 export const dynamic='force-dynamic';
 export const maxDuration=300;
@@ -27,7 +27,8 @@ export async function POST(request:Request){
   try{
     if(body.action==='verify'){
       const results=await Promise.all(platforms.map(async platform=>{
-        try{return {platform,ok:true,...await verifyTarget(platform)};}catch{return {platform,ok:false,error:'Missing, expired or mismatched account permissions'};}
+        if(!configured(platform)) return {platform,ok:false,error:'Disabled or not configured'};
+        try{return {platform,ok:true,...await verifyTarget(platform)};}catch(e){return {platform,ok:false,error:safeProviderError(e)};}
       }));
       return Response.json({results});
     }

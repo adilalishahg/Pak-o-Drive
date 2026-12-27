@@ -1,6 +1,7 @@
 import { isAdminAuthenticated } from '@/lib/adminAuth';
 import { publicProductFilter } from '@/lib/productVisibility';
-import { NextResponse } from 'next/server';
+import { NextResponse, after } from 'next/server';
+import { queueNewlyPublishedProduct } from '@/lib/product-social/queue';
 import { revalidatePath } from 'next/cache';
 import { shopProjection, purgeCacheTags } from '@/lib/cache';
 import dbConnect from '../../../lib/mongodb';
@@ -330,6 +331,10 @@ export async function POST(request: Request) {
       });
 
       const saved = await newProduct.save();
+      if(saved.socialPublishAt && process.env.PRODUCT_SOCIAL_AUTO_PUBLISH==='true') {
+        const socialId=String(saved._id);
+        after(async()=>{ await queueNewlyPublishedProduct(socialId); });
+      }
 
       purgeCacheTags(['products', 'categories']);
       try {
@@ -339,6 +344,7 @@ export async function POST(request: Request) {
         revalidatePath('/sitemap-products.xml');
         revalidatePath('/sitemap-categories.xml');
         revalidatePath('/feeds/google-shopping.xml');
+        revalidatePath('/feeds/meta-catalog.csv');
       } catch (err) {
         console.warn('Path revalidation warning:', err);
       }
