@@ -35,7 +35,12 @@ test('Buffer group or disconnected page fails before upload; sent without public
     if(String(url).includes('uploads.buffer.com')) return Response.json({id:'asset',status:'ready'});
     const q=JSON.parse(String(init?.body||'{}'));
     if(q.query.includes('channels')) return Response.json({data:{channels:[channel]}});
-    if(q.query.includes('createPost')) return Response.json({data:{createPost:{__typename:'PostActionSuccess',post:{id:'p1',status:'sent',externalLink:link}}}});
+    if(q.query.includes('createPost')) {
+      // Match Buffer's required platform-specific metadata contract.
+      if(q.variables.input.metadata?.facebook?.type!=='post') return Response.json({data:{createPost:{__typename:'InvalidInputError',message:'Facebook post type is required'}}});
+      assert.deepEqual(q.variables.input.metadata,{facebook:{type:'post'}});
+      return Response.json({data:{createPost:{__typename:'PostActionSuccess',post:{id:'p1',status:'sent',externalLink:link}}}});
+    }
     throw Error('unexpected call');
   };
   await assert.rejects(verifyTarget('facebook'),/not found/);

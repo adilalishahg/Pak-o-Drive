@@ -157,7 +157,8 @@ export async function publishProduct(p:SocialProduct,platform:Platform,kind:'lau
   const mediaUrl=video||absoluteMedia(p.image);
   const extension=video?'mp4':(new URL(mediaUrl).pathname.match(/\.(jpe?g|png|webp|avif)$/i)?.[1].toLowerCase()||'jpg');
   const asset=await bufferAsset(t.token,t.org,mediaUrl,'product.'+extension);
-  const metadata=platform==='tiktok'?{tiktok:{isBrandOrganic:true,isAiGenerated:true}}:platform==='instagram'?{instagram:{type:'reel',shouldShareToFeed:true}}:undefined;
+  // Buffer requires an explicit Facebook post type even for a normal photo post.
+  const metadata=platform==='facebook'?{facebook:{type:'post'}}:platform==='tiktok'?{tiktok:{isBrandOrganic:true,isAiGenerated:true}}:{instagram:{type:'reel',shouldShareToFeed:true}};
   const result=await bufferQuery(t.token,'mutation($input:CreatePostInput!) { createPost(input:$input) { __typename ... on PostActionSuccess { post { id status externalLink } } ... on MutationError { message } } }',{input:{channelId:t.channelId,text:caption,schedulingType:'automatic',mode:platform==='instagram'?'addToQueue':'shareNow',metadata,assets:[video?{video:{id:asset}}:{image:{id:asset}}]}},true);
   const post=result.createPost?.post;
   if(!post?.id) {

@@ -51,6 +51,7 @@ test('Buffer sends now to the verified Facebook page without modifying previous 
   assert.equal(submission.body.variables.input.channelId,'fb');
   assert.equal(submission.body.variables.input.mode,'shareNow');
   assert.equal(submission.body.variables.input.schedulingType,'automatic');
+  assert.deepEqual(submission.body.variables.input.metadata,{facebook:{type:'post'}});
   assert.equal(result.status,'submitted');
   assert.equal(calls.filter(c=>c.body.query?.includes('createPost')).length,1);
  }finally{
