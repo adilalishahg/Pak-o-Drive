@@ -1,0 +1,31 @@
+name: Read-only release health gate
+on:
+  workflow_dispatch:
+    inputs:
+      product_slug:
+        description: 'Published product slug to verify after activation'
+        required: true
+        default: 't10-rgb-remote-led-parking-lights-car-bike-mod'
+        type: string
+
+permissions:
+  contents: read
+
+concurrency:
+  group: readiness-production-health
+  cancel-in-progress: false
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Validate active storefront (GET only)
+        env:
+          READINESS_BASE_URL: 'https://www.pakodrive.pk'
+          READINESS_PRODUCT_SLUG: ${{ inputs.product_slug }}
+        run: node scripts/readiness-http.mjs health

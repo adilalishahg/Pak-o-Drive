@@ -1,0 +1,98 @@
+name: Isolated readiness QA (synthetic only)
+on:
+  push:
+    branches:
+      - 'readiness-qa-*'
+
+permissions:
+  contents: read
+
+concurrency:
+  group: readiness-isolated-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  isolated-qa:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Install candidate dependencies and official test images
+        run: |
+          npm ci --no-audit --no-fund
+          docker pull mongo:8.0
+          docker pull node:22-bookworm
+      - name: Start entirely offline disposable Mongo replica set
+        run: |
+          set -euo pipefail
+          docker run -d --name readiness-mongo --network none mongo:8.0 \
+            --replSet readiness-qa --bind_ip 127.0.0.1 --port 27017
+          for n in $(seq 1 60); do
+            if docker exec readiness-mongo mongosh --quiet --host 127.0.0.1 \
+              --eval 'quit(db.adminCommand({ping:1}).ok === 1 ? 0 : 1)'; then
+              break
+            fi
+            sleep 2
+          done
+          docker exec readiness-mongo mongosh --quiet --host 127.0.0.1 \
+            --eval 'rs.initiate({_id:"readiness-qa",members:[{_id:0,host:"127.0.0.1:27017"}]})'
+          for n in $(seq 1 60); do
+            if docker exec readiness-mongo mongosh --quiet --host 127.0.0.1 \
+              --eval 'quit(db.hello().isWritablePrimary ? 0 : 1)'; then
+              exit 0
+            fi
+            sleep 2
+          done
+          exit 1
+      - name: Test real transactions and concurrent synthetic storefront requests
+        run: |
+          set -euo pipefail
+          # Share only the Mongo container's *network-none* namespace. Even a
+          # candidate with accidental provider calls cannot reach the public internet.
+          # Do not pass GITHUB_TOKEN or repository/customer secrets to this process.
+          docker run --rm --name readiness-node \
+            --network container:readiness-mongo \
+            --cap-drop ALL --security-opt no-new-privileges \
+            --user "$(id -u):$(id -g)" \
+            --workdir /work --volume "$GITHUB_WORKSPACE:/work" \
+            --env HOME=/tmp \
+            --env NEXT_TELEMETRY_DISABLED=1 \
+            --env DISABLE_CRON_JOBS=true \
+            --env PRODUCT_SOCIAL_AUTO_PUBLISH=false \
+            --env PRODUCT_SOCIAL_ROTATION_ENABLED=false \
+            --env READINESS_SEED_CONFIRM=ISOLATED_SYNTHETIC_ONLY \
+            --env 'PAKODRIVE_CHECKOUT_TEST_MONGO_URI=mongodb://127.0.0.1:27017/?replicaSet=readiness-qa' \
+            --env 'MONGODB_URI=mongodb://127.0.0.1:27017/readiness_qa_catalog?replicaSet=readiness-qa' \
+            --env NEXT_PUBLIC_SITE_URL=http://127.0.0.1:3578 \
+            --env NEXT_SITE_URL=http://127.0.0.1:3578 \
+            --env READINESS_BASE_URL=http://127.0.0.1:3578 \
+            --env READINESS_PRODUCT_SLUG=qa-product-1 \
+            --env READINESS_LOAD_CONFIRM=ISOLATED_SYNTHETIC_ONLY \
+            node:22-bookworm bash -euo pipefail -c '
+              node --import tsx --test tests/transactional-checkout.integration.test.ts
+              node scripts/readiness-isolated-fixture.mjs
+              npm run build:small
+              node node_modules/next/dist/bin/next start --hostname 127.0.0.1 -p 3578 > /tmp/readiness-next.log 2>&1 &
+              server_pid=$!
+              trap "kill $server_pid 2>/dev/null || true; tail -n 50 /tmp/readiness-next.log" EXIT
+              ready=0
+              for n in $(seq 1 60); do
+                if node -e "fetch(\"http://127.0.0.1:3578/robots.txt\",{signal:AbortSignal.timeout(2000),redirect:\"manual\"}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"; then
+                  ready=1
+                  break
+                fi
+                sleep 2
+              done
+              test "$ready" = 1
+              node scripts/readiness-http.mjs health
+              node scripts/readiness-http.mjs load
+            '
+      - name: Remove disposable containers
+        if: always()
+        run: |
+          docker rm -f readiness-node readiness-mongo >/dev/null 2>&1 || true

@@ -40,6 +40,10 @@ export interface IOrderDocument extends Omit<IOrder, '_id' | 'status'>, Document
   status: ExtendedOrderStatus;
   phoneNormalized?: string;
   idempotencyKey?: string;
+  adminNotificationStatus?: 'pending' | 'processing' | 'sent' | 'needs_review' | 'skipped';
+  adminNotificationClaim?: string;
+  adminNotificationLockedAt?: Date;
+  adminNotificationSentAt?: Date;
   requestFingerprint?: string;
   subtotalAmount?: number;
   paymentDiscountAmount?: number;
@@ -186,6 +190,11 @@ const OrderSchema = new Schema<IOrderDocument>(
       default: 'not_booked',
     },
     whatsappSent: { type: Boolean, default: false },
+    // Explicit on new committed checkouts; no default/backfill to avoid sending historic orders.
+    adminNotificationStatus: { type: String, enum: ['pending', 'processing', 'sent', 'needs_review', 'skipped'] },
+    adminNotificationClaim: { type: String },
+    adminNotificationLockedAt: { type: Date },
+    adminNotificationSentAt: { type: Date },
     courierName: { type: String },
     trackingNumber: { type: String },
     trackingUrl: { type: String },
@@ -202,6 +211,7 @@ OrderSchema.index({ status: 1, createdAt: -1 });
 OrderSchema.index({ trackingNumber: 1 });
 OrderSchema.index({ courierName: 1, trackingNumber: 1 }, { unique: true, partialFilterExpression: { trackingVerified: true } });
 OrderSchema.index({ createdAt: -1 });
+OrderSchema.index({adminNotificationStatus:1,createdAt:1});
 OrderSchema.index({paymentMethod:1,paymentReference:1},{unique:true,partialFilterExpression:{paymentReference:{$type:'string'}}});
 
 export default mongoose.models.Order || mongoose.model<IOrderDocument>('Order', OrderSchema);

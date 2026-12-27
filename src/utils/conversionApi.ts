@@ -83,6 +83,7 @@ export async function fireMetaConversionEvent(payload: OrderConversionPayload): 
   // Fire-and-forget — caller does NOT await this
   fetch(url, {
     method:  'POST',
+    signal: AbortSignal.timeout(10000),
     headers: { 'Content-Type': 'application/json' },
     body:    JSON.stringify(metaPayload),
   })
@@ -143,6 +144,7 @@ export async function fireTikTokConversionEvent(payload: OrderConversionPayload)
 
   fetch(url, {
     method:  'POST',
+    signal: AbortSignal.timeout(10000),
     headers: { 'Content-Type': 'application/json', 'Access-Token': accessToken },
     body:    JSON.stringify(tikTokPayload),
   })

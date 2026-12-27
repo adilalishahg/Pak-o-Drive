@@ -1,7 +1,9 @@
 import { NextResponse } from 'next/server';
 import dbConnect from '../../../../lib/mongodb';
 import Product from '../../../../models/Product';
-import { callMultiProviderAI } from '@/lib/multiAiEngine';
+import { publicProductFilter } from '@/lib/productVisibility';
+import { createCatalogCache, normalizeSearchQuery } from '@/lib/searchSafety';
+import { checkSearchRateLimit } from '@/lib/searchRateLimit';
 
 interface CachedProduct {
   id: string;
@@ -14,13 +16,35 @@ interface CachedProduct {
   searchKeywords: string;
 }
 
-// In-Memory Catalog Cache to save database & AI calls (0 tokens, 0ms latency)
-let cachedCatalog: CachedProduct[] = [];
-let lastCatalogFetch = 0;
-const CATALOG_CACHE_TTL = 5 * 60 * 1000; // 5 minutes
+// Cache bounded public catalog summaries only. Validate winning IDs again before
+// returning them so a recently archived product or old price cannot leak via cache.
+const CATALOG_CACHE_TTL = 60_000;
+const CATALOG_LIMIT = 2000;
+const CATALOG_PROJECTION = '_id name slug price originalPrice image category subcategory seoTitle seoKeywords';
 
-// In-Memory LRU Query Cache (stores previous 500 search results across all users)
-const queryCache = new Map<string, { products: any[]; categories: string[]; isAiAssisted: boolean }>();
+function mapProduct(doc: any): CachedProduct {
+  return {
+    id: String(doc._id),
+    name: doc.name || '',
+    slug: doc.slug || String(doc._id),
+    price: Number(doc.price) || 0,
+    originalPrice: doc.originalPrice ? Number(doc.originalPrice) : undefined,
+    image: doc.image || '/img/product-placeholder.png',
+    category: doc.category || 'General',
+    searchKeywords: `${doc.name} ${doc.category} ${doc.subcategory || ''} ${doc.seoTitle || ''} ${doc.seoKeywords || ''}`.toLowerCase(),
+  };
+}
+
+const catalogCache = createCatalogCache(CATALOG_CACHE_TTL, async () => {
+  await dbConnect();
+  const docs = await Product.find({ ...publicProductFilter, stock: { $gt: -1 } })
+    .select(CATALOG_PROJECTION)
+    .sort({ createdAt: -1, _id: -1 })
+    .limit(CATALOG_LIMIT)
+    .maxTimeMS(2000)
+    .lean();
+  return docs.map(mapProduct);
+});
 
 const STOP_WORDS = new Set([
   'ka', 'ki', 'ke', 'ko', 'se', 'me', 'mein', 'par', 'pe', 'aur', 'or',
@@ -49,39 +73,13 @@ const AUTOMOTIVE_SYNONYMS: Record<string, string[]> = {
   kapra: ['microfiber', 'towel', 'cleaning cloth'],
 };
 
-async function getOrUpdateCatalog(): Promise<CachedProduct[]> {
-  const now = Date.now();
-  if (cachedCatalog.length > 0 && now - lastCatalogFetch < CATALOG_CACHE_TTL) {
-    return cachedCatalog;
-  }
-
-  await dbConnect();
-  const docs = await Product.find({ stock: { $gt: -1 } })
-    .select('_id name slug price originalPrice image category subcategory seoTitle seoKeywords')
-    .lean();
-
-  cachedCatalog = docs.map((doc: any) => ({
-    id: String(doc._id),
-    name: doc.name || '',
-    slug: doc.slug || String(doc._id),
-    price: Number(doc.price) || 0,
-    originalPrice: doc.originalPrice ? Number(doc.originalPrice) : undefined,
-    image: doc.image || '/img/product-placeholder.png',
-    category: doc.category || 'General',
-    searchKeywords: `${doc.name} ${doc.category} ${doc.subcategory || ''} ${doc.seoTitle || ''} ${doc.seoKeywords || ''}`.toLowerCase(),
-  }));
-
-  lastCatalogFetch = now;
-  return cachedCatalog;
-}
-
 function expandQueryTokens(query: string) {
-  const cleanQ = query.toLowerCase().replace(/[^\w\s]/g, ' ').trim();
+  const cleanQ = query.toLowerCase().replace(/[^\p{L}\p{N}\s]/gu, ' ').trim();
   const rawWords = cleanQ.split(/\s+/).filter((w) => w.length > 0 && !STOP_WORDS.has(w));
   const expanded = new Set(rawWords);
 
   rawWords.forEach((w) => {
-    if (AUTOMOTIVE_SYNONYMS[w]) {
+    if (Object.hasOwn(AUTOMOTIVE_SYNONYMS, w)) {
       AUTOMOTIVE_SYNONYMS[w].forEach((syn) => {
         syn.split(/\s+/).forEach((sw) => expanded.add(sw));
       });
@@ -99,6 +97,7 @@ function scoreProduct(
 ) {
   const nameLower = item.name.toLowerCase();
   const keywordsLower = item.searchKeywords;
+  const nameWords = new Set(nameLower.match(/[\p{L}\p{N}]+/gu) || []);
   let score = 0;
 
   // 1. Exact phrase matches (Highest priority)
@@ -123,8 +122,7 @@ function scoreProduct(
   // 3. Raw word token matches (whole word boundary preferred)
   let rawMatchCount = 0;
   for (const w of rawWords) {
-    const wordRegex = new RegExp(`\\b${w}\\b`, 'i');
-    if (wordRegex.test(nameLower)) {
+    if (nameWords.has(w)) {
       rawMatchCount += 1;
       score += 1000;
     } else if (nameLower.includes(w)) {
@@ -138,8 +136,7 @@ function scoreProduct(
 
   // 4. Expanded synonym token matches
   for (const t of expandedTokens) {
-    const tokenRegex = new RegExp(`\\b${t}\\b`, 'i');
-    if (tokenRegex.test(nameLower)) {
+    if (nameWords.has(t)) {
       score += 500;
     } else if (keywordsLower.includes(t)) {
       score += 100;
@@ -173,7 +170,7 @@ function searchInMemoryCatalog(catalog: CachedProduct[], query: string) {
 
   filtered.sort((a, b) => b.score - a.score);
 
-  const matchedProducts = filtered.slice(0, 6).map((f) => f.item);
+  const matchedProducts = filtered.slice(0, 12).map((f) => f.item);
   const categories = Array.from(new Set(matchedProducts.map((p) => p.category))).slice(0, 3);
 
   return {
@@ -182,111 +179,41 @@ function searchInMemoryCatalog(catalog: CachedProduct[], query: string) {
   };
 }
 
-// Tier 2: AI Smart Recovery with Multi-Provider Fallback (Gemini / Groq / OpenAI)
-async function resolveIntentWithAI(query: string, catalog: CachedProduct[]): Promise<CachedProduct[]> {
-  if (!catalog || catalog.length === 0) return [];
-
-  const catalogSummary = catalog.slice(0, 25).map((p) => `ID: ${p.id} | Name: ${p.name} | Category: ${p.category}`).join('\n');
-
-  const systemPrompt = `You are the chief intelligent search assistant for Pak-o-Drive, an automotive & gadgets e-commerce store in Pakistan.
-A customer searched for an item in English or Roman Urdu, but exact database keyword matching returned 0 results.
-Analyze the user's intent and select the 1 to 3 best matching products from our store catalog.
-
-Output ONLY a JSON array of matching product ID strings, e.g. ["65a..."] or []. If no reasonable fit exists, return [].`;
-
-  const userMessage = `Customer Search Query: "${query}"
-
-Available Store Catalog:
-${catalogSummary}`;
-
-  try {
-    const aiRes = await callMultiProviderAI(systemPrompt, userMessage);
-    if (!aiRes.text) return [];
-
-    const jsonMatch = aiRes.text.match(/\[[\s\S]*?\]/);
-    if (!jsonMatch) return [];
-
-    const matchedIds: string[] = JSON.parse(jsonMatch[0]);
-    if (!Array.isArray(matchedIds) || matchedIds.length === 0) return [];
-
-    const matchedProducts = catalog.filter((p) => matchedIds.includes(p.id));
-    return matchedProducts.slice(0, 6);
-  } catch (err) {
-    console.warn('[SearchAI] Semantic AI recovery fallback error:', err);
-    return [];
-  }
-}
+const emptyResults = { products: [], categories: [], hasMatches: false, isAiAssisted: false };
 
 export async function GET(request: Request) {
+  const limit = checkSearchRateLimit(request, 'suggestions');
+  if (!limit.allowed) return NextResponse.json({ success: false, error: 'Too many searches. Please try again shortly.', ...emptyResults }, {
+    status: 429, headers: { 'Retry-After': String(limit.retryAfter), 'Cache-Control': 'no-store' },
+  });
+
   try {
     const { searchParams } = new URL(request.url);
-    const rawQuery = (searchParams.get('q') || searchParams.get('search') || '').trim();
+    const query = normalizeSearchQuery(searchParams.get('q') ?? searchParams.get('search') ?? '');
+    if (query === null) return NextResponse.json({ success: false, error: 'Invalid search query.', ...emptyResults }, { status: 400 });
+    if (!query) return NextResponse.json({ success: true, query, ...emptyResults });
 
-    if (!rawQuery) {
-      return NextResponse.json({
-        success: true,
-        query: '',
-        products: [],
-        categories: [],
-        hasMatches: false,
-        isAiAssisted: false,
-      });
-    }
+    // A public unauthenticated search must never trigger external AI calls, pass
+    // a customer query to an AI provider, or consume provider tokens/credits.
+    const catalog = await catalogCache.get();
+    const candidates = searchInMemoryCatalog(catalog, query).products;
+    if (!candidates.length) return NextResponse.json({ success: true, query, ...emptyResults }, { headers: { 'Cache-Control': 'no-store' } });
 
-    const cleanQuery = rawQuery.toLowerCase();
-
-    // ── Tier 2: Check LRU Query Cache (0 Tokens, 0ms) ─────────────
-    if (queryCache.has(cleanQuery)) {
-      const cached = queryCache.get(cleanQuery)!;
-      return NextResponse.json({
-        success: true,
-        query: rawQuery,
-        ...cached,
-        hasMatches: cached.products.length > 0,
-        cached: true,
-      });
-    }
-
-    const catalog = await getOrUpdateCatalog();
-
-    // ── Tier 1: In-Memory Fast Match (0 Tokens) ───────────────────
-    let { products, categories } = searchInMemoryCatalog(catalog, cleanQuery);
-    let isAiAssisted = false;
-
-    // ── Tier 2: AI Smart Recovery (Only if 0 matches & query length >= 3)
-    if (products.length === 0 && cleanQuery.length >= 3) {
-      const aiProducts = await resolveIntentWithAI(cleanQuery, catalog);
-      if (aiProducts.length > 0) {
-        products = aiProducts;
-        categories = Array.from(new Set(aiProducts.map((p) => p.category))).slice(0, 3);
-        isAiAssisted = true;
-      }
-    }
-
-    const resultPayload = {
-      products,
-      categories,
-      isAiAssisted,
-    };
-
-    // Store in query cache (cap cache size at 500 items)
-    if (queryCache.size > 500) {
-      const firstKey = queryCache.keys().next().value;
-      if (firstKey) queryCache.delete(firstKey);
-    }
-    queryCache.set(cleanQuery, resultPayload);
-
+    const currentDocs = await Product.find({
+      ...publicProductFilter,
+      _id: { $in: candidates.map(p => p.id) },
+      stock: { $gt: -1 },
+    }).select(CATALOG_PROJECTION).maxTimeMS(2000).lean();
+    const current = new Map(currentDocs.map(doc => [String(doc._id), mapProduct(doc)]));
+    const ranked = candidates.map(p => current.get(p.id)).filter((p): p is CachedProduct => !!p);
+    const products = searchInMemoryCatalog(ranked, query).products.slice(0, 6).map(({ searchKeywords, ...product }) => product);
+    const categories = Array.from(new Set(products.map(p => p.category))).slice(0, 3);
     return NextResponse.json({
-      success: true,
-      query: rawQuery,
-      ...resultPayload,
-      hasMatches: products.length > 0,
-    });
-  } catch (error: any) {
-    console.error('Error in search suggestions API:', error);
-    return NextResponse.json(
-      { success: false, error: error.message || 'Search failed', products: [], categories: [] },
-      { status: 500 }
-    );
+      success: true, query, products, categories, hasMatches: products.length > 0, isAiAssisted: false,
+    }, { headers: { 'Cache-Control': 'no-store' } });
+  } catch {
+    // Never expose DB driver messages, infrastructure details or user query strings.
+    console.error('Search suggestions unavailable');
+    return NextResponse.json({ success: false, error: 'Search is temporarily unavailable.', ...emptyResults }, { status: 503, headers: { 'Cache-Control': 'no-store' } });
   }
 }

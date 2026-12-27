@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { MAX_SEARCH_QUERY_LENGTH } from '@/lib/searchSafety';
 
 interface SearchHeaderInputProps {
   query: string;
@@ -10,6 +11,7 @@ interface SearchHeaderInputProps {
   handleExecuteSearch: (e?: React.FormEvent) => void;
   setIsOpen: (open: boolean) => void;
   inputRef: React.RefObject<HTMLInputElement | null>;
+  canChat: boolean;
   suggestionsCount: number;
 }
 
@@ -21,6 +23,7 @@ export function SearchHeaderInput({
   handleExecuteSearch,
   setIsOpen,
   inputRef,
+  canChat,
   suggestionsCount,
 }: SearchHeaderInputProps) {
   return (
@@ -87,6 +90,7 @@ export function SearchHeaderInput({
             ref={inputRef}
             type="search"
             value={query}
+            maxLength={MAX_SEARCH_QUERY_LENGTH}
             onChange={(e) => setQuery(e.target.value)}
             placeholder="Auto parts, accessories ya gadget likhein..."
             style={{
@@ -152,7 +156,7 @@ export function SearchHeaderInput({
               flexShrink: 0,
             }}
           >
-            <span>{suggestionsCount === 0 && !isLoading ? 'Chat' : 'Search'}</span>
+            <span>{canChat ? 'Chat' : 'Search'}</span>
           </button>
         )}
       </div>

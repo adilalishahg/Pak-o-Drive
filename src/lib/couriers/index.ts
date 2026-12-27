@@ -1,4 +1,7 @@
 import { CourierBookingRequest, CourierBookingResponse, CourierProvider } from './types';
+import { ProviderCircuit } from '../commerce/providerCircuit';
+const postexCircuit = new ProviderCircuit();
+const traxCircuit = new ProviderCircuit();
 
 /**
  * Get public tracking URL for any Pakistani courier tracking/CN number
@@ -33,10 +36,11 @@ export async function bookCourierParcel(
   const now = new Date().toISOString();
 
   // 1. PostEx Integration (if API token is present)
-  if (courier === 'PostEx' && process.env.POSTEX_API_TOKEN) {
+  if (courier === 'PostEx' && process.env.POSTEX_API_TOKEN && postexCircuit.enter()) {
     try {
       const res = await fetch('https://api.postex.pk/services/integration/api/order/v1/create-order', {
         method: 'POST',
+        signal: AbortSignal.timeout(12000),
         headers: {
           'Content-Type': 'application/json',
           'token': process.env.POSTEX_API_TOKEN,
@@ -56,6 +60,7 @@ export async function bookCourierParcel(
       });
       const data = await res.json();
       if (res.ok && String(data.statusCode) === '200' && typeof data.distr?.trackingNumber === 'string' && data.distr.trackingNumber.trim()) {
+        postexCircuit.success();
         const trackingNum = data.distr.trackingNumber;
         return {
           success: true,
@@ -66,16 +71,18 @@ export async function bookCourierParcel(
           rawResponse: data,
         };
       }
-    } catch (err) {
-      console.error('[PostEx Booking Error]:', err);
+    } catch {
+      console.error('[PostEx Booking Error] No confirmed response');
     }
+    postexCircuit.failure();
   }
 
   // 2. Trax Integration (if API key is present)
-  if (courier === 'Trax' && process.env.TRAX_API_KEY) {
+  if (courier === 'Trax' && process.env.TRAX_API_KEY && traxCircuit.enter()) {
     try {
       const res = await fetch('https://sonic.pk/api/shipment/create', {
         method: 'POST',
+        signal: AbortSignal.timeout(12000),
         headers: {
           'Content-Type': 'application/json',
           'Authorization': process.env.TRAX_API_KEY,
@@ -95,6 +102,7 @@ export async function bookCourierParcel(
       });
       const data = await res.json();
       if (res.ok && data.status === 0 && typeof data.tracking_number === 'string' && data.tracking_number.trim()) {
+        traxCircuit.success();
         const trackingNum = data.tracking_number;
         return {
           success: true,
@@ -105,9 +113,10 @@ export async function bookCourierParcel(
           rawResponse: data,
         };
       }
-    } catch (err) {
-      console.error('[Trax Booking Error]:', err);
+    } catch {
+      console.error('[Trax Booking Error] No confirmed response');
     }
+    traxCircuit.failure();
   }
 
   return {

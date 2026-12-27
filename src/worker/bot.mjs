@@ -6,6 +6,7 @@ import mongoose from 'mongoose';
 import qrcodeTerminal from 'qrcode-terminal';
 import makeWASocket, { useMultiFileAuthState, DisconnectReason, fetchLatestBaileysVersion } from '@whiskeysockets/baileys';
 import pino from 'pino';
+import { adminNotificationJid, processOrderNotification } from './order-notification-outbox.mjs';
 
 // Prevent unexpected process crashes
 process.on('uncaughtException', (err) => console.error('[Bot uncaughtException]', err));
@@ -249,6 +250,10 @@ const OrderSchema = new mongoose.Schema(
     paymentMethod: String,
     status: String,
     whatsappSent: { type: Boolean, default: false },
+    adminNotificationStatus: String,
+    adminNotificationClaim: String,
+    adminNotificationLockedAt: Date,
+    adminNotificationSentAt: Date,
     courierName: String,
     trackingNumber: String,
   },
@@ -1410,56 +1415,24 @@ function getAdminJid(socket) {
 
 function startOrderWatcher(socket) {
   if (orderWatcherInterval) clearInterval(orderWatcherInterval);
-
-  console.log('⚡ [Order Watcher] Started background polling for new web orders...');
+  const target = adminNotificationJid(process.env.ADMIN_WHATSAPP_NUMBER);
+  if (!target) {
+    console.warn('[Order Watcher] Admin notification recipient not explicitly configured; new alerts stay queued.');
+    return;
+  }
+  let busy = false;
+  console.log('[Order Watcher] Durable order notification outbox active.');
   orderWatcherInterval = setInterval(async () => {
+    if (busy || mongoose.connection.readyState !== 1) return;
+    busy = true;
     try {
-      if (mongoose.connection.readyState !== 1) return;
-
-      const unnotifiedOrders = await Order.find({
-        whatsappSent: { $ne: true },
-        status: { $ne: 'Cancelled' },
-      }).sort({ createdAt: 1 }).limit(5).lean();
-
-      if (!unnotifiedOrders || unnotifiedOrders.length === 0) return;
-
-      const adminJids = await getAllAdminJids(socket);
-      if (adminJids.length === 0) return;
-
-      for (const order of unnotifiedOrders) {
-        const shortId = order._id?.toString().slice(-8).toUpperCase() || 'NEW';
-        const total = Number(order.totalAmount || 0);
-        const itemsList = (order.items || [])
-          .map((item) => `• *${item.name}* (x${item.quantity}) — Rs. ${Number(item.price || 0).toLocaleString()}`)
-          .join('\n');
-        const customer = order.customerDetails || {};
-
-        const message =
-          `🛒 *NAYA ORDER RECEIVE HUA HAI!* 🚀\n` +
-          `━━━━━━━━━━━━━━━━━━━━━\n` +
-          `📋 *Order ID:* #${shortId}\n` +
-          `💰 *Total Amount:* Rs. ${total.toLocaleString()} (Cash On Delivery)\n` +
-          `📦 *Total Items:* ${order.items?.length || 1}\n\n` +
-          `👤 *Customer Details:*\n` +
-          `• *Name:* ${customer.name || 'Customer'}\n` +
-          `• *Phone:* ${customer.phone || 'N/A'}\n` +
-          `• *City:* ${customer.city || 'N/A'}\n` +
-          `• *Address:* ${customer.address || 'N/A'}\n\n` +
-          `🛍️ *Ordered Products:*\n` +
-          `${itemsList}\n\n` +
-          `━━━━━━━━━━━━━━━━━━━━━\n` +
-          `🕒 *Time:* ${new Date().toLocaleString('en-PK', { timeZone: 'Asia/Karachi' })}\n` +
-          `🌐 *Source:* Web Checkout\n` +
-          `👉 *Admin Orders:* ${SITE_URL}/admin/orders`;
-
-        for (const targetJid of adminJids) {
-          await socket.sendMessage(targetJid, { text: message }).catch(() => {});
-        }
-        await Order.updateOne({ _id: order._id }, { $set: { whatsappSent: true } });
-        console.log(`✅ [Order Alert] Sent order #${shortId} notification to ${adminJids.length} admin numbers`);
-      }
-    } catch (err) {
-      console.error('[Order Watcher Error]', err);
+      const outcome = await processOrderNotification(Order, text => socket.sendMessage(target, { text }),
+        { connected: () => Boolean(socket?.user?.id) && mongoose.connection.readyState === 1 });
+      if (outcome === 'needs_review') console.warn('[Order Watcher] Ambiguous send; manual review required.');
+    } catch {
+      console.error('[Order Watcher] Outbox processing failed; will check again without resending ambiguous claims.');
+    } finally {
+      busy = false;
     }
   }, 20000);
 }

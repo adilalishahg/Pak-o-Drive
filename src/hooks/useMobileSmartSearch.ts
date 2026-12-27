@@ -4,6 +4,7 @@ import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useSiteInfo } from '../components/common/SiteInfoProvider';
 import { useBackToClose } from './useBackToClose';
+import { normalizeSearchQuery } from '@/lib/searchSafety';
 
 export interface SmartSearchResultProduct {
   id: string;
@@ -29,12 +30,12 @@ export function useMobileSmartSearch() {
   });
 
   const [query, setQuery] = useState('');
-  const [debouncedQuery, setDebouncedQuery] = useState('');
   const [suggestions, setSuggestions] = useState<SmartSearchResultProduct[]>([]);
   const [categories, setCategories] = useState<string[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [isAiAssisted, setIsAiAssisted] = useState(false);
   const [hasSearched, setHasSearched] = useState(false);
+  const [searchError, setSearchError] = useState('');
 
   // Phone normalization for WhatsApp inquiry
   const rawPhone = info?.whatsapp || info?.phone || process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || '+923218827748';
@@ -43,60 +44,73 @@ export function useMobileSmartSearch() {
 
   const lastLoggedQueryRef = useRef<string>('');
 
-  // 220ms debounce on keystrokes to protect token usage and avoid network spam
+  // Cancel old suggestions immediately on input/close; only the current query
+  // may render results or record an unfulfilled search.
   useEffect(() => {
-    const timer = setTimeout(() => {
-      setDebouncedQuery(query.trim());
-    }, 220);
-    return () => clearTimeout(timer);
-  }, [query]);
-
-  // Fetch live suggestions
-  useEffect(() => {
-    if (!debouncedQuery) {
-      setSuggestions([]);
-      setCategories([]);
+    setSuggestions([]);
+    setCategories([]);
+    setIsAiAssisted(false);
+    setHasSearched(false);
+    setSearchError('');
+    const normalized = normalizeSearchQuery(query);
+    if (!isOpen || normalized === '' || (normalized !== null && normalized.length < 2)) {
       setIsLoading(false);
-      setIsAiAssisted(false);
-      setHasSearched(false);
+      return;
+    }
+    if (normalized === null) {
+      setIsLoading(false);
+      setSearchError('Please enter a shorter product search.');
       return;
     }
 
-    let isMounted = true;
+    const controller = new AbortController();
+    const signal = controller.signal;
     setIsLoading(true);
-    setHasSearched(true);
-
-    (async () => {
+    let timeout: ReturnType<typeof setTimeout> | undefined;
+    const debounce = setTimeout(async () => {
+      timeout = setTimeout(() => {
+        if (signal.aborted) return;
+        setSearchError('Search timed out. Try the shop instead.');
+        setIsLoading(false);
+        controller.abort();
+      }, 8000);
       try {
-        const res = await fetch(`/api/search/suggestions?q=${encodeURIComponent(debouncedQuery)}`);
+        const res = await fetch(`/api/search/suggestions?q=${encodeURIComponent(normalized)}`, { signal });
         const json = await res.json();
-
-        if (isMounted && json.success) {
-          setSuggestions(json.products || []);
-          setCategories(json.categories || []);
-          setIsAiAssisted(Boolean(json.isAiAssisted));
-
-          // If 0 results returned and query length >= 3, log as unfulfilled lead
-          if (json.products?.length === 0 && debouncedQuery.length >= 3 && lastLoggedQueryRef.current !== debouncedQuery) {
-            lastLoggedQueryRef.current = debouncedQuery;
-            fetch('/api/search/unfulfilled', {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ query: debouncedQuery }),
-            }).catch(() => {});
-          }
+        if (signal.aborted) return;
+        if (!res.ok || !json.success) {
+          setSearchError(res.status === 429 ? 'Too many searches. Please try again shortly.' : 'Search temporarily unavailable. Try the shop instead.');
+          return;
         }
-      } catch (err) {
-        console.error('Error fetching suggestions:', err);
+
+        setSuggestions(Array.isArray(json.products) ? json.products : []);
+        setCategories(Array.isArray(json.categories) ? json.categories : []);
+        setIsAiAssisted(Boolean(json.isAiAssisted));
+        setHasSearched(true);
+
+        if (Array.isArray(json.products) && json.products.length === 0 && normalized.length >= 3 && lastLoggedQueryRef.current !== normalized) {
+          lastLoggedQueryRef.current = normalized;
+          fetch('/api/search/unfulfilled', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ query: normalized }),
+            signal,
+          }).catch(() => {});
+        }
+      } catch {
+        if (!signal.aborted) setSearchError('Search temporarily unavailable. Try the shop instead.');
       } finally {
-        if (isMounted) setIsLoading(false);
+        clearTimeout(timeout);
+        if (!signal.aborted) setIsLoading(false);
       }
-    })();
+    }, 220);
 
     return () => {
-      isMounted = false;
+      clearTimeout(debounce);
+      clearTimeout(timeout);
+      controller.abort();
     };
-  }, [debouncedQuery]);
+  }, [isOpen, query]);
 
   // WhatsApp Pre-filled Lead Link
   const getWhatsappInquiryUrl = useCallback(
@@ -111,7 +125,7 @@ export function useMobileSmartSearch() {
   const handleSubmitSearch = useCallback(
     (e?: React.FormEvent) => {
       if (e) e.preventDefault();
-      const q = query.trim();
+      const q = normalizeSearchQuery(query);
       if (!q) return;
 
       setIsOpen(false);
@@ -138,10 +152,10 @@ export function useMobileSmartSearch() {
 
   const handleClear = useCallback(() => {
     setQuery('');
-    setDebouncedQuery('');
     setSuggestions([]);
     setCategories([]);
     setHasSearched(false);
+    setSearchError('');
   }, []);
 
   return {
@@ -154,6 +168,7 @@ export function useMobileSmartSearch() {
     isLoading,
     isAiAssisted,
     hasSearched,
+    searchError,
     getWhatsappInquiryUrl,
     handleSubmitSearch,
     handleSelectProduct,

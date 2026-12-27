@@ -7,6 +7,7 @@ import { logInteraction } from '../components/common/AnalyticsTracker';
 import { PAKISTAN_PHONE_REGEX } from '../lib/constants';
 import { CheckoutFormData } from '@/types';
 import { calculateDeliveryFee, ShippingZoneInfo } from '@/lib/shippingRates';
+import { getCheckoutAttempt, clearCheckoutAttempt, type CheckoutAttempt } from '@/lib/commerce/checkoutAttempt';
 
 export interface SavedDeliveryProfile {
   fullName: string;
@@ -55,7 +56,8 @@ export function useCheckout() {
   const [phoneSuggestedProfile, setPhoneSuggestedProfile] = useState<SavedDeliveryProfile | null>(null);
   const [isLookingUpPhone, setIsLookingUpPhone] = useState(false);
   const lastLookedUpPhoneRef = useRef<string>('');
-  const checkoutAttemptRef = useRef<{fingerprint:string;key:string}|null>(null);
+  const checkoutAttemptRef = useRef<CheckoutAttempt|null>(null);
+  const submittingRef = useRef(false);
 
   // 1. Hydrate Layer 1 on mount (Strictly in useEffect to satisfy Rule #1 SSR Hydration Guard)
   useEffect(() => {
@@ -185,15 +187,22 @@ export function useCheckout() {
 
   const handlePlaceOrder = async (e?: React.FormEvent) => {
     if (e) e.preventDefault();
+    if (submittingRef.current) return;
     setError(null);
 
     if (!validate()) return;
 
+    submittingRef.current = true;
     try {
       setLoading(true);
-      const utmSource = typeof window !== 'undefined' ? sessionStorage.getItem('utm_source') || '' : '';
-      const utmMedium = typeof window !== 'undefined' ? sessionStorage.getItem('utm_medium') || '' : '';
-      const utmCampaign = typeof window !== 'undefined' ? sessionStorage.getItem('utm_campaign') || '' : '';
+      let storage: Storage | null = null;
+      try { storage = window.sessionStorage; } catch { /* Storage may be blocked. */ }
+      const readTracking = (name: string) => {
+        try { return storage?.getItem(name) || ''; } catch { return ''; }
+      };
+      const utmSource = readTracking('utm_source');
+      const utmMedium = readTracking('utm_medium');
+      const utmCampaign = readTracking('utm_campaign');
 
       const checkoutData = {
           customerDetails: {
@@ -218,13 +227,11 @@ export function useCheckout() {
           utmMedium: utmMedium || undefined,
           utmCampaign: utmCampaign || undefined,
         };
-      const fingerprint = JSON.stringify(checkoutData);
-      if (checkoutAttemptRef.current?.fingerprint !== fingerprint) {
-        checkoutAttemptRef.current = {fingerprint,key:crypto.randomUUID()};
-      }
+      checkoutAttemptRef.current = await getCheckoutAttempt(checkoutData,checkoutAttemptRef.current,storage);
+      const attemptKey = checkoutAttemptRef.current.key;
       const res = await fetch('/api/orders', {
         method:'POST',headers:{'Content-Type':'application/json'},
-        body:JSON.stringify({...checkoutData,idempotencyKey:checkoutAttemptRef.current.key}),
+        body:JSON.stringify({...checkoutData,idempotencyKey:attemptKey}),
       });
 
       const data = await res.json();
@@ -244,12 +251,14 @@ export function useCheckout() {
       try {
         if (data.data?._id === data.orderId) sessionStorage.setItem(`pakodrive:receipt:${data.orderId}`,JSON.stringify({order:data.data,expires:Date.now()+30*60*1000}));
       } catch { /* Receipt storage unavailable, tracking remains available. */ }
-      checkoutAttemptRef.current=null;
       clearCart();
+      clearCheckoutAttempt(attemptKey,storage);
+      checkoutAttemptRef.current=null;
       router.push(`/order-confirmation/${data.orderId}`);
     } catch (err: any) {
       setError(err.message || 'Connection failed. Please try again or order via WhatsApp.');
     } finally {
+      submittingRef.current = false;
       setLoading(false);
     }
   };

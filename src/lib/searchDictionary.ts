@@ -105,7 +105,7 @@ export function expandSearchQuery(query: string): string[] {
 
   // Check synonym mappings
   rawTokens.forEach((token) => {
-    if (SYNONYM_MAP[token]) {
+    if (Object.hasOwn(SYNONYM_MAP, token)) {
       SYNONYM_MAP[token].forEach((syn) => expanded.add(syn));
     }
   });

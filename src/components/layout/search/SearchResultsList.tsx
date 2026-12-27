@@ -20,9 +20,11 @@ interface SearchResultsListProps {
   categories: string[];
   isLoading: boolean;
   hasSearched: boolean;
+  searchError: string;
   handleSelectProduct: (slugOrId: string) => void;
   handleSelectCategory: (cat: string) => void;
   handleExecuteSearch: (e?: React.FormEvent) => void;
+  handleSubmitSearch: (e?: React.FormEvent) => void;
   handleOpenLiveAgentChat: () => void;
   getWhatsappInquiryUrl: (query: string) => string;
 }
@@ -34,14 +36,22 @@ export function SearchResultsList({
   categories,
   isLoading,
   hasSearched,
+  searchError,
   handleSelectProduct,
   handleSelectCategory,
   handleExecuteSearch,
+  handleSubmitSearch,
   handleOpenLiveAgentChat,
   getWhatsappInquiryUrl,
 }: SearchResultsListProps) {
   return (
     <>
+      {searchError && query.trim() && (
+        <div role="status" style={{ background: '#fff', border: '1px solid #e2e8f0', borderRadius: 12, padding: 12, color: '#334155' }}>
+          <p>{searchError}</p>
+          <button type="button" onClick={handleSubmitSearch} className="btn btn-outline-dark">Search the shop</button>
+        </div>
+      )}
       {/* State B: MATCHING SUGGESTIONS FOUND */}
       {query.trim() && suggestions.length > 0 && (
         <div>
@@ -211,7 +221,7 @@ export function SearchResultsList({
       )}
 
       {/* State C: ZERO RESULTS FOUND — COMPACT WAREHOUSE CARD */}
-      {query.trim() && !isLoading && hasSearched && suggestions.length === 0 && (
+      {query.trim() && !isLoading && hasSearched && !searchError && suggestions.length === 0 && (
         <div style={{ maxWidth: '480px', margin: '0 auto' }}>
           <div
             style={{
@@ -248,7 +258,7 @@ export function SearchResultsList({
                 lineHeight: 1.25,
               }}
             >
-              &ldquo;{query}&rdquo; Is Not Yet Listed Online
+              &ldquo;{query}&rdquo; No quick matches found
             </h5>
 
             <p
@@ -259,7 +269,7 @@ export function SearchResultsList({
                 margin: '0 0 12px 0',
               }}
             >
-              Our Central Warehouse stocks <b>15,000+ unlisted</b> auto parts. Check real-time inventory with a live agent right now:
+              Ask our team about availability or browse the full catalog:
             </p>
 
             {/* ACTION BUTTONS */}
@@ -314,6 +324,8 @@ export function SearchResultsList({
               </a>
             </div>
 
+            <button type="button" onClick={handleSubmitSearch} className="btn btn-outline-dark w-100 mt-2">Search the full catalog</button>
+
             {/* Trust badges strip */}
             <div
               style={{
@@ -327,9 +339,9 @@ export function SearchResultsList({
                 marginTop: '10px',
               }}
             >
-              <span>⚡ 2-Min Reply</span>
+              <span>Customer support</span>
               <span>•</span>
-              <span>📦 15,000+ Warehouse Stock</span>
+              <span>Stock inquiries</span>
               <span>•</span>
               <span>🇵🇰 COD</span>
             </div>

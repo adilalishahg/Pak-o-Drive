@@ -21,6 +21,7 @@ export function MobileSearchModal({ searchState }: MobileSearchModalProps) {
     categories,
     isLoading,
     hasSearched,
+    searchError,
     getWhatsappInquiryUrl,
     handleSubmitSearch,
     handleSelectProduct,
@@ -80,7 +81,7 @@ export function MobileSearchModal({ searchState }: MobileSearchModalProps) {
     const q = query.trim();
     if (!q) return;
 
-    if (suggestions.length === 0) {
+    if (hasSearched && !isLoading && !searchError && suggestions.length === 0) {
       handleOpenLiveAgentChat();
       return;
     }
@@ -115,6 +116,7 @@ export function MobileSearchModal({ searchState }: MobileSearchModalProps) {
         handleExecuteSearch={handleExecuteSearch}
         setIsOpen={setIsOpen}
         inputRef={inputRef}
+        canChat={hasSearched && !isLoading && !searchError && suggestions.length === 0}
         suggestionsCount={suggestions.length}
       />
 
@@ -144,9 +146,11 @@ export function MobileSearchModal({ searchState }: MobileSearchModalProps) {
           categories={categories}
           isLoading={isLoading}
           hasSearched={hasSearched}
+          searchError={searchError}
           handleSelectProduct={handleSelectProduct}
           handleSelectCategory={handleSelectCategory}
           handleExecuteSearch={handleExecuteSearch}
+          handleSubmitSearch={handleSubmitSearch}
           handleOpenLiveAgentChat={handleOpenLiveAgentChat}
           getWhatsappInquiryUrl={getWhatsappInquiryUrl}
         />

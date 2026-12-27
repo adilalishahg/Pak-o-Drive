@@ -1,8 +1,10 @@
+import type { ClientSession } from 'mongoose';
 import Product from '@/models/Product';
 import type { IStockAllocation } from '@/models/Order';
 import { publicProductFilter } from '@/lib/productVisibility';
 
-export async function reserveStock(product:any, variant:any, quantity:number, allocations:IStockAllocation[], sourceType:'direct'|'bundle',offerId?:string,store: Pick<typeof Product, "findOneAndUpdate">=Product) {
+export async function reserveStock(product:any, variant:any, quantity:number, allocations:IStockAllocation[], sourceType:'direct'|'bundle',offerId?:string,store: Pick<typeof Product, "findOneAndUpdate">=Product,session?:ClientSession) {
+  if (!Number.isSafeInteger(quantity) || quantity < 1 || (variant && !variant._id)) return false;
   const stock = variant ? variant.stock : product.stock;
   if (!Number.isSafeInteger(stock)) return false;
   if (stock < 0) return true;
@@ -13,7 +15,7 @@ export async function reserveStock(product:any, variant:any, quantity:number, al
     ? {_id:productId,...publicProductFilter,variants:{$elemMatch:{_id:variantId,stock:{$gte:quantity}}}}
     : {_id:productId,...publicProductFilter,stock:{$gte:quantity}};
   const update = variantId ? {$inc:{'variants.$.stock':-quantity}} : {$inc:{stock:-quantity}};
-  const updated = await store.findOneAndUpdate(predicate,update,{new:false});
+  const updated = await store.findOneAndUpdate(predicate,update,{new:false,...(session ? {session} : {})});
   if (!updated) return false;
   allocations.push({productId,variantId,quantity,sourceType,offerId});
   return true;

@@ -9,21 +9,31 @@ import Product from '../../../models/Product';
 import Category from '../../../models/Category';
 import { getAllDescendantSlugs } from '@/lib/categoryTree';
 import { expandSearchQuery } from '@/lib/searchDictionary';
+import { normalizeSearchQuery, parseProductPagination, parseOptionalNumber } from '@/lib/searchSafety';
+import { checkSearchRateLimit } from '@/lib/searchRateLimit';
 import { generateAutoProductSeo, generateAiProductSeo } from '@/lib/productSeoGenerator';
 
 
 
 export async function GET(request: Request) {
+  const quota = checkSearchRateLimit(request, 'products');
+  if (!quota.allowed) return NextResponse.json({ success: false, error: 'Too many catalog requests. Please try again shortly.' }, { status: 429, headers: { 'Retry-After': String(quota.retryAfter), 'Cache-Control': 'no-store' } });
   try {
-    await dbConnect();
     const { searchParams } = new URL(request.url);
 
     // Parsing parameters
     const category = searchParams.get('category');
-    const search = searchParams.get('search');
-    const minPrice = searchParams.get('minPrice');
-    const maxPrice = searchParams.get('maxPrice');
-    const rating = searchParams.get('rating');
+    const search = normalizeSearchQuery(searchParams.get('search') ?? '');
+    const minPrice = parseOptionalNumber(searchParams.get('minPrice'), 0, 1_000_000_000);
+    const maxPrice = parseOptionalNumber(searchParams.get('maxPrice'), 0, 1_000_000_000);
+    const rating = parseOptionalNumber(searchParams.get('rating'), 0, 5);
+    const pagination = parseProductPagination(searchParams);
+    if (search === null || minPrice === null || maxPrice === null || rating === null || pagination === null
+      || (category !== null && normalizeSearchQuery(category) === null)
+      || (minPrice !== undefined && maxPrice !== undefined && minPrice > maxPrice)) {
+      return NextResponse.json({ success: false, error: 'Invalid catalog filters.' }, { status: 400, headers: { 'Cache-Control': 'no-store' } });
+    }
+    const { page, limit, skip } = pagination;
     const isNewArrival = searchParams.get('isNewArrival');
     const isFeatured = searchParams.get('isFeatured');
     const isTopSelling = searchParams.get('isTopSelling');
@@ -33,10 +43,11 @@ export async function GET(request: Request) {
     if (includeUnpublished && !(await isAdminAuthenticated())) {
       return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
     }
+    await dbConnect();
     const query: any = includeUnpublished ? {} : { ...publicProductFilter };
 
     if (category) {
-      const allCategories = await Category.find({}).lean();
+      const allCategories = await Category.find({}).maxTimeMS(2000).lean();
       const descendantSlugs = getAllDescendantSlugs(category, allCategories);
       const allCategorySlugs = [category, ...descendantSlugs];
       query.$or = [
@@ -47,7 +58,6 @@ export async function GET(request: Request) {
 
     if (search && search.trim()) {
       const cleanSearch = search.trim();
-      if (cleanSearch.length > 96) return NextResponse.json({ success: false }, { status: 400 });
       const literal = (v: string) => v.replace(/[.*+?^\x24{}()|[\]\\]/g, '\\$&');
       const rawWords = cleanSearch.toLowerCase().replace(/[^\w\s]/g, ' ').split(/\s+/).filter(Boolean);
 
@@ -88,14 +98,14 @@ export async function GET(request: Request) {
       }
     }
 
-    if (minPrice || maxPrice) {
+    if (minPrice !== undefined || maxPrice !== undefined) {
       query.price = {};
-      if (minPrice) query.price.$gte = parseFloat(minPrice);
-      if (maxPrice) query.price.$lte = parseFloat(maxPrice);
+      if (minPrice !== undefined) query.price.$gte = minPrice;
+      if (maxPrice !== undefined) query.price.$lte = maxPrice;
     }
 
-    if (rating) {
-      query.rating = { $gte: parseFloat(rating) };
+    if (rating !== undefined) {
+      query.rating = { $gte: rating };
     }
 
     if (isNewArrival === 'true') {
@@ -110,13 +120,6 @@ export async function GET(request: Request) {
       query.isTopSelling = true;
     }
 
-    // Pagination parameters with strict max 100 items cap to protect against RAM exhaustion
-    const limit = Math.min(100, Math.max(1, parseInt(searchParams.get('limit') || '12')));
-    const page = Math.max(1, parseInt(searchParams.get('page') || '1'));
-
-    if (!Number.isSafeInteger(page) || page > 1000000 || !Number.isFinite(limit)) {
-      return NextResponse.json({ success: false }, { status: 400 });
-    }
     const cards = searchParams.get('view') === 'cards';
     const sort = searchParams.get('sort');
     const order: Record<string, 1 | -1> = { createdAt: -1, _id: -1 };
@@ -126,14 +129,14 @@ export async function GET(request: Request) {
       order[sort === 'rating-desc' ? 'rating' : 'price'] = sort === 'price-asc' ? 1 : -1;
       order._id = 1;
     }
-    const skip = (page - 1) * limit;
 
     let [totalProducts, products] = await Promise.all([
-      Product.countDocuments(query),
+      Product.countDocuments(query).maxTimeMS(2500),
       Product.find(query, cards ? shopProjection : undefined)
         .sort(order)
         .skip(skip)
         .limit(limit)
+        .maxTimeMS(2500)
         .lean(),
     ]);
 
@@ -163,7 +166,7 @@ export async function GET(request: Request) {
     }, {
 
       headers: {
-        'Cache-Control': includeUnpublished ? 'private, no-store' : 'public, s-maxage=120, stale-while-revalidate=300'
+        'Cache-Control': includeUnpublished || search ? 'private, no-store' : 'public, s-maxage=120, stale-while-revalidate=300'
       }
     });
   } catch (error: any) {

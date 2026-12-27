@@ -14,7 +14,7 @@ const rateLimitStore = new Map<string, RateLimitRecord>();
 
 // Periodic garbage collection every 5 minutes to prevent memory leaks
 if (typeof setInterval !== 'undefined') {
-  setInterval(() => {
+  const cleanupTimer = setInterval(() => {
     const now = Date.now();
     for (const [key, record] of rateLimitStore.entries()) {
       if (now > record.resetAt) {
@@ -22,6 +22,8 @@ if (typeof setInterval !== 'undefined') {
       }
     }
   }, 5 * 60 * 1000);
+  // A housekeeping timer must not keep short-lived jobs or test workers alive.
+  cleanupTimer.unref?.();
 }
 
 export interface RateLimitOptions {
