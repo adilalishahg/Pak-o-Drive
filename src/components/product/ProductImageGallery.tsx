@@ -21,6 +21,7 @@ export const ProductImageGallery: React.FC<ProductImageGalleryProps> = ({
   image,
   images,
   name,
+  imageAltByUrl = {},
   video,
   showVideoOnFront,
 }) => {
@@ -77,9 +78,10 @@ export const ProductImageGallery: React.FC<ProductImageGalleryProps> = ({
           userSelect: 'none',
         }}
       >
-        {/* Active Media Rendering — Multi-Layer Preloaded Stack for 0ms Swap */}
+        {/* Only the selected image requests a full-size resource. Gallery thumbnails stay available. */}
         {mediaItems.map((item, idx) => {
           const isItemActive = activeItem.url === item.url;
+          if (!isItemActive) return null;
           if (item.type === 'video') {
             return isItemActive ? (
               <video
@@ -118,12 +120,12 @@ export const ProductImageGallery: React.FC<ProductImageGalleryProps> = ({
             >
               <OptimizedImage
                 src={item.url}
-                alt={`${name} - View ${idx + 1}`}
+                alt={imageAltByUrl[item.url] || `${name} - View ${idx + 1}`}
                 fill
                 sizes="(max-width: 768px) 100vw, 50vw"
                 priority={idx === 0}
-                loading={idx === 0 ? 'eager' : 'lazy'}
-                fetchPriority={idx === 0 ? 'high' : 'low'}
+                loading="eager"
+                fetchPriority="high"
                 style={{
                   objectFit: 'contain',
                   padding: '12px',
@@ -230,7 +232,7 @@ export const ProductImageGallery: React.FC<ProductImageGalleryProps> = ({
                 ) : (
                   <OptimizedImage
                     src={thumbnailErrors[idx] ? '/img/product-placeholder.png' : item.url}
-                    alt={`${name} thumbnail ${idx + 1}`}
+                    alt={imageAltByUrl[item.url] || `${name} thumbnail ${idx + 1}`}
                     fill
                     sizes="60px"
                     loading="eager"
@@ -250,6 +252,7 @@ export const ProductImageGallery: React.FC<ProductImageGalleryProps> = ({
           isOpen={isLightboxOpen}
           onClose={closeLightbox}
           name={name}
+          imageAltByUrl={imageAltByUrl}
           mediaItems={mediaItems}
           currentIndex={lightboxIndex}
           isZoomed={isLightboxZoomed}

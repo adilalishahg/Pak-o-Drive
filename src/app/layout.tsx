@@ -20,8 +20,8 @@ export const viewport: Viewport = {
 
 const inter = localFont({
   src: [
-    { path: '../lib/fonts/Inter-Regular.ttf', weight: '300 500', style: 'normal' },
-    { path: '../lib/fonts/Inter-Bold.ttf', weight: '600 800', style: 'normal' },
+    { path: '../lib/fonts/Inter-Regular.woff2', weight: '300 500', style: 'normal' },
+    { path: '../lib/fonts/Inter-Bold.woff2', weight: '600 800', style: 'normal' },
   ],
   display: 'swap',
   variable: '--font-inter',

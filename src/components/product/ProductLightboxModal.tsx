@@ -8,6 +8,7 @@ export interface ProductLightboxModalProps {
   isOpen: boolean;
   onClose: () => void;
   name: string;
+  imageAltByUrl?: Record<string, string>;
   mediaItems: GalleryMediaItem[];
   currentIndex: number;
   isZoomed: boolean;
@@ -23,6 +24,7 @@ export const ProductLightboxModal: React.FC<ProductLightboxModalProps> = ({
   isOpen,
   onClose,
   name,
+  imageAltByUrl = {},
   mediaItems,
   currentIndex,
   isZoomed,
@@ -191,7 +193,7 @@ export const ProductLightboxModal: React.FC<ProductLightboxModalProps> = ({
           ) : (
             <OptimizedImage
               src={currentItem.url}
-              alt={name}
+              alt={imageAltByUrl[currentItem.url] || name}
               fill
               sizes="100vw"
               style={{
@@ -284,7 +286,7 @@ export const ProductLightboxModal: React.FC<ProductLightboxModalProps> = ({
                 >
                   <OptimizedImage
                     src={item.url}
-                    alt={`${name} thumb ${idx + 1}`}
+                    alt={imageAltByUrl[item.url] || `${name} thumb ${idx + 1}`}
                     fill
                     sizes="48px"
                     style={{ objectFit: 'contain' }}

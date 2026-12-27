@@ -143,8 +143,10 @@ export const HomeCleanCategoryStrip: React.FC<HomeCleanCategoryStripProps> = ({
   const resumeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const stepForward = useCallback(() => {
-    if (!scrollRef.current || isInteractingRef.current) return;
+    if (!scrollRef.current || isInteractingRef.current || document.hidden) return;
     const el = scrollRef.current;
+    const rect = el.getBoundingClientRect();
+    if (rect.bottom <= 0 || rect.top >= window.innerHeight) return;
     const firstCard = el.firstElementChild as HTMLElement | null;
     const cardStep = firstCard ? firstCard.offsetWidth + 14 : 219;
     const maxScroll = el.scrollWidth - el.clientWidth;
@@ -174,7 +176,7 @@ export const HomeCleanCategoryStrip: React.FC<HomeCleanCategoryStripProps> = ({
     if (categoryCards.length <= 1 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     autoPlayTimerRef.current = setInterval(() => {
       stepForward();
-    }, 5000);
+    }, 8000);
   }, [categoryCards.length, stepForward, stopAutoPlay]);
 
   const scheduleResume = useCallback((delayMs = 2000) => {

@@ -211,12 +211,10 @@ export const getCachedHomeProducts = unstable_cache(
 export const getShopStart = unstable_cache(async () => {
   await dbConnect();
   const filter = { status: { $nin: ['draft', 'archived'] } };
-  const [items, total] = await Promise.all([
-    Product.find(filter).select(shopProjection).sort({ createdAt: -1, _id: -1 }).limit(24).lean(),
-    Product.countDocuments(filter),
-  ]);
-  return { items: JSON.parse(JSON.stringify(items)), total };
-}, ['shop-first-v3'], { revalidate: 120, tags: ['products'] });
+  const result = await Product.find(filter).select(shopProjection).sort({ createdAt: -1, _id: -1 }).limit(25).lean();
+  const total = result.length <= 24 ? result.length : await Product.countDocuments(filter);
+  return { items: JSON.parse(JSON.stringify(result.slice(0, 24))), total };
+}, ['shop-first-v4'], { revalidate: 120, tags: ['products'] });
 
 export const shopProjection = 'name price originalPrice category subcategory image imageAlts rating reviewsCount isFeatured isTopSelling isNewArrival stock slug heroText createdAt variants';
 

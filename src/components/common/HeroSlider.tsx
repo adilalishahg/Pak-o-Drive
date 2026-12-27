@@ -163,8 +163,7 @@ function ClassicHeroSlider({
                 alignItems: 'baseline',
                 gap: '8px',
                 background: 'rgba(255, 255, 255, 0.95)',
-                backdropFilter: 'blur(8px)',
-                WebkitBackdropFilter: 'blur(8px)',
+                /* Opaque price chip needs no backdrop compositing. */
                 padding: '4px 14px',
                 borderRadius: '20px',
                 border: '1px solid rgba(0,0,0,0.06)',
@@ -175,7 +174,7 @@ function ClassicHeroSlider({
                 <del
                   style={{
                     fontSize: '0.8rem',
-                    color: '#94a3b8',
+                    color: '#64748b',
                     fontWeight: 600,
                     textDecoration: 'line-through',
                   }}
@@ -237,7 +236,8 @@ function ClassicHeroSlider({
                 position: 'relative',
                 width: '100%',
                 aspectRatio: '1 / 1',
-                filter: 'drop-shadow(0 14px 24px rgba(0,0,0,0.1))',
+                // Avoid compositing the LCP image through a CSS filter.
+                boxShadow: '0 8px 20px rgba(15,23,42,0.06)',
               }}
             >
               <OptimizedImage

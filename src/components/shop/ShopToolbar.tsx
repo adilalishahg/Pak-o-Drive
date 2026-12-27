@@ -88,7 +88,7 @@ export function ShopToolbar({
                   window.history.replaceState({}, '', url.toString());
                 }
               }}
-              style={{ background: 'none', border: 'none', padding: '0 8px', cursor: 'pointer', color: '#94a3b8', fontSize: '12px' }}
+              style={{ background: 'none', border: 'none', padding: '0 8px', cursor: 'pointer', color: '#475569', fontSize: '12px' }}
               title="Clear search"
             >
               <i className="fas fa-times" />

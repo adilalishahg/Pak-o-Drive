@@ -327,14 +327,16 @@ body.overflow-hidden header.sticky,
 }
 
 .product-card-anim {
-  animation: productCardEntry 0.38s cubic-bezier(0.16, 1, 0.3, 1) both;
+  /* Product cards must be visible immediately; hover interactions remain. */
+  opacity: 1;
+  transform: none;
 }
 
 .product-card-container {
   transition: transform 0.28s cubic-bezier(0.2, 0.8, 0.2, 1),
     box-shadow 0.28s cubic-bezier(0.2, 0.8, 0.2, 1),
     border-color 0.28s ease !important;
-  will-change: transform, box-shadow;
+  /* Only promote on actual hover, not every rendered product card. */
 }
 
 .product-card-container:hover {
@@ -1319,7 +1321,7 @@ input[type="date"]::-webkit-calendar-picker-indicator:hover {
 /* 2. 🎴 Card Elevation on Hover */
 .card-hover-lift {
   transition: transform 0.3s cubic-bezier(0.34, 1.56, 0.64, 1), box-shadow 0.3s cubic-bezier(0.4, 0, 0.2, 1);
-  will-change: transform, box-shadow;
+  /* Only promote on actual hover, not every rendered product card. */
 }
 
 .card-hover-lift:hover {

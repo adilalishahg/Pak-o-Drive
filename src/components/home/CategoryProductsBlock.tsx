@@ -175,7 +175,7 @@ export function CategoryProductsBlock({
                     className="product-card-anim"
                     style={{ animationDelay: `${Math.min(idx * 0.03, 0.3)}s` }}
                   >
-                    <ProductCardAuto product={prod} priority={secIdx === 0 && idx < 2} />
+                    <ProductCardAuto product={prod} />
                   </div>
                 ))}
               </div>

@@ -34,10 +34,12 @@ export function HomeOfferBanners({ offers }: HomeOfferBannersProps) {
                     <span className="badge bg-danger rounded-pill px-2.5 py-1 mb-2 fw-bold" style={{ fontSize: '0.72rem' }}>
                       {o.disc.includes('Off') ? o.disc : `${o.disc}% OFF`}
                     </span>
-                    <h5 className="fw-bold text-dark mb-1" style={{ fontSize: '1.05rem' }}>{o.title}</h5>
+                    <h2 className="fw-bold text-dark mb-1" style={{ fontSize: '1.05rem' }}>{o.title}</h2>
                     <p className="text-muted small mb-3" style={{ fontSize: '0.78rem' }}>{o.sub}</p>
                     <Link
                       href={o.link}
+                      aria-label={`Shop ${o.title}`}
+                      prefetch={false}
                       className="btn btn-sm btn-dark rounded-pill px-3.5 py-1.5 fw-semibold text-decoration-none shadow-sm"
                       style={{ fontSize: '0.8rem' }}
                     >

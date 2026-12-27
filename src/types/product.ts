@@ -89,6 +89,7 @@ export interface ProductImageGalleryProps {
   image: string;
   images: string[];
   name: string;
+  imageAltByUrl?: Record<string, string>;
   video?: string;
   showVideoOnFront?: boolean;
 }

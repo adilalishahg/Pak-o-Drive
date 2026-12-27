@@ -30,6 +30,7 @@ export function SmooothyHeroSlider({
   const [activeIndex, setActiveIndex] = useState(0);
 
   const isLoopable = slides.length > 1;
+  const slideSignature = slides.map(slide => `${slide.title}|${slide.btnLink}|${slide.productImage}`).join(';;');
   const displaySlides = isLoopable
     ? [slides[slides.length - 1], ...slides, slides[0]]
     : slides;
@@ -56,12 +57,13 @@ export function SmooothyHeroSlider({
     });
 
     engineRef.current = smooothyInstance;
+    setActiveIndex(0);
 
     return () => {
       smooothyInstance.destroy();
       engineRef.current = null;
     };
-  }, [slides, autoPlayMs, autoPlayEnabled, isLoopable]);
+  }, [slideSignature, slides.length, autoPlayMs, autoPlayEnabled, isLoopable]);
 
   const lastClickRef = useRef<number>(0);
 
@@ -211,8 +213,7 @@ export function SmooothyHeroSlider({
                       alignItems: 'baseline',
                       gap: '8px',
                       background: 'rgba(255, 255, 255, 0.95)',
-                      backdropFilter: 'blur(8px)',
-                      WebkitBackdropFilter: 'blur(8px)',
+                      /* Opaque price chip needs no backdrop compositing. */
                       padding: '4px 14px',
                       borderRadius: '20px',
                       border: '1px solid rgba(0,0,0,0.06)',
@@ -223,7 +224,7 @@ export function SmooothyHeroSlider({
                       <del
                         style={{
                           fontSize: '0.8rem',
-                          color: '#94a3b8',
+                          color: '#64748b',
                           fontWeight: 600,
                           textDecoration: 'line-through',
                         }}
@@ -285,7 +286,8 @@ export function SmooothyHeroSlider({
                       position: 'relative',
                       width: '100%',
                       aspectRatio: '1 / 1',
-                      filter: 'drop-shadow(0 14px 24px rgba(0,0,0,0.1))',
+                      // Avoid compositing the LCP image through a CSS filter.
+                      boxShadow: '0 8px 20px rgba(15,23,42,0.06)',
                     }}
                   >
                     <OptimizedImage

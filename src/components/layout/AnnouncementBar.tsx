@@ -70,20 +70,6 @@ export const AnnouncementBar: React.FC = () => {
         {/* Right: Dynamic WhatsApp Helpline with Live Animation */}
         <div style={{ display: 'flex', alignItems: 'center', flexShrink: 0 }}>
           <style dangerouslySetInnerHTML={{ __html: `
-            @keyframes whatsappPulseGlow {
-              0% {
-                box-shadow: 0 0 0 0 rgba(37, 211, 102, 0.65);
-                border-color: rgba(37, 211, 102, 0.4);
-              }
-              50% {
-                box-shadow: 0 0 10px 2px rgba(37, 211, 102, 0.35);
-                border-color: rgba(37, 211, 102, 0.85);
-              }
-              100% {
-                box-shadow: 0 0 0 0 rgba(37, 211, 102, 0.65);
-                border-color: rgba(37, 211, 102, 0.4);
-              }
-            }
             @keyframes whatsappIconWiggle {
               0%, 70%, 100% { transform: rotate(0deg) scale(1); }
               75% { transform: rotate(-14deg) scale(1.2); }
@@ -94,8 +80,11 @@ export const AnnouncementBar: React.FC = () => {
             }
             @keyframes liveRadarDot {
               0% { transform: scale(0.9); opacity: 0.7; }
-              50% { transform: scale(1.4); opacity: 1; box-shadow: 0 0 8px #25D366; }
+              50% { transform: scale(1.4); opacity: 1; }
               100% { transform: scale(0.9); opacity: 0.7; }
+            }
+            @media (prefers-reduced-motion: reduce) {
+              .whatsapp-announcement-pill, .whatsapp-announcement-pill * { animation: none !important; transition: none !important; }
             }
             .whatsapp-announcement-pill:hover {
               background: rgba(37, 211, 102, 0.28) !important;
@@ -119,8 +108,8 @@ export const AnnouncementBar: React.FC = () => {
               padding: '3px 9px',
               borderRadius: '20px',
               border: '1px solid rgba(37, 211, 102, 0.5)',
-              animation: 'whatsappPulseGlow 2.4s infinite ease-in-out',
-              transition: 'all 0.2s ease',
+              boxShadow: '0 0 7px rgba(37,211,102,0.25)',
+              transition: 'transform 0.2s ease',
               lineHeight: 1.3,
             }}
             title="Chat on WhatsApp Helpline"

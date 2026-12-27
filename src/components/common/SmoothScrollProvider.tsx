@@ -2,7 +2,7 @@
 
 import React, { createContext, useContext, useEffect, useRef, useState, useCallback } from 'react';
 import { usePathname } from 'next/navigation';
-import Lenis from 'lenis';
+import type Lenis from 'lenis';
 
 interface SmoothScrollContextType {
   lenis: Lenis | null;
@@ -28,6 +28,7 @@ export const useSmoothScroll = () => useContext(SmoothScrollContext);
 
 export function SmoothScrollProvider({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
+  const previousPathnameRef = useRef(pathname);
   const lenisRef = useRef<Lenis | null>(null);
   const progressBarRef = useRef<HTMLDivElement | null>(null);
   const [scrollDirection, setScrollDirection] = useState<'up' | 'down' | null>(null);
@@ -72,7 +73,12 @@ export function SmoothScrollProvider({ children }: { children: React.ReactNode }
       return () => window.removeEventListener('scroll', handleNativeScroll);
     }
 
-    const lenis = new Lenis({
+    let disposed = false;
+    let cleanupDesktop: (() => void) | undefined;
+    // Mobile/native scrolling does not download the desktop-only runtime.
+    void import('lenis').then(({ default: Lenis }) => {
+      if (disposed) return;
+      const lenis = new Lenis({
       duration: 1.2,
       easing: (t: number) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
       orientation: 'vertical',
@@ -214,7 +220,7 @@ export function SmoothScrollProvider({ children }: { children: React.ReactNode }
 
     document.addEventListener('click', handleInternalLinkClick, { capture: true });
 
-    return () => {
+    cleanupDesktop = () => {
       cancelAnimationFrame(rafId);
       document.removeEventListener('click', handleAnchorClick);
       if (momentumHaltTimer) clearTimeout(momentumHaltTimer);
@@ -223,6 +229,8 @@ export function SmoothScrollProvider({ children }: { children: React.ReactNode }
       lenis.destroy();
       lenisRef.current = null;
     };
+    }).catch((error) => console.warn('Desktop smooth scroll unavailable; using native scrolling', error));
+    return () => { disposed = true; cleanupDesktop?.(); };
   }, []);
 
   // Force native browser history scroll restoration to manual to prevent bottom jumping
@@ -238,6 +246,11 @@ export function SmoothScrollProvider({ children }: { children: React.ReactNode }
 
   useIsomorphicLayoutEffect(() => {
     if (typeof window === 'undefined') return;
+    // Do not call scroll APIs at first paint or for unchanged pathname. A
+    // synthetic scroll before content paints can end LCP collection early.
+    if (previousPathnameRef.current === pathname) return;
+    previousPathnameRef.current = pathname;
+    if (window.location.hash) return;
 
     // 1. Instant window & DOM reset before browser paints the frame
     window.scrollTo({ top: 0, left: 0, behavior: 'instant' });

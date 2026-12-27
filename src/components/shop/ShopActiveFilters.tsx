@@ -25,7 +25,7 @@ export function ShopActiveFilters({
 }: ShopActiveFiltersProps) {
   return (
     <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '14px', alignItems: 'center' }}>
-      <span style={{ fontSize: '0.72rem', color: '#94a3b8', fontWeight: 600 }}>Active:</span>
+      <span style={{ fontSize: '0.72rem', color: '#475569', fontWeight: 600 }}>Active:</span>
       {selectedCategory && (
         <span style={{
           display: 'inline-flex', alignItems: 'center', gap: '5px',
@@ -87,7 +87,7 @@ export function ShopActiveFilters({
         }}
         style={{
           background: 'none', border: 'none', cursor: 'pointer',
-          fontSize: '0.72rem', color: '#94a3b8', fontWeight: 600, padding: '0 4px'
+          fontSize: '0.72rem', color: '#475569', fontWeight: 600, padding: '0 4px'
         }}
       >
         Clear all

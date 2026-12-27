@@ -33,9 +33,6 @@ export const StockUrgencyBanner: React.FC<StockUrgencyBannerProps> = ({ stock })
     );
   }
 
-  // Calculate percentage of remaining stock out of a nominal batch of 15
-  const stockPct = Math.min(100, Math.max(15, Math.round((stock / 15) * 100)));
-
   return (
     <div
       className="p-2.5 rounded-3 mb-3 border transition-all"
@@ -49,25 +46,16 @@ export const StockUrgencyBanner: React.FC<StockUrgencyBannerProps> = ({ stock })
         <div className="d-flex align-items-center gap-1.5">
           <span style={{ fontSize: '13px' }}>🔥</span>
           <span className="fw-bold" style={{ fontSize: '0.78rem', color: '#c2410c' }}>
-            Hurry! Only <span className="text-danger fw-bolder">{stock} units</span> left in stock!
+            Only <span className="text-danger fw-bolder">{stock} {stock === 1 ? 'unit' : 'units'}</span> left in stock.
           </span>
         </div>
         <span className="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25" style={{ fontSize: '0.64rem' }}>
-          High Demand
+          Low Stock
         </span>
       </div>
 
-      {/* Stock scarcity bar */}
-      <div className="progress rounded-pill overflow-hidden" style={{ height: '6px', background: '#ffedd5' }}>
-        <div
-          className="progress-bar progress-bar-striped progress-bar-animated bg-danger"
-          style={{ width: `${stockPct}%`, transition: 'width 0.4s ease' }}
-        />
-      </div>
-
-      <div className="mt-1.5 d-flex align-items-center justify-content-between text-muted" style={{ fontSize: '0.68rem' }}>
-        <span>⚡ 14 people are viewing this product right now</span>
-        <span className="fw-semibold text-secondary">Selling Fast</span>
+      <div className="mt-1.5 text-muted" style={{ fontSize: '0.73rem' }}>
+        Check availability before ordering.
       </div>
     </div>
   );

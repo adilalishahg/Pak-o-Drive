@@ -217,7 +217,7 @@ export const HomeModernLayout: React.FC<HomeModernLayoutProps> = ({
                     className="product-card-anim"
                     style={{ animationDelay: `${Math.min(idx * 0.04, 0.4)}s` }}
                   >
-                    <ProductCardAuto product={prod} priority={idx < 4} />
+                    <ProductCardAuto product={prod} />
                   </div>
                 ))}
               </div>

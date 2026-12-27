@@ -133,7 +133,7 @@ function ShopContent({ initialProducts, initialTotal }: ShopClientProps & { init
             }}>
               <i className="fas fa-search" style={{ fontSize: '2.5rem', color: '#cbd5e1', marginBottom: '16px', display: 'block' }} />
               <h5 style={{ fontWeight: 700, color: '#1e293b', marginBottom: '8px' }}>No products found</h5>
-              <p style={{ color: '#94a3b8', fontSize: '0.88rem', marginBottom: '20px' }}>
+              <p style={{ color: '#475569', fontSize: '0.88rem', marginBottom: '20px' }}>
                 Try adjusting your filters or search terms.
               </p>
               <button onClick={handleReset} className="btn-gradient"

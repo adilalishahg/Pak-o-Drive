@@ -94,3 +94,44 @@ test('hero renders with a stable initial track and accessible dot controls', asy
   const engine = readFileSync('src/lib/smooothy.ts', 'utf8');
   assert.match(engine, /relativeX === 0 \? 'none'/);
 });
+
+
+test('gallery alt text follows image URL rather than repeating cover caption', async () => {
+  const { buildGalleryImageAltMap } = await import('../src/lib/galleryImageAlts.ts');
+  const alts = buildGalleryImageAltMap('/cover.webp', ['/side.webp', '/cover.webp', '/back.webp'], ['Cover', 'Side', 'Duplicate', 'Back']);
+  assert.deepEqual(alts, { '/cover.webp': 'Cover', '/side.webp': 'Side', '/back.webp': 'Back' });
+  assert.deepEqual(buildGalleryImageAltMap('/cover.webp', ['/side.webp'], ['  ', 'Side']), { '/side.webp': 'Side' });
+});
+
+test('gallery requests full-sized image only for selected media and never preloads raw URLs', async () => {
+  const { readFileSync } = await import('node:fs');
+  const hook = readFileSync('src/hooks/useProductImageGallery.ts', 'utf8');
+  assert.doesNotMatch(hook, /new window\.Image/);
+  const gallery = readFileSync('src/components/product/ProductImageGallery.tsx','utf8');
+  assert.match(gallery, /if \(!isItemActive\) return null/);
+  assert.match(gallery, /imageAltByUrl\[item\.url\]/);
+  assert.match(gallery, /sizes="60px"/);
+});
+
+test('initial paint avoids native scroll reset, raw desktop Lenis bundle and entry animations', async () => {
+  const { readFileSync } = await import('node:fs');
+  const scroll = readFileSync('src/components/common/SmoothScrollProvider.tsx','utf8');
+  assert.ok(scroll.indexOf('if (previousPathnameRef.current === pathname) return;') < scroll.indexOf('window.scrollTo({ top: 0'));
+  assert.match(scroll, /void import\('lenis'\)/);
+  const css=readFileSync('src/app/globals.css','utf8');
+  assert.match(css, /\.product-card-anim \{[^}]*opacity: 1;[^}]*transform: none;/s);
+  const home=readFileSync('src/components/home/CategoryProductsBlock.tsx','utf8');
+  assert.doesNotMatch(home, /priority=\{secIdx/);
+});
+
+test('storefront fonts are WOFF2, and stock message uses actual count without fabricated viewers', async () => {
+  const { readFileSync } = await import('node:fs');
+  for (const weight of ['Regular','Bold']) {
+    const file = readFileSync(`src/lib/fonts/Inter-${weight}.woff2`);
+    assert.equal(file.subarray(0,4).toString(), 'wOF2');
+    assert.ok(file.length < readFileSync(`src/lib/fonts/Inter-${weight}.ttf`).length);
+  }
+  const stock = readFileSync('src/components/product/StockUrgencyBanner.tsx','utf8');
+  assert.doesNotMatch(stock, /14 people|High Demand|Selling Fast/);
+  assert.match(stock, /stock === 1/);
+});

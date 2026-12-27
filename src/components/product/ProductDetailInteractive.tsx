@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { OptimizedImage } from '../common/OptimizedImage';
 import { ProductImageGallery } from './ProductImageGallery';
+import { buildGalleryImageAltMap } from '@/lib/galleryImageAlts';
 import { ProductActions } from './ProductActions';
 import { ProductViewLogger } from '../common/ProductViewLogger';
 import { MarkdownRenderer } from '../common/MarkdownRenderer';
@@ -48,11 +49,8 @@ export const ProductDetailInteractive: React.FC<ProductDetailInteractiveProps> =
           <ProductImageGallery
             image={currentImage}
             images={product.images || []}
-            name={
-              selectedVariant
-                ? `${product.name} - ${selectedVariant.name}`
-                : (product.imageAlts?.[0]?.trim() || product.name)
-            }
+            name={selectedVariant ? `${product.name} - ${selectedVariant.name}` : product.name}
+            imageAltByUrl={buildGalleryImageAltMap(product.image, product.images, product.imageAlts)}
             video={product.video}
             showVideoOnFront={product.showVideoOnFront}
           />
