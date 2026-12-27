@@ -1,13 +1,13 @@
 'use client';
 
 import React from 'react';
-import Link from 'next/link';
 import { ProductActionsProps } from '@/types/product';
 import { useProductActions } from '@/hooks/useProductActions';
 import { ShimmerButton } from '../ui/ShimmerButton';
 
 export const ProductActions: React.FC<ProductActionsProps> = ({ product, selectedVariant }) => {
   const {
+    actionsRef,
     quantity,
     added,
     showSticky,
@@ -71,47 +71,13 @@ export const ProductActions: React.FC<ProductActionsProps> = ({ product, selecte
           </div>
         </div>
 
-        {stockLimit <= 5 && stockLimit > 0 ? (
-          <div style={{
-            background: '#fef2f2', border: '1px solid #fecaca', color: '#dc2626',
-            fontSize: '0.74rem', fontWeight: 700, padding: '4px 10px', borderRadius: '20px',
-            display: 'flex', alignItems: 'center', gap: '5px',
-          }}>
-            <i className="fas fa-fire text-danger" />
-            <span>Only {stockLimit} items left in stock!</span>
-          </div>
-        ) : (
-          <div style={{
-            background: '#f0fdf4', border: '1px solid #bbf7d0', color: '#166534',
-            fontSize: '0.72rem', fontWeight: 700, padding: '4px 10px', borderRadius: '20px',
-            display: 'flex', alignItems: 'center', gap: '5px',
-          }}>
-            <i className="fas fa-check-circle" />
-            <span>Ready for Immediate Dispatch</span>
-          </div>
-        )}
-      </div>
-
-      {/* Live Social Viewing Urgency */}
-      <div style={{
-        display: 'flex',
-        alignItems: 'center',
-        gap: '8px',
-        fontSize: '0.76rem',
-        color: '#334155',
-        fontWeight: 600,
-        marginBottom: '14px',
-        padding: '7px 12px',
-        background: '#f8fafc',
-        borderRadius: '8px',
-        border: '1px solid #e2e8f0',
-      }}>
-        <span className="live-pulse-dot" />
-        <span>Check stock and variant options before placing your order.</span>
+        {!outOfStock && <span className="text-xs text-emerald-700 font-semibold">
+          {stockLimit > 0 && stockLimit <= 5 ? `Only ${stockLimit} left` : 'In stock'}
+        </span>}
       </div>
 
       {/* Main Action Buttons */}
-      <div style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
+      <div ref={actionsRef} style={{ display: 'flex', flexDirection: 'column', gap: '8px' }}>
         {/* Row 1: Dual Primary Actions (Add to Cart + Buy Now) */}
         <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
           {/* 1. Add to Cart Button */}
@@ -234,115 +200,22 @@ export const ProductActions: React.FC<ProductActionsProps> = ({ product, selecte
         </div>
       </div>
 
-      {/* ── Mobile Sticky Bottom Bar ── */}
-      <div
-        className="d-md-none"
-        style={{
-          position: 'fixed',
-          bottom: 0,
-          left: 0,
-          right: 0,
-          zIndex: 1040,
-          background: 'rgba(255, 255, 255, 0.98)',
-          backdropFilter: 'blur(12px)',
-          WebkitBackdropFilter: 'blur(12px)',
-          borderTop: '1px solid #e2e8f0',
-          padding: '8px 12px calc(8px + env(safe-area-inset-bottom, 0px))',
-          boxShadow: '0 -4px 20px rgba(0,0,0,0.1)',
-          display: showSticky ? 'flex' : 'none',
-          alignItems: 'center',
-          gap: '8px',
-          transition: 'all 0.25s ease',
-        }}
-      >
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px', flex: '0 0 auto' }}>
-          <div
-            style={{
-              width: '36px',
-              height: '36px',
-              borderRadius: '6px',
-              overflow: 'hidden',
-              flexShrink: 0,
-              background: '#f8fafc',
-              border: '1px solid #e2e8f0',
-            }}
-          >
-            <img
-              src={selectedVariant?.image || product.image}
-              alt={product.name}
-              style={{ width: '100%', height: '100%', objectFit: 'contain' }}
-            />
+      <button type="button" className="pd-inline-product-help mt-2 text-xs text-blue-700 underline"
+        onClick={() => window.dispatchEvent(new Event('pakodrive:open-product-chat'))}>Need help? Chat with us</button>
+      {showSticky && (
+        <div className="pd-mobile-buy-bar" aria-label="Quick purchase">
+          <div className="min-w-0 shrink-0">
+            <span className="block text-[10px] text-slate-600 font-semibold">Total</span>
+            <span className="block text-sm font-extrabold text-orange-700 whitespace-nowrap">Rs. {(finalPrice * quantity).toLocaleString()}</span>
           </div>
-          <div style={{ minWidth: '65px' }}>
-            <span style={{ fontSize: '0.6rem', color: '#64748b', display: 'block', fontWeight: 600 }}>Total</span>
-            <span style={{ fontSize: '0.94rem', fontWeight: 900, color: 'var(--pd-primary, #ea580c)', lineHeight: 'normal', display: 'inline-block', padding: '2px 0' }}>
-              Rs. {finalPrice.toLocaleString()}
-            </span>
-          </div>
-        </div>
-
-        <div style={{ display: 'flex', gap: '6px', flex: 1 }}>
-          <button
-            type="button"
-            onClick={handleWhatsApp}
-            style={{
-              background: '#25D366',
-              color: '#fff',
-              border: 'none',
-              borderRadius: '8px',
-              width: '40px',
-              height: '38px',
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              flexShrink: 0,
-            }}
-            aria-label="Order on WhatsApp"
-          >
-            <i className="fab fa-whatsapp" style={{ fontSize: '1.2rem' }} />
+          <button type="button" className="pd-mobile-cart-btn" onClick={handleAdd} disabled={outOfStock || added}>
+            {added ? 'Added!' : 'Add to cart'}
           </button>
-
-          <button
-            type="button"
-            onClick={handleAdd}
-            disabled={outOfStock || added}
-            style={{
-              background: '#fff',
-              color: '#0f172a',
-              border: '1.5px solid #0f172a',
-              borderRadius: '8px',
-              padding: '8px 10px',
-              fontSize: '0.78rem',
-              fontWeight: 700,
-              display: 'flex',
-              alignItems: 'center',
-              justifyContent: 'center',
-              gap: '4px',
-              flex: 1,
-            }}
-          >
-            <i className={`fas ${added ? 'fa-check' : 'fa-shopping-bag'}`} style={{ fontSize: '10px' }} />
-            <span>{added ? 'Added!' : 'Add'}</span>
+          <button type="button" className="pd-mobile-buy-btn" onClick={handleBuyNow} disabled={outOfStock}>
+            {outOfStock ? 'Out of stock' : 'Buy now'}
           </button>
-
-          <ShimmerButton
-            type="button"
-            onClick={handleBuyNow}
-            disabled={outOfStock}
-            variant="primary"
-            borderRadius="8px"
-            style={{
-              padding: '8px 10px',
-              fontSize: '0.78rem',
-              fontWeight: 800,
-              flex: 1.2,
-            }}
-            icon={<i className="fas fa-bolt" style={{ fontSize: '10px' }} />}
-          >
-            {outOfStock ? 'Out of Stock' : 'Buy Now'}
-          </ShimmerButton>
         </div>
-      </div>
+      )}
     </div>
   );
 };

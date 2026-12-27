@@ -7,6 +7,7 @@ import {
   getCachedSiteInfo,
   getCachedVerifiedProductReviews,
 } from '@/lib/cache';
+import { calculateShippingFromPolicy } from '@/lib/commerce/policyCalculator';
 import { getActiveCommercePolicy } from '@/lib/commerce/policyService';
 import {
   generateProductMetadata,
@@ -44,11 +45,17 @@ export default async function ProductDetailPage({ params }: PageProps) {
   }
 
   const siteUrl = getStaticSiteUrl();
-  const [siteInfo, verifiedReviews, { policy }] = await Promise.all([
+  const [siteInfo, verifiedReviews, { policy, source }] = await Promise.all([
     getCachedSiteInfo(),
     product.isBundle || !product._id ? Promise.resolve([]) : getCachedVerifiedProductReviews(String(product._id)),
     getActiveCommercePolicy(),
   ]);
+
+  const localQuoteInput = { subtotalPkr: Math.min(product.price, ...(product.variants || []).map((v: { price: number }) => v.price)), productIds: [String(product._id)] };
+  const localQuotes = ['Rawalpindi', 'Islamabad'].map(city => calculateShippingFromPolicy(policy, source, { ...localQuoteInput, city }));
+  const deliverySummary = localQuotes.every(quote => quote.rate === 0)
+    ? 'Free delivery in Rawalpindi & Islamabad on this item'
+    : 'Delivery fee calculated for your city at checkout';
 
   const policyOverrides = {
     returnWindowDays: policy.returnPolicy?.windowDays ?? 7,
@@ -86,21 +93,23 @@ export default async function ProductDetailPage({ params }: PageProps) {
         type="application/ld+json"
         dangerouslySetInnerHTML={{ __html: JSON.stringify(breadcrumbSchema).replace(/</g, '\\u003c') }}
       />
-      <div className="min-h-screen bg-slate-50 text-slate-900 pb-16">
+      <div className="pd-product-page min-h-screen bg-slate-50 text-slate-900 pb-24">
         <ProductBreadcrumb category={product.category} productName={product.name} />
 
-        <div className="max-w-7xl mx-auto px-3 sm:px-6 lg:px-8 pt-4">
+        <div className="max-w-7xl mx-auto px-2 sm:px-6 lg:px-8 pt-2 sm:pt-4">
           <div className="bg-white rounded-2xl shadow-sm border border-slate-200/80 overflow-hidden">
             {(product as any).isBundle ? (
               <BundleDetailInteractive product={product} campaignOffer={(product as any).campaignOffer} />
             ) : (
-              <ProductDetailInteractive product={product} />
+              <ProductDetailInteractive key={product._id} product={product} deliverySummary={deliverySummary} />
             )}
           </div>
 
           {/* Server-rendered SEO product details (features, compatibility, usage, benefits, FAQs) */}
           {hasEnrichment && (
-            <section className="bg-white rounded-2xl shadow-sm border border-slate-200/80 p-5 sm:p-7 mt-4 space-y-6">
+            <details className="bg-white rounded-xl border border-slate-200 p-3 sm:p-5 mt-3">
+              <summary className="cursor-pointer font-bold text-sm text-slate-900 py-2">More product information &amp; FAQs</summary>
+              <div className="space-y-4 pt-3">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
                 {Array.isArray(product.features) && product.features.length > 0 && (
                   <div>
@@ -170,7 +179,8 @@ export default async function ProductDetailPage({ params }: PageProps) {
                   </div>
                 </div>
               )}
-            </section>
+              </div>
+            </details>
           )}
 
           {/* Crawlable Category Navigation Links */}

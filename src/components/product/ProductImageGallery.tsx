@@ -59,6 +59,14 @@ export const ProductImageGallery: React.FC<ProductImageGalleryProps> = ({
     showVideoOnFront,
   });
 
+  const touchStart = React.useRef<{ x: number; y: number } | null>(null);
+  const suppressClick = React.useRef(false);
+  const activeIndex = mediaItems.findIndex(item => item.url === activeItem.url);
+  const selectOffset = (offset: number) => {
+    const index = (activeIndex + offset + mediaItems.length) % mediaItems.length;
+    handleSelectMedia(mediaItems[index]);
+  };
+
   return (
     <div style={{ width: '100%', position: 'relative' }}>
       {/* ── Main Stage: 100% Clean Crisp White Uncropped Container ── */}
@@ -67,7 +75,24 @@ export const ProductImageGallery: React.FC<ProductImageGalleryProps> = ({
         onMouseEnter={isImage ? handleMouseEnter : undefined}
         onMouseLeave={isImage ? handleMouseLeave : undefined}
         onMouseMove={isImage ? handleMouseMove : undefined}
-        onClick={() => openLightbox()}
+        onTouchStart={e => {
+          suppressClick.current = false;
+          touchStart.current = { x: e.touches[0].clientX, y: e.touches[0].clientY };
+        }}
+        onTouchEnd={e => {
+          if (!touchStart.current || !isImage) return;
+          const dx = e.changedTouches[0].clientX - touchStart.current.x;
+          const dy = e.changedTouches[0].clientY - touchStart.current.y;
+          if (Math.abs(dx) > 40 && Math.abs(dx) > Math.abs(dy) * 1.3) {
+            suppressClick.current = true;
+            selectOffset(dx < 0 ? 1 : -1);
+          }
+          touchStart.current = null;
+        }}
+        onClick={() => {
+          if (suppressClick.current) { suppressClick.current = false; return; }
+          if (isImage) openLightbox();
+        }}
         style={{
           position: 'relative',
           width: '100%',
@@ -76,6 +101,7 @@ export const ProductImageGallery: React.FC<ProductImageGalleryProps> = ({
           overflow: 'hidden',
           cursor: isImage ? 'zoom-in' : 'default',
           userSelect: 'none',
+          touchAction: 'pan-y',
         }}
       >
         {/* Only the selected image requests a full-size resource. Gallery thumbnails stay available. */}
@@ -128,7 +154,7 @@ export const ProductImageGallery: React.FC<ProductImageGalleryProps> = ({
                 fetchPriority="high"
                 style={{
                   objectFit: 'contain',
-                  padding: '12px',
+                  padding: '6px',
                   transition: isDesktopZoomed && isItemActive ? 'none' : 'transform 0.2s ease',
                   transform: isDesktopZoomed && isItemActive ? 'scale(1.8)' : 'scale(1)',
                   transformOrigin: isDesktopZoomed ? `${zoomOrigin.x}% ${zoomOrigin.y}%` : '50% 50%',
@@ -141,6 +167,11 @@ export const ProductImageGallery: React.FC<ProductImageGalleryProps> = ({
           );
         })}
 
+        {mediaItems.length > 1 && (
+          <span className="absolute left-2 bottom-2 z-[5] rounded-full bg-slate-900/75 text-white px-2 py-1 text-xs">
+            {activeIndex + 1} / {mediaItems.length}
+          </span>
+        )}
         {/* Zoom Button Trigger (Mobile & Desktop) */}
         {isImage && (
           <button
@@ -183,7 +214,7 @@ export const ProductImageGallery: React.FC<ProductImageGalleryProps> = ({
           style={{
             display: 'flex',
             gap: '8px',
-            padding: '10px 12px',
+            padding: '6px 8px',
             overflowX: 'auto',
             background: '#ffffff',
             borderTop: '1px solid #f1f5f9',
@@ -197,6 +228,8 @@ export const ProductImageGallery: React.FC<ProductImageGalleryProps> = ({
                 key={idx}
                 onClick={() => handleSelectMedia(item)}
                 type="button"
+                aria-label={`View media ${idx + 1}`}
+                aria-pressed={isActive}
                 style={{
                   width: '60px',
                   height: '60px',

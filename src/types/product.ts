@@ -58,6 +58,7 @@ export interface IProduct {
   faqs?: IProductFaq[];
   rating: number;
   reviewsCount: number;
+  ratingSummaryUnavailable?: boolean;
   isNewArrival: boolean;
   isFeatured: boolean;
   isTopSelling: boolean;
@@ -78,6 +79,7 @@ export interface ProductCardProps {
 export interface ProductDetailInteractiveProps {
   product: IProduct;
   relatedProducts?: IProduct[];
+  deliverySummary?: string;
 }
 
 export interface ProductActionsProps {

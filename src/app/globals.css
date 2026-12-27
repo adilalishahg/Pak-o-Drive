@@ -1545,3 +1545,33 @@ ins.adsbygoogle:empty {
   .smooothy-track, .hero-slide-clickable, .smooothy-slide-clickable { transition: none !important; }
   .pd-marquee-track { animation: none !important; }
 }
+
+/* Product detail: compact mobile-first layout, no competing floating controls. */
+.pd-mobile-buy-bar { display: none; }
+.pd-inline-product-help { display: none; }
+.pd-related-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 12px; padding: 0 12px 16px; }
+.pd-related-item { min-width: 0; }
+.pd-compact-description { font-size: .875rem; line-height: 1.55; overflow-wrap: anywhere; }
+.pd-compact-description p { margin: .35rem 0; }
+.pd-compact-description ul, .pd-compact-description ol { margin: .35rem 0; padding-left: 1.2rem; }
+.pd-compact-description li { margin: .25rem 0; }
+.pd-product-page summary::-webkit-details-marker { display: none; }
+@media (max-width: 767px) {
+  .pd-mobile-buy-bar {
+    display: grid; grid-template-columns: auto minmax(0, 1fr) minmax(0, 1fr);
+    align-items: center; gap: 6px; position: fixed; z-index: 1040;
+    bottom: 0; left: 0; right: 0; padding: 6px 8px calc(6px + env(safe-area-inset-bottom, 0px));
+    box-shadow: 0 -2px 12px rgb(15 23 42 / 10%); background: white; border-top: 1px solid #e2e8f0;
+  }
+  .pd-mobile-buy-bar button { min-height: 44px; padding: 6px; border-radius: 8px; font-weight: 700; font-size: .78rem; line-height: 1.2; }
+  .pd-mobile-cart-btn { border: 1px solid #0f172a; background: #fff; color: #0f172a; }
+  .pd-mobile-buy-btn { border: 1px solid #c2410c; background: #c2410c; color: #fff; }
+  .pd-mobile-buy-bar button:disabled { opacity: .5; cursor: not-allowed; }
+  .pd-inline-product-help { display: inline-flex; align-items: center; min-height: 36px; }
+  body:has(.pd-product-detail) .chat-widget-root:not(.is-open) { display: none !important; }
+  .pd-related-grid {
+    display: grid; grid-auto-flow: column; grid-template-columns: none; grid-auto-columns: minmax(140px, 46%);
+    overflow-x: auto; gap: 8px; padding: 0 8px 12px; scroll-snap-type: x proximity;
+  }
+  .pd-related-item { scroll-snap-align: start; }
+}

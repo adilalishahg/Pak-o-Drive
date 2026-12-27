@@ -47,6 +47,11 @@ export const StoreChatWidget: React.FC = () => {
   }, [isOpen]);
 
   const pathname = usePathname();
+  useEffect(() => {
+    const openProductHelp = () => { if (!isOpen) toggleChat(); };
+    window.addEventListener('pakodrive:open-product-chat', openProductHelp);
+    return () => window.removeEventListener('pakodrive:open-product-chat', openProductHelp);
+  }, [isOpen, toggleChat]);
 
   if (!isMounted || pathname?.startsWith('/admin')) return null;
 

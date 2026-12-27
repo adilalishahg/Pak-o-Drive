@@ -7,18 +7,20 @@ export interface ProductReviewsSectionProps {
   productId: string;
   initialRating?: number;
   initialReviewCount?: number;
+  onSummaryChange?: (rating: number, count: number) => void;
 }
 
 export const ProductReviewsSection: React.FC<ProductReviewsSectionProps> = ({
   productId,
-  initialRating = 5,
+  initialRating = 0,
   initialReviewCount = 0,
+  onSummaryChange,
 }) => {
   const {
     reviews,
-    allReviewsCount,
     stats,
     loading,
+    loadError,
     filterPhotosOnly,
     setFilterPhotosOnly,
     isWriteModalOpen,
@@ -46,6 +48,10 @@ export const ProductReviewsSection: React.FC<ProductReviewsSectionProps> = ({
     handleSubmitReview,
   } = useProductReviews({ productId, initialRating, initialReviewCount });
 
+  React.useEffect(() => {
+    if (!loading && !loadError) onSummaryChange?.(stats.averageRating, stats.totalReviews);
+  }, [loading, loadError, stats.averageRating, stats.totalReviews, onSummaryChange]);
+
   const renderStars = (count: number, size = '13px') => {
     return (
       <div className="d-inline-flex align-items-center gap-0.5 text-warning" style={{ fontSize: size }}>
@@ -62,7 +68,8 @@ export const ProductReviewsSection: React.FC<ProductReviewsSectionProps> = ({
 
   return (
     <div
-      className="pd-card p-3 p-lg-4"
+      id="customer-reviews"
+      className="pd-card p-3 p-lg-4 scroll-mt-24"
       style={{
         background: '#ffffff',
         borderRadius: '12px',
@@ -90,10 +97,10 @@ export const ProductReviewsSection: React.FC<ProductReviewsSectionProps> = ({
           </span>
           <div>
             <h3 className="mb-0 fw-bold text-dark" style={{ fontSize: '1.05rem', lineHeight: 1.2 }}>
-              Verified Customer Ratings & Reviews
+              Customer reviews
             </h3>
             <span style={{ fontSize: '0.72rem', color: '#64748b' }}>
-              Real feedback from Pakistani COD buyers
+              Approved reviews; verified purchases are labeled
             </span>
           </div>
         </div>
@@ -110,7 +117,7 @@ export const ProductReviewsSection: React.FC<ProductReviewsSectionProps> = ({
       </div>
 
       {/* ── Ratings Summary Bar & Distribution ── */}
-      <div className="row g-3 align-items-center mb-4 p-3 rounded-3" style={{ background: '#f8fafc' }}>
+      {!loading && !loadError && stats.totalReviews > 0 && <div className="row g-2 align-items-center mb-3 p-2 rounded-3" style={{ background: '#f8fafc' }}>
         {/* Left: Big Score */}
         <div className="col-12 col-md-4 text-center border-end-md">
           <div style={{ fontSize: '2.5rem', fontWeight: 900, color: '#0f172a', lineHeight: 1 }}>
@@ -150,16 +157,16 @@ export const ProductReviewsSection: React.FC<ProductReviewsSectionProps> = ({
         <div className="col-12 col-md-3 text-center text-md-start ps-md-3">
           <div className="d-inline-flex d-md-flex align-items-center gap-2 text-success mb-1">
             <i className="fas fa-shield-check" style={{ fontSize: '16px' }} />
-            <span className="fw-bold" style={{ fontSize: '0.78rem' }}>100% Authentic</span>
+            <span className="fw-bold" style={{ fontSize: '0.78rem' }}>Moderated reviews</span>
           </div>
           <p className="mb-0 text-muted" style={{ fontSize: '0.7rem', lineHeight: 1.4 }}>
             Reviews are moderated before publication. Verified buyer labels require order verification.
           </p>
         </div>
-      </div>
+      </div>}
 
       {/* ── Filter Buttons ── */}
-      <div className="d-flex align-items-center gap-2 mb-3">
+      {!loading && !loadError && stats.totalReviews > 0 && <div className="d-flex align-items-center gap-2 mb-3">
         <button
           type="button"
           onClick={() => setFilterPhotosOnly(false)}
@@ -168,7 +175,7 @@ export const ProductReviewsSection: React.FC<ProductReviewsSectionProps> = ({
           }`}
           style={{ fontSize: '0.74rem', fontWeight: 600 }}
         >
-          All Reviews ({allReviewsCount})
+          All Reviews ({stats.totalReviews})
         </button>
 
         {stats.withPhotosCount > 0 && (
@@ -183,33 +190,17 @@ export const ProductReviewsSection: React.FC<ProductReviewsSectionProps> = ({
             <i className="fas fa-camera me-1" /> With Photos ({stats.withPhotosCount})
           </button>
         )}
-      </div>
+      </div>}
 
       {/* ── Reviews List ── */}
       {loading ? (
         <div className="py-4 text-center text-muted" style={{ fontSize: '0.84rem' }}>
           <i className="fas fa-spinner fa-spin me-2" /> Loading customer reviews...
         </div>
+      ) : loadError ? (
+        <p className="m-0 py-2 text-sm text-slate-600">Reviews could not be loaded. Please try again later.</p>
       ) : reviews.length === 0 ? (
-        <div className="py-4 text-center text-muted" style={{ fontSize: '0.84rem' }}>
-          <p className="mb-2 text-muted fw-medium" style={{ fontSize: '0.84rem' }}>
-            No reviews yet. Be the first to share your experience!
-          </p>
-          <button
-            type="button"
-            onClick={() => setIsWriteModalOpen(true)}
-            className="btn btn-sm btn-primary rounded-pill px-4 py-2 fw-bold d-inline-flex align-items-center gap-1.5 shadow-sm"
-            style={{
-              fontSize: '0.8rem',
-              background: 'linear-gradient(135deg, #ea580c 0%, #f97316 100%)',
-              border: 'none',
-              color: '#ffffff',
-            }}
-          >
-            <i className="fas fa-star" style={{ fontSize: '11px' }} />
-            <span>Be the first to review and share your experience!</span>
-          </button>
-        </div>
+        <p className="m-0 py-2 text-sm text-slate-600">{filterPhotosOnly ? 'No photo reviews.' : 'No approved reviews yet. Be the first to review.'}</p>
       ) : (
         <div className="d-flex flex-column gap-3">
           {reviews.map((rev) => (

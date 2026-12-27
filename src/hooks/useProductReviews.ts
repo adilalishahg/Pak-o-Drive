@@ -29,17 +29,18 @@ export interface ReviewStats {
 
 export function useProductReviews({
   productId,
-  initialRating = 5,
+  initialRating = 0,
   initialReviewCount = 0,
 }: UseProductReviewsProps) {
   const [reviews, setReviews] = useState<ReviewItem[]>([]);
   const [stats, setStats] = useState<ReviewStats>({
     totalReviews: initialReviewCount,
     averageRating: initialRating,
-    ratingBreakdown: { 5: initialReviewCount, 4: 0, 3: 0, 2: 0, 1: 0 },
+    ratingBreakdown: { 5: 0, 4: 0, 3: 0, 2: 0, 1: 0 },
     withPhotosCount: 0,
   });
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState(false);
   const [filterPhotosOnly, setFilterPhotosOnly] = useState(false);
   const [isWriteModalOpen, setIsWriteModalOpen] = useState(false);
   const [lightboxImage, setLightboxImage] = useState<string | null>(null);
@@ -60,6 +61,7 @@ export function useProductReviews({
     if (!productId) return;
     try {
       setLoading(true);
+      setLoadError(false);
       const res = await fetch(`/api/reviews?productId=${productId}`);
       const data = await res.json();
       if (data.success) {
@@ -67,8 +69,9 @@ export function useProductReviews({
         if (data.stats) {
           setStats(data.stats);
         }
-      }
+      } else { setLoadError(true); }
     } catch (err) {
+      setLoadError(true);
       console.error('Failed to load reviews:', err);
     } finally {
       setLoading(false);
@@ -153,6 +156,7 @@ export function useProductReviews({
     allReviewsCount: reviews.length,
     stats,
     loading,
+    loadError,
     filterPhotosOnly,
     setFilterPhotosOnly,
     isWriteModalOpen,

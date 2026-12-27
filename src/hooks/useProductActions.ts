@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { useCart } from '../context/CartContext';
 import { useWishlist } from '../context/WishlistContext';
@@ -22,6 +22,7 @@ export function useProductActions({ product, selectedVariant }: UseProductAction
   const [added, setAdded] = useState(false);
   const [showSticky, setShowSticky] = useState(false);
   const [copied, setCopied] = useState(false);
+  const actionsRef = useRef<HTMLDivElement>(null);
 
   const whatsappNumber = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || '+923218827748';
   const stockLimit = selectedVariant !== undefined ? selectedVariant.stock : product.stock;
@@ -34,34 +35,35 @@ export function useProductActions({ product, selectedVariant }: UseProductAction
     setQuantity(1);
   }, [selectedVariant]);
 
-  // Monitor scroll for mobile sticky bar synced with Lenis virtual scroll
+  // Avoid a duplicate sticky CTA until the main actions have scrolled offscreen.
   useEffect(() => {
-    const handleScroll = (e?: any) => {
-      const currentScroll = e?.animatedScroll ?? (typeof window !== 'undefined' ? window.scrollY : 0);
-      setShowSticky(currentScroll > 280);
+    const target = actionsRef.current;
+    if (!target) return;
+    const update = () => setShowSticky(target.getBoundingClientRect().bottom < 80);
+    update();
+    const observer = new IntersectionObserver(update, { rootMargin: '-80px 0px 0px 0px' });
+    observer.observe(target);
+    window.addEventListener('scroll', update, { passive: true });
+    if (lenis) lenis.on('scroll', update);
+    return () => {
+      observer.disconnect();
+      window.removeEventListener('scroll', update);
+      if (lenis) lenis.off('scroll', update);
     };
-
-    if (lenis) {
-      lenis.on('scroll', handleScroll);
-      return () => {
-        lenis.off('scroll', handleScroll);
-      };
-    }
-
-    window.addEventListener('scroll', handleScroll, { passive: true });
-    return () => window.removeEventListener('scroll', handleScroll);
   }, [lenis]);
 
   const handleAdd = useCallback(() => {
+    if (outOfStock) return;
     addToCart(product, quantity, selectedVariant);
     setAdded(true);
     setTimeout(() => setAdded(false), 1500);
-  }, [addToCart, product, quantity, selectedVariant]);
+  }, [addToCart, product, quantity, selectedVariant, outOfStock]);
 
   const handleBuyNow = useCallback(() => {
+    if (outOfStock) return;
     addToCart(product, quantity, selectedVariant);
     router.push('/checkout');
-  }, [addToCart, product, quantity, selectedVariant, router]);
+  }, [addToCart, product, quantity, selectedVariant, router, outOfStock]);
 
   const handleWhatsApp = useCallback(() => {
     const url = typeof window !== 'undefined' ? window.location.href : '';
@@ -105,6 +107,7 @@ export function useProductActions({ product, selectedVariant }: UseProductAction
   }, []);
 
   return {
+    actionsRef,
     quantity,
     added,
     showSticky,

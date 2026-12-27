@@ -27,7 +27,7 @@ export async function RelatedProductsSection({ category, excludeId }: RelatedPro
   if (!relatedProducts || relatedProducts.length === 0) return null;
 
   return (
-    <div className="pd-card" style={{ marginTop: '8px', marginBottom: '16px' }}>
+    <div className="pd-card" style={{ marginTop: '12px', marginBottom: '16px' }}>
       <div style={{ padding: '16px 16px 8px' }}>
         <h2
           style={{
@@ -43,9 +43,9 @@ export async function RelatedProductsSection({ category, excludeId }: RelatedPro
           Related Products
         </h2>
       </div>
-      <div className="row g-2 g-md-3" style={{ padding: '0 12px 16px' }}>
+      <div className="pd-related-grid">
         {relatedProducts.map((prod: any) => (
-          <div key={prod._id} className="col-6 col-md-4 col-lg-3">
+          <div key={prod._id} className="pd-related-item">
             <ProductCard product={prod} />
           </div>
         ))}

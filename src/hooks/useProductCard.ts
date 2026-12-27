@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useCallback, useMemo } from 'react';
+import { useState, useCallback, useMemo, useEffect } from 'react';
 import { useRouter } from 'next/navigation';
 import { useCart } from '../context/CartContext';
 import { useWishlist } from '../context/WishlistContext';
@@ -20,6 +20,7 @@ export function useProductCard({ product }: UseProductCardProps) {
   const [adding, setAdding] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
   const [imgSrc, setImgSrc] = useState(product.image || '/img/product-placeholder.png');
+  useEffect(() => { setImgSrc(product.image || '/img/product-placeholder.png'); setIsHovered(false); }, [product.image]);
 
   const formattedId = useMemo(() => {
     return product.slug || (product._id ? product._id.toString() : '');

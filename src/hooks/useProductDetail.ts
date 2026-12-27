@@ -2,6 +2,7 @@
 
 import { useState, useMemo, useCallback, useEffect } from 'react';
 import { IProduct, IProductVariant } from '../types';
+import { cleanProductDescription } from '@/lib/productDetailPresentation';
 
 export interface UseProductDetailProps {
   product: IProduct;
@@ -41,7 +42,7 @@ export function useProductDetail({ product }: UseProductDetailProps) {
       return { overviewDescription: '', featuresDescription: '', cleanedDescription: '' };
     }
 
-    const cleaned = currentDescription
+    const cleaned = cleanProductDescription(currentDescription)
       .split('\n')
       .filter((line) => {
         const lower = line.toLowerCase();

@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback, useMemo } from 'react';
 import { IProduct, IProductVariant } from '@/types';
 import { useCart } from '@/context/CartContext';
+import { chooseCompanion } from '@/lib/productDetailPresentation';
 
 export interface UseFrequentlyBoughtTogetherProps {
   currentProduct: IProduct;
@@ -12,7 +13,7 @@ export interface UseFrequentlyBoughtTogetherProps {
 export function useFrequentlyBoughtTogether({ currentProduct, selectedVariant }: UseFrequentlyBoughtTogetherProps) {
   const { addToCart } = useCart();
   const [companionProduct, setCompanionProduct] = useState<IProduct | null>(null);
-  const [includeCompanion, setIncludeCompanion] = useState(true);
+  const [includeCompanion, setIncludeCompanion] = useState(false);
   const [loading, setLoading] = useState(true);
   const [added, setAdded] = useState(false);
 
@@ -21,15 +22,13 @@ export function useFrequentlyBoughtTogether({ currentProduct, selectedVariant }:
     (async () => {
       try {
         setLoading(true);
-        // Fetch products in the same category or utility accessories
-        const res = await fetch(`/api/products?category=${encodeURIComponent(currentProduct.category || '')}`);
+        setCompanionProduct(null);
+        setIncludeCompanion(false);
+        if (!currentProduct.subcategory) return;
+        const res = await fetch(`/api/products?category=${encodeURIComponent(currentProduct.subcategory)}&limit=100&view=cards`);
         const data = await res.json();
         if (isMounted && data.success && Array.isArray(data.data)) {
-          // Exclude current product and pick a complementary accessory
-          const companions = data.data.filter((p: IProduct) => p._id !== currentProduct._id && !p.variants?.length && p.stock !== 0);
-          if (companions.length > 0) {
-            setCompanionProduct(companions[0]);
-          }
+          setCompanionProduct(chooseCompanion(currentProduct, data.data));
         }
       } catch (err) {
         console.error('Failed to load bundle product:', err);
@@ -40,7 +39,7 @@ export function useFrequentlyBoughtTogether({ currentProduct, selectedVariant }:
     return () => {
       isMounted = false;
     };
-  }, [currentProduct._id, currentProduct.category]);
+  }, [currentProduct._id, currentProduct.subcategory, currentProduct.name]);
 
   const rawTotal = useMemo(() => {
     const mainPrice = selectedVariant?.price ?? currentProduct.price;

@@ -62,6 +62,29 @@ export const getCachedSiteSettings = cache(unstable_cache(
   { revalidate: 600, tags: ['site-settings'] }
 ));
 
+// Public rating summaries must come from approved Review documents, not legacy
+// imported product counters. One grouped query also covers related cards.
+async function withApprovedRatings<T extends { _id: unknown }>(products: T[]): Promise<T[]> {
+  const ids = products.map(p => String(p._id)).filter(id => mongoose.Types.ObjectId.isValid(id));
+  if (!ids.length) return products;
+  try {
+  const values = await Review.aggregate([
+    { $match: { productId: { $in: ids.map(id => new mongoose.Types.ObjectId(id)) }, isApproved: true } },
+    { $group: { _id: '$productId', total: { $sum: 1 }, average: { $avg: '$rating' } } },
+  ]);
+  const byId = new Map(values.map(row => [String(row._id), row]));
+  return products.map(product => {
+    const row = byId.get(String(product._id));
+    return { ...product, rating: row ? Number(row.average.toFixed(1)) : 0, reviewsCount: row?.total ?? 0 };
+  });
+  } catch (err) {
+    // A review-store failure must not take down a purchasable product page.
+    // Do not fall back to unverified legacy counters.
+    console.warn('Approved rating lookup unavailable', err);
+    return products.map(product => ({ ...product, rating: 0, reviewsCount: 0, ratingSummaryUnavailable: true }));
+  }
+}
+
 const productDetailFetcher = unstable_cache(
   async (target: string) => {
     try {
@@ -114,13 +137,13 @@ const productDetailFetcher = unstable_cache(
       if (!p) {
         p = await Product.findOne({ previousSlugs: target, ...publicProductFilter }).lean();
       }
-      return p ? JSON.parse(JSON.stringify(p)) : null;
+      return p ? JSON.parse(JSON.stringify((await withApprovedRatings([p]))[0])) : null;
     } catch (err) {
       console.error(`Error in getCachedProduct for ${target}:`, err);
       return null;
     }
   },
-  ['product-detail-cache-v5'],
+  ['product-detail-cache-v6-approved-ratings'],
   { revalidate: 120, tags: ['products'] }
 );
 
@@ -163,8 +186,9 @@ const relatedProductsFetcher = unstable_cache(
     try {
       await dbConnect();
       const query: any = {
-        status: { $nin: ['draft', 'archived'] },
+        ...publicProductFilter,
         seoNoIndex: { $ne: true },
+        stock: { $ne: 0 },
         $or: [{ category: cat }, { subcategory: cat }],
       };
       if (mongoose.Types.ObjectId.isValid(exc)) {
@@ -172,15 +196,16 @@ const relatedProductsFetcher = unstable_cache(
       }
       const relatedObj = await Product.find(query)
         .select('name price originalPrice category subcategory image imageAlts rating reviewsCount isFeatured isTopSelling stock slug variants')
-        .limit(6)
+        .sort({ isFeatured: -1, isTopSelling: -1, _id: 1 })
+        .limit(4)
         .lean();
-      return JSON.parse(JSON.stringify(relatedObj));
+      return JSON.parse(JSON.stringify(await withApprovedRatings(relatedObj)));
     } catch (err) {
       console.error('Error in getCachedRelatedProducts:', err);
       return [];
     }
   },
-  ['related-products-cache-v5'],
+  ['related-products-cache-v6-approved-ratings'],
   { revalidate: 180, tags: ['products'] }
 );
 
