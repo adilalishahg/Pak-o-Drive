@@ -97,7 +97,7 @@ export const Footer: React.FC = () => {
         <div className="row g-3 g-md-4 py-2 py-lg-3">
           {/* Column 1: Brand Info */}
           <div className="col-12 col-md-12 col-lg-3 mb-2 mb-lg-0">
-            <Link href="/" className="d-inline-flex align-items-center mb-2 text-decoration-none">
+            <Link href="/" aria-label="Pakodrive home" className="d-inline-flex align-items-center mb-2 text-decoration-none">
               <PakODriveLogo height={28} />
             </Link>
             <p className="text-slate-400 mb-2" style={{ fontSize: '0.78rem', lineHeight: 1.45, maxWidth: '340px' }}>
@@ -108,7 +108,7 @@ export const Footer: React.FC = () => {
 
           {/* 3 Columns on Mobile View (col-4 each = 3 columns side-by-side) */}
           <div className="col-4 col-md-4 col-lg-2 px-1 px-sm-2">
-            <h5 className="text-white mb-2" style={{ fontWeight: 700, fontSize: '0.82rem', letterSpacing: '0.2px' }}>Explore</h5>
+            <h2 className="text-white mb-2" style={{ fontWeight: 700, fontSize: '0.82rem', letterSpacing: '0.2px' }}>Explore</h2>
             <ul className="list-unstyled mb-0 space-y-1" style={{ fontSize: '0.74rem' }}>
               <li><Link href="/shop" className="text-slate-400 text-decoration-none hover:text-white py-0.5 d-inline-block leading-normal">Shop All</Link></li>
               <li><Link href="/track-order" className="text-slate-400 text-decoration-none hover:text-white py-0.5 d-inline-block leading-normal">Track Order</Link></li>
@@ -117,7 +117,7 @@ export const Footer: React.FC = () => {
           </div>
 
           <div className="col-4 col-md-4 col-lg-2 px-1 px-sm-2">
-            <h5 className="text-white mb-2" style={{ fontWeight: 700, fontSize: '0.82rem', letterSpacing: '0.2px' }}>Policies</h5>
+            <h2 className="text-white mb-2" style={{ fontWeight: 700, fontSize: '0.82rem', letterSpacing: '0.2px' }}>Policies</h2>
             <ul className="list-unstyled mb-0 space-y-1" style={{ fontSize: '0.74rem' }}>
               <li><Link href="/return-policy" className="text-slate-400 text-decoration-none hover:text-white py-0.5 d-inline-block leading-normal">Returns</Link></li>
               <li><Link href="/shipping-policy" className="text-slate-400 text-decoration-none hover:text-white py-0.5 d-inline-block leading-normal">Shipping</Link></li>
@@ -126,7 +126,7 @@ export const Footer: React.FC = () => {
           </div>
 
           <div className="col-4 col-md-4 col-lg-2 px-1 px-sm-2">
-            <h5 className="text-white mb-2" style={{ fontWeight: 700, fontSize: '0.82rem', letterSpacing: '0.2px' }}>Support</h5>
+            <h2 className="text-white mb-2" style={{ fontWeight: 700, fontSize: '0.82rem', letterSpacing: '0.2px' }}>Support</h2>
             <ul className="list-unstyled mb-0 space-y-1" style={{ fontSize: '0.74rem' }}>
               <li><Link href="/contact" className="text-slate-400 text-decoration-none hover:text-white py-0.5 d-inline-block leading-normal">Contact Us</Link></li>
               <li><Link href="/privacy-policy" className="text-slate-400 text-decoration-none hover:text-white py-0.5 d-inline-block leading-normal">Privacy</Link></li>
@@ -145,7 +145,7 @@ export const Footer: React.FC = () => {
           <FooterContactGrid info={info} isCleanWhite={false} />
         </div>
 
-        <div className="pt-3 border-top border-secondary text-center text-slate-500 small">
+        <div className="pt-3 border-top border-secondary text-center text-slate-300 small">
           &copy; {new Date().getFullYear()} {info.siteName || 'Pak-o-Drive'}. All Rights Reserved.
         </div>
       </div>

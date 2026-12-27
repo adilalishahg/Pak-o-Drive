@@ -28,11 +28,11 @@ function ClassicHeroSlider({
   const prev = useCallback(() => goTo((current - 1 + slides.length) % slides.length), [current, slides.length, goTo]);
 
   useEffect(() => {
-    if (!autoPlayEnabled || slides.length <= 1 || isPaused) {
+    if (!autoPlayEnabled || slides.length <= 1 || isPaused || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
       if (timerRef.current) clearTimeout(timerRef.current);
       return;
     }
-    timerRef.current = setTimeout(next, Math.max(autoPlayMs, 2000));
+    timerRef.current = setTimeout(next, Math.max(autoPlayMs, 6000));
     return () => { if (timerRef.current) clearTimeout(timerRef.current); };
   }, [current, next, autoPlayMs, autoPlayEnabled, slides.length, isPaused]);
 
@@ -277,12 +277,10 @@ function ClassicHeroSlider({
                 padding: 0,
                 cursor: 'pointer',
                 borderRadius: '4px',
-                height: '6px',
-                width: i === current ? '22px' : '7px',
-                background: i === current ? 'var(--pd-primary, #ea580c)' : 'rgba(15,23,42,0.2)',
-                transition: 'all 0.3s ease',
+                minHeight: '24px', minWidth: '26px', display: 'grid', placeItems: 'center', background: 'transparent',
               }}
-            />
+              aria-current={i === current ? 'true' : undefined}
+            ><span aria-hidden="true" style={{ height: 6, width: i === current ? 22 : 7, borderRadius: 4, background: i === current ? 'var(--pd-primary, #ea580c)' : 'rgba(15,23,42,0.4)' }} /></button>
           ))}
           {/* Progress bar */}
           {autoPlayEnabled && (

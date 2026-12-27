@@ -108,7 +108,13 @@ export class Smooothy {
     } else {
       this.container.style.transition = 'none';
     }
-    this.container.style.transform = `translate3d(${x.toFixed(2)}px, 0, 0)`;
+    // Infinite track is positioned one slide left in ordinary layout; the first
+    // real slide therefore needs no composited transform on initial paint.
+    const offset = this.infinite ? this.slideWidth : 0;
+    const relativeX = x + offset;
+    this.container.style.left = this.infinite ? '-100%' : '0';
+    this.container.style.position = 'relative';
+    this.container.style.transform = relativeX === 0 ? 'none' : `translate3d(${relativeX.toFixed(2)}px, 0, 0)`;
 
     if (this.onProgress && this.totalTrackWidth > 0) {
       const progress = Math.max(0, Math.min(1, -x / (this.totalTrackWidth - this.slideWidth || 1)));
@@ -130,6 +136,7 @@ export class Smooothy {
     window.addEventListener('pointercancel', this.onPointerUp);
 
     window.addEventListener('resize', this.onResize);
+    document.addEventListener('visibilitychange', this.onVisibilityChange);
     this.wrapper.addEventListener('mouseenter', this.pauseAutoPlay);
     this.wrapper.addEventListener('mouseleave', this.resumeAutoPlay);
     this.wrapper.addEventListener('click', this.onWrapperClick, true);
@@ -149,6 +156,7 @@ export class Smooothy {
     window.removeEventListener('pointercancel', this.onPointerUp);
 
     window.removeEventListener('resize', this.onResize);
+    document.removeEventListener('visibilitychange', this.onVisibilityChange);
     this.wrapper.removeEventListener('mouseenter', this.pauseAutoPlay);
     this.wrapper.removeEventListener('mouseleave', this.resumeAutoPlay);
     this.wrapper.removeEventListener('click', this.onWrapperClick, true);
@@ -173,8 +181,8 @@ export class Smooothy {
     }
 
     // Freeze mid-flight animation at exact pixel position
-    const currentComputedX = getTranslateX(this.container);
-    if (!isNaN(currentComputedX) && currentComputedX !== 0) {
+    const currentComputedX = getTranslateX(this.container) - (this.infinite ? this.slideWidth : 0);
+    if (!isNaN(currentComputedX)) {
       this.currentX = currentComputedX;
     }
 
@@ -454,6 +462,8 @@ export class Smooothy {
     }
   }
 
+  private onVisibilityChange = () => { if (document.hidden) this.pauseAutoPlay(); else this.resumeAutoPlay(); };
+
   private onResize = () => {
     this.updateDimensions();
     this.currentX = -this.currentIndex * this.slideWidth;
@@ -461,7 +471,7 @@ export class Smooothy {
   };
 
   private startAutoPlay() {
-    if (!this.autoPlay || this.realSlideCount <= 1 || this.isDestroyed) return;
+    if (!this.autoPlay || this.realSlideCount <= 1 || this.isDestroyed || document.hidden) return;
     this.stopAutoPlay();
     this.autoPlayTimer = setTimeout(() => {
       this.next();

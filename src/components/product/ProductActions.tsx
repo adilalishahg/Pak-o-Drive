@@ -42,7 +42,7 @@ export const ProductActions: React.FC<ProductActionsProps> = ({ product, selecte
               onClick={decrementQuantity}
               disabled={quantity <= 1 || outOfStock}
               style={{
-                width: '38px', height: '38px', border: 'none', background: '#f8fafc',
+                width: '44px', height: '44px', border: 'none', background: '#f8fafc',
                 cursor: (quantity <= 1 || outOfStock) ? 'not-allowed' : 'pointer', fontSize: '1.1rem',
                 color: '#334155', display: 'flex', alignItems: 'center', justifyContent: 'center',
                 fontWeight: 700,
@@ -59,7 +59,7 @@ export const ProductActions: React.FC<ProductActionsProps> = ({ product, selecte
               onClick={incrementQuantity}
               disabled={(!isUnlimited && quantity >= stockLimit) || outOfStock}
               style={{
-                width: '38px', height: '38px', border: 'none', background: '#f8fafc',
+                width: '44px', height: '44px', border: 'none', background: '#f8fafc',
                 cursor: ((!isUnlimited && quantity >= stockLimit) || outOfStock) ? 'not-allowed' : 'pointer', fontSize: '1.1rem',
                 color: '#334155', display: 'flex', alignItems: 'center', justifyContent: 'center',
                 fontWeight: 700,
@@ -107,7 +107,7 @@ export const ProductActions: React.FC<ProductActionsProps> = ({ product, selecte
         border: '1px solid #e2e8f0',
       }}>
         <span className="live-pulse-dot" />
-        <span><strong style={{ color: '#0f172a' }}>14 shoppers</strong> are viewing this item right now. High demand!</span>
+        <span>Check stock and variant options before placing your order.</span>
       </div>
 
       {/* Main Action Buttons */}

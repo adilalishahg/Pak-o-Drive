@@ -97,9 +97,9 @@ export const HomeWhyChooseUs: React.FC = () => {
                 >
                   <i className={`fas ${item.icon}`} />
                 </div>
-                <h5 className="fw-bold mb-2 text-dark" style={{ fontSize: '1.05rem' }}>
+                <h3 className="fw-bold mb-2 text-dark" style={{ fontSize: '1.05rem' }}>
                   {item.title}
-                </h5>
+                </h3>
                 <p className="text-muted mb-0 small" style={{ lineHeight: '1.5' }}>
                   {item.desc}
                 </p>

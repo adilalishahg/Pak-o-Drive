@@ -247,7 +247,7 @@ export const ProductCardModern: React.FC<ProductCardModernProps> = ({
               />
             ))}
           </div>
-          <span style={{ fontSize: '0.68rem', color: '#94a3b8', fontWeight: 500 }}>
+          <span style={{ fontSize: '0.68rem', color: '#64748b', fontWeight: 500 }}>
             ({product.reviewsCount || 0})
           </span>
         </div>
@@ -255,7 +255,7 @@ export const ProductCardModern: React.FC<ProductCardModernProps> = ({
         {/* Price */}
         <div className="product-card-price-container" style={{ marginTop: '2px' }}>
           {product.originalPrice > product.price && (
-            <del className="product-card-price-original" style={{ fontSize: '0.72rem', color: '#94a3b8', display: 'block', lineHeight: 1.3 }}>
+            <del className="product-card-price-original" style={{ fontSize: '0.72rem', color: '#64748b', display: 'block', lineHeight: 1.3 }}>
               Rs. {product.originalPrice.toLocaleString()}
             </del>
           )}
@@ -266,7 +266,7 @@ export const ProductCardModern: React.FC<ProductCardModernProps> = ({
               style={{
                 fontSize: '1.05rem',
                 fontWeight: 900,
-                color: 'var(--pd-primary, #ea580c)',
+                color: 'var(--pd-primary-accessible, #9a3412)',
                 lineHeight: 1.2,
                 paddingTop: '2px',
                 paddingBottom: '2px',

@@ -66,6 +66,7 @@ export function ShopToolbar({
           <i className="fas fa-search ms-3 text-muted" style={{ fontSize: '12px' }} />
           <input
             type="search"
+            aria-label="Search products"
             placeholder="Search products..."
             value={keywords}
             onChange={e => setKeywords(e.target.value)}

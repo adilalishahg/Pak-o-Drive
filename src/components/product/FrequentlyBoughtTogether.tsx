@@ -2,6 +2,7 @@
 
 import React from 'react';
 import Link from 'next/link';
+import { OptimizedImage } from '@/components/common/OptimizedImage';
 import { IProduct, IProductVariant } from '@/types';
 import { useFrequentlyBoughtTogether } from '@/hooks/useFrequentlyBoughtTogether';
 
@@ -86,6 +87,7 @@ export const FrequentlyBoughtTogether: React.FC<FrequentlyBoughtTogetherProps> =
               <div className="d-flex align-items-center gap-2 mb-1.5">
                 <input
                   type="checkbox"
+                  aria-label="Current product included"
                   checked
                   readOnly
                   disabled
@@ -108,7 +110,10 @@ export const FrequentlyBoughtTogether: React.FC<FrequentlyBoughtTogetherProps> =
                     border: '1px solid #f1f5f9',
                   }}
                 >
-                  <img
+                  <OptimizedImage
+                    width={54}
+                    height={54}
+                    sizes="54px"
                     src={selectedVariant?.image || currentProduct.image}
                     alt={currentProduct.name + (selectedVariant ? ` (${selectedVariant.name})` : '')}
                     style={{ width: '100%', height: '100%', objectFit: 'contain' }}
@@ -184,7 +189,10 @@ export const FrequentlyBoughtTogether: React.FC<FrequentlyBoughtTogetherProps> =
                     border: '1px solid #f1f5f9',
                   }}
                 >
-                  <img
+                  <OptimizedImage
+                    width={54}
+                    height={54}
+                    sizes="54px"
                     src={companionProduct.image}
                     alt={companionProduct.name}
                     style={{ width: '100%', height: '100%', objectFit: 'contain' }}

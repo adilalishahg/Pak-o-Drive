@@ -54,7 +54,7 @@ export function CategoryProductsBlock({
                   fontSize: '0.8rem',
                   fontWeight: 600,
                   background: isCleanWhite ? '#f1f5f9' : 'rgba(0,0,0,0.04)',
-                  color: isCleanWhite ? '#334155' : 'inherit',
+                  color: '#334155',
                   transition: 'all 0.2s ease',
                   cursor: 'pointer',
                   flexShrink: 0,
@@ -66,7 +66,8 @@ export function CategoryProductsBlock({
                   style={{
                     fontSize: '10px',
                     fontWeight: 700,
-                    opacity: 0.6,
+                    opacity: 1,
+                    color: '#334155',
                     background: 'rgba(0,0,0,0.06)',
                     borderRadius: '10px',
                     padding: '1px 6px',
@@ -138,10 +139,11 @@ export function CategoryProductsBlock({
                 {/* View All Button */}
                 <Link
                   href={`/shop?category=${sec.slug}`}
+                  aria-label={`View all ${sec.name} products`}
                   className="d-inline-flex align-items-center gap-1.5 text-decoration-none fw-bold"
                   style={{
                     fontSize: '0.82rem',
-                    color: 'var(--pd-primary, #ea580c)',
+                    color: 'var(--pd-primary-accessible, #9a3412)',
                     background: 'rgba(234, 88, 12, 0.08)',
                     padding: '6px 14px',
                     borderRadius: '20px',

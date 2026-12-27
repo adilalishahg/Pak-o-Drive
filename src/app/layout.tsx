@@ -5,6 +5,8 @@ import '@fortawesome/fontawesome-free/css/all.min.css';
 import 'bootstrap-icons/font/bootstrap-icons.css';
 import './style.css';
 import './globals.css';
+import './icon-font-display.css';
+import { iconStylesheetsFor } from '@/lib/iconStylesheets';
 import { CartProvider } from '../context/CartContext';
 import { LayoutWrapper } from '../components/layout/LayoutWrapper';
 import type { Viewport } from 'next';
@@ -186,14 +188,9 @@ export default async function RootLayout({
     <html lang="en" prefix="og: https://ogp.me/ns#" className={inter.variable} data-scroll-behavior="smooth">
       <head>
         {/* Preconnect to external image & font domains */}
-        <link rel="preconnect" href="https://images.unsplash.com" crossOrigin="anonymous" />
         <link rel="preconnect" href="https://res.cloudinary.com" crossOrigin="anonymous" />
-        <link rel="preconnect" href="https://pagead2.googlesyndication.com" crossOrigin="anonymous" />
-        <link rel="preconnect" href="https://cdn.jsdelivr.net" crossOrigin="anonymous" />
-        <link rel="preconnect" href="https://unpkg.com" crossOrigin="anonymous" />
         <link rel="dns-prefetch" href="https://images.unsplash.com" />
-        <link rel="dns-prefetch" href="https://res.cloudinary.com" />
-        <link rel="dns-prefetch" href="https://pagead2.googlesyndication.com" />
+        {process.env.NEXT_PUBLIC_ADSENSE_CLIENT_ID && <link rel="dns-prefetch" href="https://pagead2.googlesyndication.com" />}
 
         {/* Google AdSense Auto Ads & Verification Script */}
         {process.env.NEXT_PUBLIC_ADSENSE_CLIENT_ID && (
@@ -214,10 +211,7 @@ export default async function RootLayout({
         )}
 
         {/* Dynamic Icon Library Support (Material, Remix, Phosphor) */}
-        <link rel="stylesheet" href="https://fonts.googleapis.com/icon?family=Material+Icons+Round" />
-        <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/remixicon@4.2.0/fonts/remixicon.css" />
-        <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.0.3/src/regular/style.css" />
-        <link rel="stylesheet" href="https://unpkg.com/@phosphor-icons/web@2.0.3/src/fill/style.css" />
+        {iconStylesheetsFor(initialTheme?.iconLibrary).map(href => <link key={href} rel="stylesheet" href={href} data-pd-icon-library="true" />)}
         {/* JSON-LD Structured Data */}
         <script
           type="application/ld+json"

@@ -408,7 +408,7 @@ export const ProductReviewsSection: React.FC<ProductReviewsSectionProps> = ({
                     <input
                       type="text"
                       required
-                      placeholder="e.g. Usman Ali"
+                      aria-label="Your name" placeholder="e.g. Usman Ali"
                       className="form-control form-control-sm"
                       value={userName}
                       onChange={(e) => setUserName(e.target.value)}
@@ -418,7 +418,7 @@ export const ProductReviewsSection: React.FC<ProductReviewsSectionProps> = ({
                     <label className="form-label small fw-semibold text-secondary mb-1">City *</label>
                     <input
                       type="text"
-                      placeholder="e.g. Rawalpindi / Lahore"
+                      aria-label="City" placeholder="e.g. Rawalpindi / Lahore"
                       className="form-control form-control-sm"
                       value={userCity}
                       onChange={(e) => setUserCity(e.target.value)}
@@ -430,7 +430,7 @@ export const ProductReviewsSection: React.FC<ProductReviewsSectionProps> = ({
                   <label className="form-label small fw-semibold text-secondary mb-1">Review Headline</label>
                   <input
                     type="text"
-                    placeholder="e.g. Excellent fit in my car, looks premium!"
+                    aria-label="Review headline" placeholder="e.g. Excellent fit in my car, looks premium!"
                     className="form-control form-control-sm"
                     value={title}
                     onChange={(e) => setTitle(e.target.value)}
@@ -442,7 +442,7 @@ export const ProductReviewsSection: React.FC<ProductReviewsSectionProps> = ({
                   <textarea
                     required
                     rows={3}
-                    placeholder="How was the product quality and fit? Share your honest experience with your car..."
+                    aria-label="Your review" placeholder="How was the product quality and fit? Share your honest experience with your car..."
                     className="form-control form-control-sm"
                     value={comment}
                     onChange={(e) => setComment(e.target.value)}
@@ -457,7 +457,7 @@ export const ProductReviewsSection: React.FC<ProductReviewsSectionProps> = ({
                   <div className="input-group input-group-sm">
                     <input
                       type="url"
-                      placeholder="Paste image link..."
+                      aria-label="Optional installed product photo URL" placeholder="Paste image link..."
                       className="form-control"
                       value={imageUrlInput}
                       onChange={(e) => setImageUrlInput(e.target.value)}

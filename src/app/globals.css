@@ -1536,3 +1536,10 @@ ins.adsbygoogle:empty {
   }
   .spotlight-card { transition: none !important; }
 }
+
+/* Do not hide initial content while animations initialize. */
+.animate-on-scroll { opacity: 1; transform: none; }
+@media (prefers-reduced-motion: reduce) {
+  .smooothy-track, .hero-slide-clickable, .smooothy-slide-clickable { transition: none !important; }
+  .pd-marquee-track { animation: none !important; }
+}

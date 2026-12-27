@@ -28,7 +28,7 @@ export function HomeServicesSection() {
                 <i className="fas fa-truck text-lg" style={{ color: theme.primaryColor }} />
               </div>
               <div>
-                <h4 className="text-sm font-bold text-slate-900">Fast Shipping</h4>
+                <p className="text-sm font-bold text-slate-900">Fast Shipping</p>
                 <p className="text-xs text-slate-500 mt-0.5">Nationwide delivery</p>
               </div>
             </div>
@@ -37,7 +37,7 @@ export function HomeServicesSection() {
                 <i className="fas fa-undo text-lg" style={{ color: theme.primaryColor }} />
               </div>
               <div>
-                <h4 className="text-sm font-bold text-slate-900">Free Delivery</h4>
+                <p className="text-sm font-bold text-slate-900">Free Delivery</p>
                 <p className="text-xs text-slate-500 mt-0.5">Rawalpindi & Islamabad</p>
               </div>
             </div>
@@ -46,7 +46,7 @@ export function HomeServicesSection() {
                 <i className="fas fa-headset text-lg" style={{ color: theme.primaryColor }} />
               </div>
               <div>
-                <h4 className="text-sm font-bold text-slate-900">24/7 Support</h4>
+                <p className="text-sm font-bold text-slate-900">24/7 Support</p>
                 <p className="text-xs text-slate-500 mt-0.5">WhatsApp assistance</p>
               </div>
             </div>
@@ -55,7 +55,7 @@ export function HomeServicesSection() {
                 <i className="fas fa-shield-alt text-lg" style={{ color: theme.primaryColor }} />
               </div>
               <div>
-                <h4 className="text-sm font-bold text-slate-900">100% Authentic</h4>
+                <p className="text-sm font-bold text-slate-900">100% Authentic</p>
                 <p className="text-xs text-slate-500 mt-0.5">Verified products</p>
               </div>
             </div>
@@ -76,7 +76,7 @@ export function HomeServicesSection() {
                   <div className="service-icon-wrap mx-auto mb-2">
                     <ThemeIcon name={s.icon} className="fs-5" style={{ color: '#d4af37' }} />
                   </div>
-                  <h6 className="fw-bold mb-1" style={{ fontSize: '0.85rem' }}>{s.title}</h6>
+                  <p className="fw-bold mb-1" style={{ fontSize: '0.85rem' }}>{s.title}</p>
                   <p className="text-muted mb-0" style={{ fontSize: '0.75rem' }}>{s.desc}</p>
                 </div>
               </div>
@@ -97,7 +97,7 @@ export function HomeServicesSection() {
                 <div className="service-icon-wrap mx-auto mb-2">
                   <ThemeIcon name={s.icon} className="fs-5" style={{ color: s.color }} />
                 </div>
-                <h6 className="fw-bold mb-1 text-dark" style={{ fontSize: '0.85rem' }}>{s.title}</h6>
+                <p className="fw-bold mb-1 text-dark" style={{ fontSize: '0.85rem' }}>{s.title}</p>
                 <p className="text-muted mb-0" style={{ fontSize: '0.75rem' }}>{s.desc}</p>
               </div>
             </div>

@@ -34,12 +34,13 @@ export const Marquee: React.FC<MarqueeProps> = ({
       }}
     >
       <div
-        className={`flex shrink-0 items-center justify-around ${
+        className={`pd-marquee-track flex shrink-0 items-center justify-around ${
           pauseOnHover ? 'hover:[animation-play-state:paused]' : ''
         }`}
         style={{
           gap,
           animation: `${reverse ? 'marqueeReverse' : 'marquee'} ${speed}s linear infinite`,
+          animationDelay: '2s',
           willChange: 'transform',
         }}
       >
@@ -47,12 +48,13 @@ export const Marquee: React.FC<MarqueeProps> = ({
       </div>
       <div
         aria-hidden="true"
-        className={`flex shrink-0 items-center justify-around ${
+        className={`pd-marquee-track flex shrink-0 items-center justify-around ${
           pauseOnHover ? 'hover:[animation-play-state:paused]' : ''
         }`}
         style={{
           gap,
           animation: `${reverse ? 'marqueeReverse' : 'marquee'} ${speed}s linear infinite`,
+          animationDelay: '2s',
           willChange: 'transform',
         }}
       >

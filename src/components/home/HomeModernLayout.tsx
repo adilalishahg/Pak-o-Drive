@@ -329,7 +329,7 @@ export const HomeModernLayout: React.FC<HomeModernLayoutProps> = ({
                     >
                       <ThemeIcon name={box.icon} style={{ fontSize: '24px' }} />
                     </div>
-                    <h5 className="fw-bold mb-2">{box.title}</h5>
+                    <h3 className="fw-bold mb-2" style={{fontSize:"1.05rem"}}>{box.title}</h3>
                     <p className="text-muted mb-0" style={{ fontSize: '0.8rem', lineHeight: 1.5 }}>{box.desc}</p>
                   </div>
                 </SpotlightCard>

@@ -35,6 +35,7 @@ export function generateThemeCss(theme: SiteTheme): string {
   return `
 :root {
   --pd-primary: ${theme.primaryColor};
+  --pd-primary-accessible: color-mix(in srgb, ${theme.primaryColor} 65%, #000);
   --pd-primary-dark: color-mix(in srgb, ${theme.primaryColor} 80%, #000);
   --pd-primary-rgb: ${primaryRgb};
   --pd-secondary: ${theme.secondaryColor};

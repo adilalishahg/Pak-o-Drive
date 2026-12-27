@@ -1,6 +1,8 @@
 'use client';
 
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
+import { usePathname } from 'next/navigation';
+import { iconStylesheetsFor } from '@/lib/iconStylesheets';
 
 /* ─── Centralized Types ────────────────────────────────────── */
 export type {
@@ -144,6 +146,17 @@ export function DynamicThemeProvider({ children, initialTheme }: DynamicThemePro
     return DEFAULT_THEME;
   });
   const [loading, setLoading] = useState(initialTheme ? false : true);
+  const pathname = usePathname();
+  useEffect(() => {
+    const desired = new Set(iconStylesheetsFor(theme.iconLibrary, pathname?.startsWith('/admin') || false));
+    const present = Array.from(document.head.querySelectorAll<HTMLLinkElement>('link[data-pd-icon-library]'));
+    for (const el of present) if (!desired.has(el.getAttribute('href') || '')) el.remove();
+    for (const href of desired) {
+      if (present.some(el => el.isConnected && el.getAttribute('href') === href)) continue;
+      const link = document.createElement('link'); link.rel = 'stylesheet'; link.href = href;
+      link.dataset.pdIconLibrary = 'true'; document.head.appendChild(link);
+    }
+  }, [theme.iconLibrary, pathname]);
 
   const fetchAndApply = useCallback(async () => {
     try {

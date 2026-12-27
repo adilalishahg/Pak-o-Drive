@@ -68,3 +68,29 @@ test('sitemap index has fixed child maps and does not need database connection',
   assert.doesNotMatch(body, /await dbConnect|findOne/);
   for (const path of ['sitemap-pages.xml','sitemap-categories.xml','sitemap-products.xml','sitemap-blog.xml']) assert.ok(body.includes(path));
 });
+
+test('optional icon libraries are conditional, while admin preview keeps all options', async () => {
+  const { iconStylesheetsFor } = await import('../src/lib/iconStylesheets.ts');
+  assert.equal(iconStylesheetsFor('fontawesome').length, 0);
+  assert.equal(iconStylesheetsFor('remix').length, 1);
+  assert.equal(iconStylesheetsFor('phosphor').length, 2);
+  assert.equal(iconStylesheetsFor('fontawesome', true).length, 4);
+});
+test('bundle recommendation thumbnails are responsive and legacy missing assets exist', async () => {
+  const { readFileSync, existsSync } = await import('node:fs');
+  const source = readFileSync('src/components/product/FrequentlyBoughtTogether.tsx', 'utf8');
+  assert.equal((source.match(/<OptimizedImage/g)||[]).length, 2);
+  assert.equal((source.match(/sizes="54px"/g)||[]).length, 2);
+  assert.ok(existsSync('public/7cf-bundle-deal.webp'));
+  assert.ok(existsSync('public/img/product-placeholder.png'));
+});
+test('hero renders with a stable initial track and accessible dot controls', async () => {
+  const { readFileSync } = await import('node:fs');
+  const source = readFileSync('src/components/common/SmooothyHeroSlider.tsx', 'utf8');
+  assert.match(source, /left: isLoopable \? '-100%' : '0'/);
+  assert.match(source, /minHeight: '24px'/);
+  assert.match(source, /aria-current/);
+  assert.match(source, /prefers-reduced-motion/);
+  const engine = readFileSync('src/lib/smooothy.ts', 'utf8');
+  assert.match(engine, /relativeX === 0 \? 'none'/);
+});

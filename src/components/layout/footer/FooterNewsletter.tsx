@@ -20,7 +20,7 @@ export const FooterNewsletter: React.FC<FooterNewsletterProps> = ({ isCleanWhite
         <form onSubmit={handleSubscribe} className="space-y-3">
           <div className="relative">
             <input
-              type="email"
+              type="email" aria-label="Email address for newsletter"
               placeholder="Your email address"
               value={email}
               onChange={(e) => setEmail(e.target.value)}
@@ -47,9 +47,9 @@ export const FooterNewsletter: React.FC<FooterNewsletterProps> = ({ isCleanWhite
 
   return (
     <div className="footer-item d-flex flex-column">
-      <h5 className="text-white mb-2" style={{ fontWeight: 700, fontSize: '0.88rem', letterSpacing: '0.3px' }}>
+      <h2 className="text-white mb-2" style={{ fontWeight: 700, fontSize: '0.88rem', letterSpacing: '0.3px' }}>
         Newsletter
-      </h5>
+      </h2>
       <p className="text-slate-300 mb-2" style={{ fontSize: '0.78rem', lineHeight: 1.45 }}>
         Subscribe to receive flash discounts, weekly top sales, and warranty perks.
       </p>
@@ -64,7 +64,7 @@ export const FooterNewsletter: React.FC<FooterNewsletterProps> = ({ isCleanWhite
       >
         <input
           className="form-control border-0 bg-transparent shadow-none px-3 py-1.5 text-dark"
-          type="email"
+          type="email" aria-label="Email address for newsletter"
           placeholder="Enter your email"
           value={email}
           onChange={(e) => setEmail(e.target.value)}

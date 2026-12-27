@@ -50,8 +50,8 @@ export function SmooothyHeroSlider({
       dragSpeed: 1.15,
       snap: true,
       infinite: isLoopable,
-      autoPlay: autoPlayEnabled,
-      autoPlayInterval: autoPlayMs,
+      autoPlay: autoPlayEnabled && !window.matchMedia('(prefers-reduced-motion: reduce)').matches,
+      autoPlayInterval: Math.max(autoPlayMs, 6000),
       onIndexChange: (idx) => setActiveIndex(idx),
     });
 
@@ -108,10 +108,9 @@ export function SmooothyHeroSlider({
         style={{
           display: 'flex',
           width: `${displaySlides.length * 100}%`,
-          willChange: 'transform',
-          transform: isLoopable
-            ? `translate3d(-${(100 / displaySlides.length).toFixed(4)}%, 0, 0)`
-            : 'translate3d(0, 0, 0)',
+          position: 'relative',
+          left: isLoopable ? '-100%' : '0',
+          transform: 'none',
         }}
       >
         {displaySlides.map((slide, idx) => {
@@ -130,15 +129,16 @@ export function SmooothyHeroSlider({
                 slideRefs.current[idx] = el;
               }}
               className="smooothy-slide"
+              aria-hidden={isClone || idx !== activeIndex + (isLoopable ? 1 : 0) ? true : undefined}
               style={{
                 width: `${100 / displaySlides.length}%`,
                 flexShrink: 0,
                 background: slide.bg || 'var(--pd-hero-grad-start, #fff7ed)',
-                transform: 'translateZ(0)',
               }}
             >
             <Link
               href={slide.btnLink || '/shop'}
+              tabIndex={isClone || idx !== activeIndex + (isLoopable ? 1 : 0) ? -1 : undefined}
               className="smooothy-slide-clickable text-decoration-none"
               style={{
                 display: 'flex',
@@ -326,10 +326,9 @@ export function SmooothyHeroSlider({
       {showDots && slides.length > 1 && (
         <div
           style={{
-            position: 'absolute',
-            bottom: '12px',
-            left: 0,
-            right: 0,
+            position: 'relative',
+            minHeight: '28px',
+            padding: '2px 0',
             display: 'flex',
             alignItems: 'center',
             justifyContent: 'center',
@@ -352,12 +351,14 @@ export function SmooothyHeroSlider({
                 padding: 0,
                 cursor: 'pointer',
                 borderRadius: '4px',
-                height: '6px',
-                width: i === activeIndex ? '24px' : '7px',
-                background: i === activeIndex ? 'var(--pd-primary, #ea580c)' : 'rgba(15,23,42,0.25)',
-                transition: 'all 0.3s cubic-bezier(0.16, 1, 0.3, 1)',
+                minHeight: '24px',
+                minWidth: '26px',
+                display: 'grid',
+                placeItems: 'center',
+                background: 'transparent',
               }}
-            />
+              aria-current={i === activeIndex ? 'true' : undefined}
+            ><span aria-hidden="true" style={{ height: 6, width: i === activeIndex ? 24 : 7, borderRadius: 4, background: i === activeIndex ? 'var(--pd-primary, #ea580c)' : 'rgba(15,23,42,0.4)' }} /></button>
           ))}
         </div>
       )}
