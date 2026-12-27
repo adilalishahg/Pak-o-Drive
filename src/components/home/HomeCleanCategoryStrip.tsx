@@ -2,7 +2,7 @@
 
 import React, { useRef, useState, useEffect, useCallback } from 'react';
 import Link from 'next/link';
-import Image from 'next/image';
+import { OptimizedImage } from '@/components/common/OptimizedImage';
 import { IProduct } from '@/types';
 
 export interface HomeCleanCategoryStripProps {
@@ -137,7 +137,7 @@ export const HomeCleanCategoryStrip: React.FC<HomeCleanCategoryStripProps> = ({
     setCanScrollRight(scrollLeft < scrollWidth - clientWidth - 10);
   }, []);
 
-  // ── Auto-Advance Every 2 Seconds with Silky-Smooth Animation ──
+  // ── Auto-Advance every 5 seconds with Silky-Smooth Animation ──
   const isInteractingRef = useRef(false);
   const autoPlayTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
   const resumeTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -171,10 +171,10 @@ export const HomeCleanCategoryStrip: React.FC<HomeCleanCategoryStripProps> = ({
 
   const startAutoPlay = useCallback(() => {
     stopAutoPlay();
-    if (categoryCards.length <= 1) return;
+    if (categoryCards.length <= 1 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
     autoPlayTimerRef.current = setInterval(() => {
       stepForward();
-    }, 2000);
+    }, 5000);
   }, [categoryCards.length, stepForward, stopAutoPlay]);
 
   const scheduleResume = useCallback((delayMs = 2000) => {
@@ -358,11 +358,11 @@ export const HomeCleanCategoryStrip: React.FC<HomeCleanCategoryStripProps> = ({
 
               {/* Bottom Product Image on Subtle Gray Pedestal */}
               <div className="relative w-full h-[120px] mt-auto rounded-b-lg overflow-hidden flex items-center justify-center p-2 bg-[#f8f9fa]">
-                <Image
+                <OptimizedImage
                   src={cat.image}
                   alt={cat.name}
                   fill
-                  sizes="(max-width: 768px) 205px, 205px"
+                  sizes="205px"
                   className="object-contain transition-transform duration-300 group-hover:scale-105 p-1.5"
                 />
               </div>

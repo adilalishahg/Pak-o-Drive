@@ -50,31 +50,14 @@ function buildUrlEntry(opts: {
 }
 
 export async function buildSitemapIndexXml(): Promise<string> {
-  await dbConnect();
+  // The index only points to fixed child maps. It must be available even
+  // during a cold start or a temporary database outage. Child maps retain
+  // real item lastmod values; an index lastmod is optional.
   const baseUrl = resolveCanonicalBaseUrl();
-
-  const [latestProduct, latestCategory, latestBlog] = await Promise.all([
-    Product.findOne({ status: { $ne: 'draft' }, seoNoIndex: { $ne: true } }).sort({ updatedAt: -1 }).select('updatedAt').lean(),
-    Category.findOne({ isActive: { $ne: false }, seoNoIndex: { $ne: true } }).sort({ updatedAt: -1 }).select('updatedAt').lean(),
-    BlogPost.findOne({ isPublished: true }).sort({ updatedAt: -1 }).select('updatedAt').lean(),
-  ]);
-
-  const sitemaps = [
-    { loc: `${baseUrl}/sitemap-pages.xml`, lastmod: (latestProduct as any)?.updatedAt },
-    { loc: `${baseUrl}/sitemap-categories.xml`, lastmod: (latestCategory as any)?.updatedAt },
-    { loc: `${baseUrl}/sitemap-products.xml`, lastmod: (latestProduct as any)?.updatedAt },
-    { loc: `${baseUrl}/sitemap-blog.xml`, lastmod: (latestBlog as any)?.updatedAt },
-  ];
-
+  const paths = ['/sitemap-pages.xml', '/sitemap-categories.xml', '/sitemap-products.xml', '/sitemap-blog.xml'];
   return `<?xml version="1.0" encoding="UTF-8"?>
 <sitemapindex xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-${sitemaps
-  .map(
-    (s) => `  <sitemap>
-    <loc>${escapeXml(s.loc)}</loc>${s.lastmod ? `\n    <lastmod>${new Date(s.lastmod).toISOString()}</lastmod>` : ''}
-  </sitemap>`
-  )
-  .join('\n')}
+${paths.map(path => `  <sitemap><loc>${escapeXml(baseUrl + path)}</loc></sitemap>`).join('\n')}
 </sitemapindex>`;
 }
 

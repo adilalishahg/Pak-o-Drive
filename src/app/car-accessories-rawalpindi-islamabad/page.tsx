@@ -4,7 +4,7 @@ import { resolveCanonicalBaseUrl } from '@/lib/seo/config';
 
 const path = '/car-accessories-rawalpindi-islamabad';
 const title = 'Car Accessories in Rawalpindi & Islamabad';
-const description = 'Shop car accessories, LED headlights, car care, perfumes and more with Pakodrive. Online orders and cash on delivery in Rawalpindi and Islamabad.';
+const description = 'Shop LED headlights, Mehran mirrors, car perfumes and detailing products in Rawalpindi & Islamabad. Free local delivery and cash on delivery.';
 export function generateMetadata(): Metadata {
   const canonical = resolveCanonicalBaseUrl() + path;
   return { title, description, alternates: { canonical }, openGraph: {
@@ -14,10 +14,10 @@ export function generateMetadata(): Metadata {
 
 const categories = [
   { name: 'Car accessories', href: '/category/car-accessories', info: 'Find practical accessories for your daily vehicle.' },
-  { name: 'LED headlights and DRL', href: '/category/car-lights', info: 'Check bulb socket type and fitment before ordering.' },
-  { name: 'Car care and detailing', href: '/category/car-care-polish', info: 'Explore cleaning and detailing products for your interior and exterior.' },
-  { name: 'Car perfumes', href: '/category/perfumes', info: 'Compare dashboard fragrance and diffuser options.' },
-  { name: 'Side mirrors', href: '/category/exterior-mirrors', info: 'Match your vehicle model and mirror side.' },
+  { name: 'LED headlights and DRL', href: '/category/car-lights', info: 'Compare H4, H7, H11 and 9005 headlights, DRL and parking lights; verify the original socket before ordering.' },
+  { name: 'Car care and detailing', href: '/category/car-care-polish', info: 'Compare car wax, dashboard polish, foam cleaner, tyre care and microfiber towels by pack and surface.' },
+  { name: 'Car perfumes', href: '/category/perfumes', info: 'Compare dashboard fragrance, solar-powered diffuser and room spray options.' },
+  { name: 'Side mirrors', href: '/category/exterior-mirrors', info: 'Compare Suzuki Mehran single and pair mirror options and match your vehicle model and mirror side.' },
 ];
 
 export default function TwinCitiesShopPage() {
@@ -27,7 +27,7 @@ export default function TwinCitiesShopPage() {
       <header className="rounded-3xl border border-slate-200 bg-slate-50 p-6 sm:p-10">
         <p className="text-sm font-semibold text-slate-600">Pakodrive · Twin Cities</p>
         <h1 className="text-3xl sm:text-5xl font-bold mb-4">Car Accessories in Rawalpindi &amp; Islamabad</h1>
-        <p className="text-base sm:text-lg max-w-3xl">Shop online with Pakodrive, based in Rawalpindi. Compare vehicle accessories, LED lighting, car care and fragrances, with cash on delivery available in the twin cities and across Pakistan.</p>
+        <p className="text-base sm:text-lg max-w-3xl">Shop online with Pakodrive, based in Rawalpindi. Compare vehicle accessories, LED lighting, car care and fragrances, with cash on delivery available in the twin cities and across Pakistan. Free local delivery for eligible Rawalpindi and Islamabad addresses is calculated at checkout.</p>
         <Link href="/shop?category=car-accessories" className="btn btn-dark mt-4">Shop car accessories</Link>
       </header>
       <section aria-labelledby="categories" className="mt-10">
@@ -37,6 +37,11 @@ export default function TwinCitiesShopPage() {
             <h3 className="text-lg font-bold text-slate-900">{c.name}</h3><p className="text-slate-700 m-0">{c.info}</p>
           </Link>)}
         </div>
+      </section>
+      <section aria-labelledby="local-faq" className="mt-10 grid gap-4 sm:grid-cols-2">
+        <h2 id="local-faq" className="text-2xl font-bold sm:col-span-2">Buying car accessories locally</h2>
+        <div className="border border-slate-200 rounded-2xl p-5"><h3 className="font-bold">Is delivery free in Rawalpindi and Islamabad?</h3><p className="text-slate-700 m-0">Eligible addresses in these cities currently qualify for free delivery. Enter your city at checkout to confirm the current rate before ordering.</p></div>
+        <div className="border border-slate-200 rounded-2xl p-5"><h3 className="font-bold">How can I choose the right part?</h3><p className="text-slate-700 m-0">Check fitment, vehicle year, socket or side, as appropriate. Ask our team if your existing part differs from the listing photo.</p></div>
       </section>
       <section aria-labelledby="order" className="mt-10 border-t border-slate-200 pt-8">
         <h2 id="order" className="text-2xl font-bold mb-3">Ordering in the twin cities</h2>

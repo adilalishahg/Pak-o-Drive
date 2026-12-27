@@ -1,7 +1,8 @@
 import React from 'react';
 import { notFound, permanentRedirect } from 'next/navigation';
 import type { Metadata } from 'next';
-import Image from 'next/image';
+import { OptimizedImage } from '@/components/common/OptimizedImage';
+import { LOCAL_CATEGORY_CONTENT } from '@/lib/seo/localCategoryContent';
 import Link from 'next/link';
 import dbConnect from '@/lib/mongodb';
 import Category from '@/models/Category';
@@ -97,7 +98,10 @@ export async function generateMetadata({ params, searchParams }: PageProps): Pro
     ? stripBrandSuffix(category.seoTitle.trim())
     : autoSeo.seoTitle;
   const title = pageNum > 1 ? `${rawTitle} — Page ${pageNum}` : rawTitle;
-  const description = category?.seoDescription?.trim() || autoSeo.seoDescription;
+  const localName = LOCAL_CATEGORY_CONTENT[category?.slug || slug];
+  const description = category?.seoDescription?.trim() || (localName
+    ? `Shop ${catName.toLowerCase()} online in Rawalpindi, Islamabad and across Pakistan. Compare current prices, specifications and COD delivery at Pakodrive.`
+    : autoSeo.seoDescription);
 
   const baseCanonical = category?.canonicalUrl?.trim() || `${siteUrl}/category/${category?.slug || slug}`;
   const canonicalUrl = pageNum > 1 ? `${baseCanonical}?page=${pageNum}` : baseCanonical;
@@ -156,6 +160,7 @@ export default async function CategoryProgrammaticPage({ params, searchParams }:
   }
 
   const catSlug = category?.slug || slug;
+  const localContent = LOCAL_CATEGORY_CONTENT[catSlug];
   const catName = category?.name || formatCategoryLabel(slug);
   const autoSeo = generateDeterministicCategorySeo({
     name: catName,
@@ -410,15 +415,7 @@ export default async function CategoryProgrammaticPage({ params, searchParams }:
                       href={productUrl}
                       className="relative w-full aspect-square bg-slate-100 overflow-hidden block"
                     >
-                      <Image
-                        src={img}
-                        alt=""
-                        fill
-                        aria-hidden="true"
-                        sizes="(max-width: 640px) 50vw, 25vw"
-                        className="object-cover blur-2xl opacity-35 scale-110 pointer-events-none"
-                      />
-                      <Image
+                      <OptimizedImage
                         src={img}
                         alt={imgAlt}
                         fill
@@ -518,6 +515,16 @@ export default async function CategoryProgrammaticPage({ params, searchParams }:
                 </Link>
               )}
             </nav>
+          )}
+
+          {/* Local buyers get practical, category-specific advice without duplicate doorway pages. */}
+          {localContent && totalProducts > 0 && (
+            <section className="mt-8 bg-white border border-slate-200 rounded-2xl p-6 space-y-3" aria-labelledby="local-buying-guidance">
+              <h2 id="local-buying-guidance" className="text-xl font-bold text-slate-900 m-0">{localContent.heading}</h2>
+              <p className="text-slate-700 m-0">{localContent.body}</p>
+              <p className="text-slate-700 m-0">{localContent.tip}</p>
+              <p className="text-slate-700 m-0">Free delivery for eligible Rawalpindi and Islamabad addresses under our current checkout terms, with cash on delivery available. <Link href="/car-accessories-rawalpindi-islamabad" className="underline font-semibold">Shop local car accessories in the twin cities</Link> or <Link href="/shipping-policy" className="underline">check delivery information</Link>.</p>
+            </section>
           )}
 
           {/* Related Buying Guides */}

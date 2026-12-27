@@ -42,3 +42,29 @@ test('rendered product image has responsive source candidates and fill geometry'
   assert.match(markup, /position:absolute/);
   assert.match(markup, /fetchPriority="high"/);
 });
+
+test('home strip uses responsive category images without starting motion for reduced-motion visitors', async () => {
+  const { readFileSync } = await import('node:fs');
+  const source = readFileSync('src/components/home/HomeCleanCategoryStrip.tsx', 'utf8');
+  assert.match(source, /<OptimizedImage\s+src=\{cat\.image\}/);
+  assert.match(source, /sizes="205px"/);
+  assert.match(source, /prefers-reduced-motion: reduce/);
+});
+
+test('local guidance covers existing categories with category-specific advice', async () => {
+  const { LOCAL_CATEGORY_CONTENT } = await import('../src/lib/seo/localCategoryContent.ts');
+  for (const slug of ['car-accessories', 'car-lights', 'car-care-polish', 'perfumes', 'exterior-mirrors']) {
+    assert.match(LOCAL_CATEGORY_CONTENT[slug].heading, /Rawalpindi & Islamabad/);
+    assert.ok(LOCAL_CATEGORY_CONTENT[slug].tip.length > 40);
+  }
+  assert.match(LOCAL_CATEGORY_CONTENT['car-lights'].body, /H4, H7, H11 and 9005/);
+  assert.match(LOCAL_CATEGORY_CONTENT['exterior-mirrors'].body, /Mehran/);
+});
+
+test('sitemap index has fixed child maps and does not need database connection', async () => {
+  const { readFileSync } = await import('node:fs');
+  const source = readFileSync('src/lib/seo/sitemapBuilder.ts', 'utf8');
+  const body = source.split('export async function buildSitemapIndexXml')[1].split('export async function buildPagesSitemapXml')[0];
+  assert.doesNotMatch(body, /await dbConnect|findOne/);
+  for (const path of ['sitemap-pages.xml','sitemap-categories.xml','sitemap-products.xml','sitemap-blog.xml']) assert.ok(body.includes(path));
+});
