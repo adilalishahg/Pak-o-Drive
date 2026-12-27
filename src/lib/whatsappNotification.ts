@@ -47,7 +47,7 @@ export function formatOrderWhatsAppMessage(order: any): string {
     `━━━━━━━━━━━━━━━━━━━━━\n` +
     `📋 *Order ID:* #${shortId}\n` +
     `🧾 *Subtotal:* Rs. ${itemsTotal.toLocaleString()}\n` +
-    `🚚 *Delivery Fee:* ${shippingFee > 0 ? `Rs. ${shippingFee.toLocaleString()}` : 'FREE (Twin Cities)'}\n` +
+    `🚚 *Delivery Fee:* ${shippingFee > 0 ? `Rs. ${shippingFee.toLocaleString()}` : 'FREE'}\n` +
     (onlineDiscount > 0 ? `🎁 *Online Discount:* -Rs. ${onlineDiscount.toLocaleString()}\n` : '') +
     `💳 *Payment Mode:* ${paymentMethod} ${paymentMethod !== 'COD' ? '(Advance Transfer - Check Proof)' : '(COD)'}\n` +
     `💰 *Total Amount:* Rs. ${total.toLocaleString()}\n` +
@@ -63,7 +63,7 @@ export function formatOrderWhatsAppMessage(order: any): string {
     `━━━━━━━━━━━━━━━━━━━━━\n` +
     `🕒 *Time:* ${new Date().toLocaleString('en-PK', { timeZone: 'Asia/Karachi' })}\n` +
     `🌐 *Source:* Web Checkout (${order.utmSource || 'Direct'})\n` +
-    `👉 *Admin Order Link:* https://pakodrive.com/admin/orders`
+    `👉 *Admin Order Link:* https://pakodrive.pk/admin/orders`
   );
 }
 
@@ -92,7 +92,7 @@ export function formatTrendsWhatsAppDigest(report: IntelligenceReportPayload): s
     `🏆 *TOP WINNING PRODUCTS & HOOKS TODAY:*` +
     trendsSummary +
     `\n━━━━━━━━━━━━━━━━━━━━━\n` +
-    `📥 *Full Video Shot Lists & Scripts:* https://pakodrive.com/admin/trending-intelligence`
+    `📥 *Full Video Shot Lists & Scripts:* https://pakodrive.pk/admin/trending-intelligence`
   );
 }
 

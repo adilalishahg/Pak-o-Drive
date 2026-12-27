@@ -120,10 +120,12 @@ export function calculateDeliveryFee(cityName?: string | null, cartTotal: number
     };
   }
 
-  const clean = cityName.trim().toLowerCase();
+  const normalized = cityName.trim().toLowerCase().replace(/\s+/g, ' ');
+  const aliases: Record<string, string> = { rwp: 'rawalpindi', isb: 'islamabad', 'wah cantonment': 'wah cantt', 'mingora': 'mingora (swat)', 'muzaffarabad': 'muzaffarabad (ajk)', 'rawalakot': 'rawalakot (ajk)', 'kotli': 'kotli (ajk)', 'mirpur ajk': 'mirpur (ajk)' };
+  const clean = aliases[normalized] || normalized;
 
   // 1. Twin Cities (Always Free)
-  if (TWIN_CITIES.some((c) => clean.includes(c) || c.includes(clean))) {
+  if (TWIN_CITIES.includes(clean)) {
     return {
       zone: 'Twin Cities (Local Hub)',
       originalRate: 0,
@@ -135,7 +137,7 @@ export function calculateDeliveryFee(cityName?: string | null, cartTotal: number
   }
 
   // 2. Sindh (Karachi, Sukkur, Hyderabad)
-  if (SINDH_CITIES.some((c) => clean.includes(c) || c.includes(clean))) {
+  if (SINDH_CITIES.includes(clean)) {
     const base = BASE_SHIPPING_RATES.SINDH;
     if (cartTotal >= 8000) {
       return {
@@ -173,7 +175,7 @@ export function calculateDeliveryFee(cityName?: string | null, cartTotal: number
   }
 
   // 3. Punjab & KPK Hubs
-  if (PUNJAB_KPK_CITIES.some((c) => clean.includes(c) || c.includes(clean))) {
+  if (PUNJAB_KPK_CITIES.includes(clean)) {
     const base = BASE_SHIPPING_RATES.PUNJAB_KPK;
     if (cartTotal >= 5000) {
       return {
@@ -200,7 +202,7 @@ export function calculateDeliveryFee(cityName?: string | null, cartTotal: number
   }
 
   // 4. Balochistan & Remote / AJK
-  if (REMOTE_BALOCHISTAN_AJK_CITIES.some((c) => clean.includes(c) || c.includes(clean))) {
+  if (REMOTE_BALOCHISTAN_AJK_CITIES.includes(clean)) {
     const base = BASE_SHIPPING_RATES.REMOTE;
     if (cartTotal >= 8000) {
       return {

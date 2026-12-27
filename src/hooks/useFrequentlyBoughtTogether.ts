@@ -1,14 +1,15 @@
 'use client';
 
 import { useState, useEffect, useCallback, useMemo } from 'react';
-import { IProduct } from '@/types';
+import { IProduct, IProductVariant } from '@/types';
 import { useCart } from '@/context/CartContext';
 
 export interface UseFrequentlyBoughtTogetherProps {
   currentProduct: IProduct;
+  selectedVariant?: IProductVariant;
 }
 
-export function useFrequentlyBoughtTogether({ currentProduct }: UseFrequentlyBoughtTogetherProps) {
+export function useFrequentlyBoughtTogether({ currentProduct, selectedVariant }: UseFrequentlyBoughtTogetherProps) {
   const { addToCart } = useCart();
   const [companionProduct, setCompanionProduct] = useState<IProduct | null>(null);
   const [includeCompanion, setIncludeCompanion] = useState(true);
@@ -25,7 +26,7 @@ export function useFrequentlyBoughtTogether({ currentProduct }: UseFrequentlyBou
         const data = await res.json();
         if (isMounted && data.success && Array.isArray(data.data)) {
           // Exclude current product and pick a complementary accessory
-          const companions = data.data.filter((p: IProduct) => p._id !== currentProduct._id);
+          const companions = data.data.filter((p: IProduct) => p._id !== currentProduct._id && !p.variants?.length && p.stock !== 0);
           if (companions.length > 0) {
             setCompanionProduct(companions[0]);
           }
@@ -42,31 +43,25 @@ export function useFrequentlyBoughtTogether({ currentProduct }: UseFrequentlyBou
   }, [currentProduct._id, currentProduct.category]);
 
   const rawTotal = useMemo(() => {
-    const mainPrice = currentProduct.price || 0;
+    const mainPrice = selectedVariant?.price ?? currentProduct.price;
     const compPrice = includeCompanion && companionProduct ? companionProduct.price : 0;
     return mainPrice + compPrice;
-  }, [currentProduct.price, companionProduct, includeCompanion]);
+  }, [currentProduct.price, selectedVariant, companionProduct, includeCompanion]);
 
-  // Apply bundle discount if companion is included (e.g. 8% discount, min Rs. 100)
-  const discountSavings = useMemo(() => {
-    if (!includeCompanion || !companionProduct) return 0;
-    return Math.max(100, Math.round(rawTotal * 0.08));
-  }, [includeCompanion, companionProduct, rawTotal]);
-
-  const bundleFinalPrice = useMemo(() => {
-    return Math.max(0, rawTotal - discountSavings);
-  }, [rawTotal, discountSavings]);
+  const discountSavings = 0;
+  const bundleFinalPrice = rawTotal;
+  const canAdd = (!currentProduct.variants?.length || !!selectedVariant) && (selectedVariant?.stock ?? currentProduct.stock) !== 0;
 
   const handleAddBundle = useCallback(() => {
-    // Add current product
-    addToCart(currentProduct, 1);
+    if (!canAdd) return;
+    addToCart(currentProduct, 1, selectedVariant);
     // Add companion if selected
     if (includeCompanion && companionProduct) {
       addToCart(companionProduct, 1);
     }
     setAdded(true);
     setTimeout(() => setAdded(false), 2500);
-  }, [addToCart, currentProduct, includeCompanion, companionProduct]);
+  }, [addToCart, currentProduct, selectedVariant, canAdd, includeCompanion, companionProduct]);
 
   return {
     companionProduct,
@@ -78,5 +73,6 @@ export function useFrequentlyBoughtTogether({ currentProduct }: UseFrequentlyBou
     discountSavings,
     bundleFinalPrice,
     handleAddBundle,
+    canAdd,
   };
 }

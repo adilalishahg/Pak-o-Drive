@@ -6,6 +6,7 @@ import { useAdminOrders } from '../../../hooks/useAdminOrders';
 import { OrderMetricsBar } from '../../../components/admin/orders/OrderMetricsBar';
 import { OrderFiltersBar } from '../../../components/admin/orders/OrderFiltersBar';
 import { OrdersTable } from '../../../components/admin/orders/OrdersTable';
+import { OrderFinancePanel } from '@/components/admin/orders/OrderFinancePanel';
 import { CourierBookingPanel } from '../../../components/admin/orders/CourierBookingPanel';
 
 export default function AdminOrdersPage() {
@@ -32,6 +33,7 @@ export default function AdminOrdersPage() {
     handleToggleReady,
     handleBookCourier,
     handlePrintReceipt,
+    handleOrderRecord,
   } = useAdminOrders();
 
   if (loading && orders.length === 0) {
@@ -55,7 +57,7 @@ export default function AdminOrdersPage() {
             Orders &amp; Courier Dispatch Center
           </h3>
           <p className="text-muted mb-0" style={{ fontSize: '0.88rem' }}>
-            Real-time COD customer ledger, 1-click Trax/Leopards/TCS courier booking &amp; live logistics tracking.
+            Customer orders, verified payment, actual courier tracking and order expenses.
           </p>
         </div>
         <Link href="/admin" className="btn btn-outline-secondary btn-sm rounded-pill px-3">
@@ -112,6 +114,7 @@ export default function AdminOrdersPage() {
         </div>
 
         <div className="col-12 col-xl-4">
+          {selectedOrder && <OrderFinancePanel key={selectedOrder._id} order={selectedOrder} onSave={handleOrderRecord} />}
           <CourierBookingPanel
             selectedOrder={selectedOrder}
             selectedCourier={selectedCourier}

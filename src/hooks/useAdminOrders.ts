@@ -16,14 +16,11 @@ export function useAdminOrders() {
   const [dispatchReady, setDispatchReady] = useState<Record<string, boolean>>({});
   const [courierStatus, setCourierStatus] = useState<Record<string, string>>({});
   const [selectedOrder, setSelectedOrder] = useState<OrderData | null>(null);
-  const [selectedCourier, setSelectedCourier] = useState<'TCS' | 'LEOPARDS' | 'TRAX'>('LEOPARDS');
+  const [selectedCourier, setSelectedCourier] = useState<'TCS' | 'LEOPARDS' | 'TRAX' | 'POSTEX' | 'CALLCOURIER' | 'LOCAL'>('LEOPARDS');
   const [bookingLoading, setBookingLoading] = useState(false);
   const [toast, setToast] = useState<{ msg: string; type: 'success' | 'error' } | null>(null);
 
-  const [logs, setLogs] = useState<Array<{ text: string; type: string }>>([
-    { text: 'Order #9870 TCS Tracking: Dispatched', type: 'TCS' },
-    { text: 'Order #9869 Leopards Slips Generated', type: 'LEOPARDS' },
-  ]);
+  const [logs, setLogs] = useState<Array<{text:string;type:string}>>([]);
 
   const showToast = useCallback((msg: string, type: 'success' | 'error' = 'success') => {
     setToast({ msg, type });
@@ -45,19 +42,13 @@ export function useAdminOrders() {
         json.data.forEach((o: OrderData) => {
           readyMap[o._id] = o.status !== 'Pending' && o.status !== 'Cancelled';
 
-          if (o.status === 'Shipped') {
-            const index = o._id.charCodeAt(0) % 3;
-            const cNames = ['TCS: Dispatched', 'Leopards: Slips Generated', 'TRAX: Created'];
-            courierMap[o._id] = cNames[index];
-          } else if (o.status === 'Delivered') {
-            courierMap[o._id] = 'Delivered';
-          } else if (o.status === 'Processing') {
-            courierMap[o._id] = 'Leopards: Processing';
-          } else {
-            courierMap[o._id] = 'Not Booked';
-          }
+          courierMap[o._id] = o.trackingVerified && o.trackingNumber
+            ? `${o.courierName}: ${o.trackingNumber}`
+            : o.trackingNumber ? 'Legacy tracking — verify' : 'Not booked';
+
         });
 
+        setLogs(json.data.filter((o:OrderData)=>o.trackingVerified && o.trackingNumber).slice(0,10).map((o:OrderData)=>({text:`Order #${o._id.slice(-6)}: ${o.trackingNumber}`,type:o.courierName||'Courier'})));
         setDispatchReady(readyMap);
         setCourierStatus(courierMap);
 
@@ -97,52 +88,50 @@ export function useAdminOrders() {
           body: JSON.stringify({ status: newStatus }),
         });
         const json = await res.json();
-        if (json.success) {
-          setOrders((prev) => prev.map((o) => (o._id === orderId ? { ...o, status: newStatus as any } : o)));
-          setSelectedOrder((prev) => (prev && prev._id === orderId ? { ...prev, status: newStatus as any } : prev));
-          showToast(`Order status updated to "${newStatus}".`);
-        }
-      } catch {
-        showToast('Failed to update status', 'error');
+        if (!res.ok || !json.success) throw new Error(json.error || 'Status update failed');
+        await fetchOrders();
+        showToast(`Order status updated to "${newStatus}".`);
+
+      } catch (err) {
+        showToast(err instanceof Error ? err.message : 'Failed to update status', 'error');
       }
     },
-    [showToast]
+    [showToast, fetchOrders]
   );
 
   const handleToggleReady = useCallback(
-    (orderId: string) => {
-      setDispatchReady((prev) => {
-        const nextState = !prev[orderId];
-        if (nextState) {
-          handleStatusChange(orderId, 'Processing');
-        }
-        return { ...prev, [orderId]: nextState };
-      });
-    },
+    (orderId: string) => { void handleStatusChange(orderId, 'Processing'); },
     [handleStatusChange]
   );
 
-  const handleBookCourier = useCallback(async () => {
+  const handleBookCourier = useCallback(async (trackingNumber: string) => {
     if (!selectedOrder) return;
     setBookingLoading(true);
-
     try {
-      await new Promise((resolve) => setTimeout(resolve, 800));
-      const newStatusText = `${selectedCourier}: Booked (CN#${Math.floor(100000 + Math.random() * 900000)})`;
+      const courier = {TCS:'TCS',LEOPARDS:'Leopards',TRAX:'Trax',POSTEX:'PostEx',CALLCOURIER:'CallCourier',LOCAL:'Manual'}[selectedCourier];
+      const response = await fetch(`/api/orders/${selectedOrder._id}/courier`, {
+        method:'POST',headers:{'Content-Type':'application/json'},
+        body:JSON.stringify({courier,trackingNumber,confirmed:true})
+      });
+      const result = await response.json();
+      if (!response.ok || !result.success) throw new Error(result.error || 'Unable to record tracking');
+      await fetchOrders();
+      showToast('Real courier tracking saved. Mark shipped only after actual dispatch.');
+    } catch (err) { showToast(err instanceof Error ? err.message : 'Error recording tracking','error'); }
+    finally { setBookingLoading(false); }
+  }, [selectedOrder,selectedCourier,fetchOrders,showToast]);
 
-      setCourierStatus((prev) => ({ ...prev, [selectedOrder._id]: newStatusText }));
-      setLogs((prev) => [{ text: `Order #${selectedOrder._id.slice(-4)} ${newStatusText}`, type: selectedCourier }, ...prev]);
-
-      await handleStatusChange(selectedOrder._id, 'Shipped');
-      showToast(`Consignment booked with ${selectedCourier}!`);
-    } catch {
-      showToast('Error booking courier', 'error');
-    } finally {
-      setBookingLoading(false);
-    }
-  }, [selectedOrder, selectedCourier, handleStatusChange, showToast]);
+  const handleOrderRecord = useCallback(async (body:Record<string,unknown>) => {
+    if (!selectedOrder) return;
+    const response = await fetch(`/api/orders/${selectedOrder._id}`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)});
+    const result=await response.json();
+    if (!response.ok || !result.success) throw new Error(result.error||'Record failed');
+    await fetchOrders();
+    showToast('Order record saved.');
+  },[selectedOrder,fetchOrders,showToast]);
 
   const handlePrintReceipt = useCallback((order: OrderData) => {
+    const escape = (v:unknown) => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c] || c));
     const printWindow = window.open('', '_blank', 'width=420,height=600');
     if (!printWindow) return;
 
@@ -169,13 +158,13 @@ export function useAdminOrders() {
         <div class="header">
           <div class="logo">PAK-O-DRIVE</div>
           <div>Automotive Accessories & Tech</div>
-          <div>Helpline: +92 318 5205667</div>
+          <div>Helpline: +92 321 8827748</div>
         </div>
         <div class="row"><span>Order ID:</span><span class="bold">#${order._id.slice(-6).toUpperCase()}</span></div>
         <div class="row"><span>Date:</span><span>${new Date(order.createdAt).toLocaleDateString()}</span></div>
-        <div class="row"><span>Customer:</span><span class="bold">${order.customerDetails?.name || 'Customer'}</span></div>
-        <div class="row"><span>Phone:</span><span>${order.customerDetails?.phone || ''}</span></div>
-        <div class="row"><span>City:</span><span>${order.customerDetails?.city || ''}</span></div>
+        <div class="row"><span>Customer:</span><span class="bold">${escape(order.customerDetails?.name || 'Customer')}</span></div>
+        <div class="row"><span>Phone:</span><span>${escape(order.customerDetails?.phone)}</span></div>
+        <div class="row"><span>City:</span><span>${escape(order.customerDetails?.city)}</span></div>
         <div class="divider"></div>
         <table class="items-table">
           <thead>
@@ -186,7 +175,7 @@ export function useAdminOrders() {
               .map(
                 (item) => `
               <tr>
-                <td>${item.name} ${item.variantName ? `(${item.variantName})` : ''}</td>
+                <td>${escape(item.name)} ${item.variantName ? `(${escape(item.variantName)})` : ''}</td>
                 <td style="text-align:center">${item.quantity}</td>
                 <td style="text-align:right">${(item.price * item.quantity).toLocaleString()}</td>
               </tr>
@@ -249,5 +238,6 @@ export function useAdminOrders() {
     handleToggleReady,
     handleBookCourier,
     handlePrintReceipt,
+    handleOrderRecord,
   };
 }

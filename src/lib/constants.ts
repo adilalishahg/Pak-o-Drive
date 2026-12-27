@@ -130,8 +130,8 @@ export const TRUST_BADGES = [
   },
   {
     icon: 'Truck',
-    title: 'Free Delivery on 2+ Products',
-    subtitle: 'Order 2 or more products and get free delivery across Pakistan',
+    title: 'Free Local Delivery',
+    subtitle: 'Free in Rawalpindi & Islamabad; nationwide free delivery on orders of Rs. 8,000+',
   },
   {
     icon: 'Truck',

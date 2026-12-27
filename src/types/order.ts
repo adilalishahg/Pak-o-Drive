@@ -12,6 +12,7 @@ export interface ICustomerDetails {
   phone: string;
   address: string;
   city: string;
+  notes?: string;
 }
 
 export interface IOrderItem {
@@ -40,6 +41,10 @@ export interface IOrder {
   courierName?: string;
   trackingNumber?: string;
   trackingUrl?: string;
+  trackingVerified?: boolean;
+  paymentStatus?: 'unpaid' | 'pending_verification' | 'paid' | 'refunded';
+  paymentReference?: string;
+  expenses?: { supplier: number; shipping: number; packing: number; fees: number; refunds: number };
   utmSource?: string;
   utmMedium?: string;
   utmCampaign?: string;
@@ -53,6 +58,7 @@ export interface OrderData {
     phone: string;
     address: string;
     city: string;
+  notes?: string;
   };
   items: Array<{
     productId?: string;
@@ -77,12 +83,17 @@ export interface OrderData {
   courierName?: string;
   trackingNumber?: string;
   trackingUrl?: string;
+  trackingVerified?: boolean;
+  paymentStatus?: 'unpaid' | 'pending_verification' | 'paid' | 'refunded';
+  paymentReference?: string;
+  expenses?: { supplier: number; shipping: number; packing: number; fees: number; refunds: number };
 }
 
 export interface CheckoutFormData {
   fullName: string;
   phone: string;
   city: string;
+  notes?: string;
   address: string;
   email: string;
   orderNotes: string;

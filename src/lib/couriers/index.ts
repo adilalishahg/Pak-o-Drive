@@ -19,7 +19,7 @@ export function getCourierTrackingUrl(courier: CourierProvider, trackingNumber: 
     case 'CallCourier':
       return `https://callcourier.com.pk/tracking/?cn=${cn}`;
     default:
-      return `https://pakodrive.com/track-order?orderId=${cn}`;
+      return `https://pakodrive.pk/track-order?orderId=${cn}`;
   }
 }
 
@@ -55,7 +55,7 @@ export async function bookCourierParcel(
         }),
       });
       const data = await res.json();
-      if (data.statusCode === '200' && data.distr?.trackingNumber) {
+      if (res.ok && String(data.statusCode) === '200' && typeof data.distr?.trackingNumber === 'string' && data.distr.trackingNumber.trim()) {
         const trackingNum = data.distr.trackingNumber;
         return {
           success: true,
@@ -94,7 +94,7 @@ export async function bookCourierParcel(
         }),
       });
       const data = await res.json();
-      if (data.status === 0 && data.tracking_number) {
+      if (res.ok && data.status === 0 && typeof data.tracking_number === 'string' && data.tracking_number.trim()) {
         const trackingNum = data.tracking_number;
         return {
           success: true,
@@ -110,26 +110,12 @@ export async function bookCourierParcel(
     }
   }
 
-  // 3. Automated Fallback / Local Booking Engine
-  // Generates valid formatted Consignment Note (CN)
-  const prefixMap: Record<CourierProvider, string> = {
-    PostEx: 'PE',
-    Trax: 'TRX',
-    Leopards: 'LEO',
-    TCS: 'TCS',
-    CallCourier: 'CC',
-    Manual: 'PKD',
-  };
-
-  const randomNum = Math.floor(10000000 + Math.random() * 90000000);
-  const generatedTracking = `${prefixMap[courier] || 'PKD'}-${randomNum}`;
-
   return {
-    success: true,
+    success: false,
     courierName: courier,
-    trackingNumber: generatedTracking,
-    trackingUrl: getCourierTrackingUrl(courier, generatedTracking),
+    trackingNumber: '',
+    trackingUrl: '',
     bookingDate: now,
-    message: `Parcel booked successfully via ${courier}. Consignment number assigned.`,
+    message: 'No confirmed courier booking. Check the courier portal before retrying, or record a real consignment number.',
   };
 }

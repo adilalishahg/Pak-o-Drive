@@ -7,10 +7,10 @@ import { ThermalShippingLabelModal } from './ThermalShippingLabelModal';
 
 interface CourierBookingPanelProps {
   selectedOrder: OrderData | null;
-  selectedCourier: 'TCS' | 'LEOPARDS' | 'TRAX';
-  setSelectedCourier: (c: 'TCS' | 'LEOPARDS' | 'TRAX') => void;
+  selectedCourier: 'TCS' | 'LEOPARDS' | 'TRAX' | 'POSTEX' | 'CALLCOURIER' | 'LOCAL';
+  setSelectedCourier: (c: 'TCS' | 'LEOPARDS' | 'TRAX' | 'POSTEX' | 'CALLCOURIER' | 'LOCAL') => void;
   bookingLoading: boolean;
-  onBookCourier: () => Promise<void>;
+  onBookCourier: (trackingNumber:string) => Promise<void>;
   logs: Array<{ text: string; type: string }>;
 }
 
@@ -46,6 +46,10 @@ export function CourierBookingPanel({
   logs,
 }: CourierBookingPanelProps) {
   const [isLabelModalOpen, setIsLabelModalOpen] = React.useState(false);
+  const [cn,setCn] = React.useState('');
+  const [confirmed,setConfirmed] = React.useState(false);
+  React.useEffect(()=>{setCn('');setConfirmed(false)},[selectedOrder?._id,selectedCourier]);
+  const escape = (v:unknown) => String(v ?? '').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]||c));
 
   if (!selectedOrder) {
     return (
@@ -62,7 +66,7 @@ export function CourierBookingPanel({
     {
       lat: targetCoord[0],
       lng: targetCoord[1],
-      popupText: `<b>${selectedOrder.customerDetails?.name || 'Customer'}</b><br/>${selectedOrder.customerDetails?.city || ''}<br/>Order #${selectedOrder._id.slice(-6).toUpperCase()} — PKR ${selectedOrder.totalAmount?.toLocaleString()}`,
+      popupText: `<b>${escape(selectedOrder.customerDetails?.name || 'Customer')}</b><br/>${escape(selectedOrder.customerDetails?.city)}<br/>Order #${selectedOrder._id.slice(-6).toUpperCase()} — PKR ${selectedOrder.totalAmount?.toLocaleString()}`,
     },
   ];
 
@@ -72,7 +76,7 @@ export function CourierBookingPanel({
       <div className="card border-0 shadow-sm rounded-4 p-4 bg-white">
         <div className="d-flex align-items-center justify-content-between mb-3">
           <h6 className="fw-bold text-dark mb-0 d-flex align-items-center gap-2">
-            <i className="fas fa-truck-loading text-primary" /> Courier 1-Click Dispatch
+            <i className="fas fa-truck-loading text-primary" /> Courier Tracking & Dispatch
           </h6>
           <span className="badge bg-primary rounded-pill font-monospace">
             #{selectedOrder._id.slice(-6).toUpperCase()}
@@ -91,15 +95,15 @@ export function CourierBookingPanel({
           </div>
           <div className="d-flex justify-content-between">
             <span className="text-muted small">COD Payable:</span>
-            <span className="fw-bold text-primary font-monospace small">PKR {selectedOrder.totalAmount?.toLocaleString()}</span>
+            <span className="fw-bold text-primary font-monospace small">PKR {(selectedOrder.paymentMethod === 'COD' && selectedOrder.paymentStatus !== 'paid' ? selectedOrder.totalAmount : 0).toLocaleString()}</span>
           </div>
         </div>
 
         {/* Courier Provider Tabs */}
         <div className="mb-3">
           <label className="form-label small fw-bold text-muted mb-2">Select Logistics Partner:</label>
-          <div className="d-flex gap-2">
-            {(['LEOPARDS', 'TCS', 'TRAX'] as const).map((c) => (
+          <div className="d-flex gap-2 flex-wrap">
+            {(['LEOPARDS', 'TCS', 'TRAX','POSTEX','CALLCOURIER','LOCAL'] as const).map((c) => (
               <button
                 key={c}
                 type="button"
@@ -115,21 +119,27 @@ export function CourierBookingPanel({
           </div>
         </div>
 
-        {/* Dispatch Action Button */}
+        {selectedOrder.customerDetails.notes && <p className="small"><strong>Delivery instructions:</strong> {selectedOrder.customerDetails.notes}</p>}
+        {selectedOrder.trackingVerified ? <p className="small text-success">Recorded: {selectedOrder.courierName} {selectedOrder.trackingNumber}</p> : <>
+          <label className="form-label small">Actual courier CN / local rider reference</label>
+          <input className="form-control mb-2" value={cn} onChange={e=>setCn(e.target.value)} placeholder="Courier CN or real rider receipt reference" maxLength={40}/>
+          <label className="small mb-2 d-flex gap-2"><input type="checkbox" checked={confirmed} onChange={e=>setConfirmed(e.target.checked)}/> I verified this reference with the courier or local rider.</label>
+        </>}
+        {/* Save real tracking, not automatic booking */}
         <button
           type="button"
-          onClick={onBookCourier}
-          disabled={bookingLoading || selectedOrder.status === 'Cancelled'}
+          onClick={()=>void onBookCourier(cn)}
+          disabled={bookingLoading || !cn.trim() || !confirmed || selectedOrder.trackingVerified || ['Cancelled','Delivered','Refunded','Returned'].includes(selectedOrder.status)}
           className="btn btn-primary btn-sm rounded-pill w-100 py-2 fw-bold text-white shadow-sm mb-2"
           style={{ background: 'linear-gradient(135deg, #ea580c, #c2410c)' }}
         >
           {bookingLoading ? (
             <>
-              <span className="spinner-border spinner-border-sm me-2" /> Booking Consignment Note...
+              <span className="spinner-border spinner-border-sm me-2" /> Saving tracking...
             </>
           ) : (
             <>
-              <i className="fas fa-paper-plane me-2" /> Generate CN &amp; Dispatch with {selectedCourier}
+              <i className="fas fa-paper-plane me-2" /> Save verified tracking for {selectedCourier}
             </>
           )}
         </button>
@@ -138,6 +148,7 @@ export function CourierBookingPanel({
         <button
           type="button"
           onClick={() => setIsLabelModalOpen(true)}
+          disabled={!selectedOrder.trackingVerified}
           className="btn btn-outline-dark btn-sm rounded-pill w-100 py-1.5 fw-bold d-flex align-items-center justify-content-center gap-1.5"
           style={{ fontSize: '0.78rem' }}
         >
@@ -148,7 +159,7 @@ export function CourierBookingPanel({
       {/* Thermal Label Modal */}
       <ThermalShippingLabelModal
         order={selectedOrder}
-        courier={selectedCourier}
+        courier={selectedOrder.courierName || selectedCourier}
         isOpen={isLabelModalOpen}
         onClose={() => setIsLabelModalOpen(false)}
       />
@@ -157,10 +168,10 @@ export function CourierBookingPanel({
       <div className="card border-0 shadow-sm rounded-4 overflow-hidden bg-white">
         <div className="card-header bg-white py-2.5 px-3 border-0 d-flex align-items-center justify-content-between">
           <span className="fw-bold text-dark small d-flex align-items-center gap-1.5">
-            <i className="fas fa-map-marked-alt text-success" /> Live Logistics Route Map
+            <i className="fas fa-map-marked-alt text-success" /> Illustrative destination map
           </span>
           <span className="badge bg-success bg-opacity-10 text-success border border-success border-opacity-25" style={{ fontSize: '0.68rem' }}>
-            Hub &amp; Spoke Link
+            Not live tracking
           </span>
         </div>
         <div style={{ height: '220px', width: '100%' }}>

@@ -4,7 +4,7 @@ import dbConnect from '@/lib/mongodb';
 import Order from '@/models/Order';
 import ReturnRequest from '@/models/ReturnRequest';
 import { isAdminAuthenticated } from '@/lib/adminAuth';
-import { recordDamagedReturnWriteoff, restoreOrderStockOnce } from '@/lib/commerce/inventoryService';
+import { recordDamagedReturnWriteoff } from '@/lib/commerce/inventoryService';
 
 export async function GET(
   request: Request,
@@ -64,14 +64,9 @@ export async function PUT(
     // CRITICAL BUSINESS RULE (Decision 3):
     // NEVER automatically restock damaged, defective, or unsellable returned products!
     if (retReq.inspectionStatus === 'sellable' && !retReq.stockRestored) {
-      const restock = await restoreOrderStockOnce({
-        orderId: id,
-        movementType: 'return_restock',
-        reason: `Sellable return restocked (${retReq._id.toString().slice(-8)})`,
-        actor: 'admin',
-      });
-      retReq.stockRestored = restock.restored;
-      retReq.inventoryDisposition = restock.restored ? 'restocked' : retReq.inventoryDisposition;
+      // A partial return must never restore the whole order. Keep it pending
+      // for item-level physical stock reconciliation rather than guessing.
+      retReq.adminNote = ((retReq.adminNote || '') + ' | Sellable return: item-level stock reconciliation required.').slice(0,1000);
     } else if (
       ['damaged', 'defective', 'unsellable'].includes(retReq.inspectionStatus) &&
       retReq.inventoryDisposition !== 'written_off'

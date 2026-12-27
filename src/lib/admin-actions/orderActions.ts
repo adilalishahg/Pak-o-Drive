@@ -1,4 +1,5 @@
 import mongoose from 'mongoose';
+import { updateOrderStatus } from '@/lib/commerce/adminOrderService';
 import Order from '../../models/Order';
 import Product from '../../models/Product';
 import { AdminActionResult, VALID_ORDER_STATUSES, normalizeOrderStatus } from '../adminActionEngine';
@@ -61,30 +62,13 @@ export async function handleOrderActions(
         };
       }
 
-      const ids = matchedOrders.map((o: any) => o._id);
-      await Order.updateMany(
-        { _id: { $in: ids } },
-        {
-          $set: { status: targetStatus },
-          $push: {
-            statusHistory: {
-              status: targetStatus,
-              changedAt: new Date(),
-              note: `Bulk updated to ${targetStatus} via AI Executive Copilot`,
-            },
-          },
-        }
-      );
-
-      return {
-        handled: true,
-        reply: `✅ **Bulk Status Updated!** ${matchedOrders.length} order(s) ka status successfully **"${targetStatus}"** kar diya gaya hai.\n\n- Updated IDs: ${matchedOrders.map((o: any) => `#${o._id.toString().slice(-6).toUpperCase()}`).join(', ')}`,
-        actionExecuted: {
-          type: 'update_order_status',
-          description: `${matchedOrders.length} order(s) marked as ${targetStatus}`,
-          count: matchedOrders.length,
-        },
-      };
+      let updated = 0;
+      const failures:string[] = [];
+      for (const order of matchedOrders) {
+        try { await updateOrderStatus(String(order._id),targetStatus,'Status changed via admin copilot'); updated++; }
+        catch(e) { failures.push(`#${String(order._id).slice(-6)}: ${e instanceof Error?e.message:'Update failed'}`); }
+      }
+      return {handled:true,reply:`${updated}/${matchedOrders.length} orders updated. ${failures.join('; ')}`};
     }
 
     let targetOrder: any = null;
@@ -197,19 +181,8 @@ export async function handleOrderActions(
       };
     }
 
-    await Order.updateOne(
-      { _id: targetOrder._id },
-      {
-        $set: { status: targetStatus },
-        $push: {
-          statusHistory: {
-            status: targetStatus,
-            changedAt: new Date(),
-            note: `Updated to ${targetStatus} via AI Executive Copilot (${trimmedId || 'Single Order'})`,
-          },
-        },
-      }
-    );
+    try { await updateOrderStatus(String(targetOrder._id),targetStatus,'Status changed via admin copilot'); }
+    catch(e) { return {handled:true,reply:e instanceof Error?e.message:'Order status update failed.'}; }
 
     return {
       handled: true,
@@ -251,10 +224,10 @@ export async function handleOrderActions(
       return { handled: true, reply: `❌ Order "${identifier}" nahi mila.` };
     }
 
+    if (trackingNumber || courierName) return {handled:true,reply:'Record verified courier tracking in Admin > Orders.'};
+    if (!['Pending','Confirmed','Processing','Packed'].includes(order.status)) return {handled:true,reply:'Only unshipped orders can be edited.'};
     if (address) order.customerDetails.address = address;
     if (phone) order.customerDetails.phone = phone;
-    if (trackingNumber) order.trackingNumber = trackingNumber;
-    if (courierName) order.courierName = courierName;
 
     await order.save();
     return {
@@ -267,101 +240,7 @@ export async function handleOrderActions(
     };
   }
 
-  if (operation === 'delete_orders_bulk') {
-    const { status, dateBefore, dateAfter, deleteAll, filter: passedFilter } = params;
-    const filter: any = passedFilter ? { ...passedFilter } : {};
-
-    if (!passedFilter) {
-      if (status) filter.status = status;
-      if (dateBefore) filter.createdAt = { ...filter.createdAt, $lte: new Date(dateBefore) };
-      if (dateAfter) filter.createdAt = { ...filter.createdAt, $gte: new Date(dateAfter) };
-    }
-
-    const matchingCount = await Order.countDocuments(filter);
-    if (matchingCount === 0) {
-      return {
-        handled: true,
-        reply: `ℹ️ Diye gaye filter ke mutabiq koi order nahi mila (Matching orders: 0).`,
-      };
-    }
-
-    if (!confirmed) {
-      const desc = deleteAll
-        ? `Store ke TAMAM (${matchingCount}) orders permanent delete karna`
-        : `${matchingCount} orders ${status ? `(${status})` : ''} delete karna`;
-
-      return {
-        handled: true,
-        reply: `⚠️ **Caution: Confirmation Zaroori Hai!**\n\nAap **${matchingCount} orders** database se hamesha ke liye delete karne lage hain.\n\nKia aap waqai inhay delete karna chahte hain? Neeche diye gaye button par click karein.`,
-        actionRequired: {
-          id: `act_${Date.now()}`,
-          type: 'delete_orders_bulk',
-          title: 'Confirm Orders Bulk Deletion',
-          description: desc,
-          count: matchingCount,
-          payload: { operation: 'delete_orders_bulk', params: { filter } },
-        },
-      };
-    }
-
-    const deleteRes = await Order.deleteMany(filter);
-    return {
-      handled: true,
-      reply: `🗑️ **Orders Deleted!** ${deleteRes.deletedCount} orders successfully database se delete kar diye gaye hain.`,
-      actionExecuted: {
-        type: 'delete_orders_bulk',
-        description: `${deleteRes.deletedCount} orders permanently deleted`,
-        count: deleteRes.deletedCount,
-      },
-    };
-  }
-
-  if (operation === 'delete_order') {
-    const { identifier, orderId } = params;
-    let filter: any = {};
-    if (orderId && mongoose.Types.ObjectId.isValid(orderId)) {
-      filter._id = new mongoose.Types.ObjectId(orderId);
-    } else if (identifier && mongoose.Types.ObjectId.isValid(identifier)) {
-      filter._id = new mongoose.Types.ObjectId(identifier);
-    } else if (identifier) {
-      filter.$or = [
-        { 'customerDetails.phone': { $regex: identifier } },
-        { 'customerDetails.name': { $regex: identifier, $options: 'i' } },
-      ];
-    } else {
-      return { handled: true, reply: '❌ Order ID batana zaroori hai.' };
-    }
-
-    const order = await Order.findOne(filter);
-    if (!order) {
-      return { handled: true, reply: `❌ Order nahi mila.` };
-    }
-
-    if (!confirmed) {
-      return {
-        handled: true,
-        reply: `⚠️ **Confirmation Required:** Order #${order._id.toString().slice(-6)} (Customer: ${order.customerDetails.name}, Total: PKR ${order.totalAmount}) delete karna chahte hain?`,
-        actionRequired: {
-          id: `act_${Date.now()}`,
-          type: 'delete_order',
-          title: `Delete Order #${order._id.toString().slice(-6)}`,
-          description: `Customer: ${order.customerDetails.name} • PKR ${order.totalAmount}`,
-          count: 1,
-          payload: { operation: 'delete_order', params: { orderId: order._id.toString() } },
-        },
-      };
-    }
-
-    await Order.findByIdAndDelete(order._id);
-    return {
-      handled: true,
-      reply: `🗑️ **Order Deleted!** Order #${order._id.toString().slice(-6)} successfully delete kar diya gaya hai.`,
-      actionExecuted: {
-        type: 'delete_order',
-        description: `Order #${order._id.toString().slice(-6)} deleted`,
-      },
-    };
-  }
+  if (['delete_orders_bulk','delete_order'].includes(operation)) return {handled:true,reply:'Order records are retained for stock and payment reconciliation. Cancel eligible unshipped orders instead.'};
 
   if (operation === 'generate_whatsapp_digest') {
     const today = new Date();
@@ -589,7 +468,7 @@ COURIER: ${order.courierName || 'TCS / Trax Express'}
 
   if (operation === 'export_courier_manifest') {
     const { courier = 'TCS Express' } = params;
-    const orders = await Order.find({ status: { $in: ['Processing', 'Pending'] } })
+    const orders = await Order.find({ status: { $in: ['Processing', 'Packed'] }, trackingVerified: true, $or: [{paymentMethod:'COD'},{paymentStatus:'paid'}] })
       .sort({ createdAt: -1 })
       .limit(15)
       .lean();
@@ -606,19 +485,19 @@ COURIER: ${order.courierName || 'TCS / Trax Express'}
 
     orders.forEach((ord: any, idx: number) => {
       const orderShortId = ord._id.toString().slice(-6);
-      const cn = ord.trackingNumber || `PKD${Date.now().toString().slice(-6)}${idx}`;
+      const cn = ord.trackingNumber;
       let phone = (ord.customerDetails?.phone || '').replace(/\D/g, '');
       const name = (ord.customerDetails?.name || 'Customer').replace(/,/g, ' ');
       const city = (ord.customerDetails?.city || 'Pakistan').replace(/,/g, ' ');
       const address = (ord.customerDetails?.address || '').replace(/,/g, ' ');
-      const cod = ord.totalAmount || 0;
+      const cod = ord.paymentMethod === 'COD' && ord.paymentStatus !== 'paid' ? ord.totalAmount || 0 : 0;
       const items = (ord.items || []).map((i: any) => `${i.name} (${i.quantity})`).join(' + ').replace(/,/g, ' ');
 
       manifestRows.push(`| \`${cn}\` | #${orderShortId} | **${name}** | \`${phone}\` | ${city} | **PKR ${cod.toLocaleString()}** |`);
       csvRows.push(`${cn},#${orderShortId},"${name}",${phone},"${city}","${address}",${cod},"${items}"`);
     });
 
-    const totalCOD = orders.reduce((sum: number, o: any) => sum + (o.totalAmount || 0), 0);
+    const totalCOD = orders.reduce((sum: number, o: any) => sum + (o.paymentMethod === 'COD' && o.paymentStatus !== 'paid' ? o.totalAmount || 0 : 0), 0);
 
     return {
       handled: true,

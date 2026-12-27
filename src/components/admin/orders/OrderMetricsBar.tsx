@@ -14,7 +14,7 @@ export function OrderMetricsBar({ orders }: OrderMetricsBarProps) {
   const shippedOrders = orders.filter((o) => o.status === 'Shipped' || o.status === 'On the Way').length;
   const deliveredOrders = orders.filter((o) => o.status === 'Delivered').length;
   const totalRevenue = orders
-    .filter((o) => o.status !== 'Cancelled')
+    .filter((o) => o.status === 'Delivered' && o.paymentStatus === 'paid')
     .reduce((acc, o) => acc + (o.totalAmount || 0), 0);
 
   return (
@@ -37,12 +37,12 @@ export function OrderMetricsBar({ orders }: OrderMetricsBarProps) {
         </div>
       </div>
 
-      {/* Pending COD */}
+      {/* Pending Orders */}
       <div className="col-6 col-md-3 col-xl-2">
         <div className="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
           <div className="d-flex align-items-center justify-content-between mb-1">
             <span className="text-muted small fw-semibold" style={{ fontSize: '0.75rem' }}>
-              Pending COD
+              Pending Orders
             </span>
             <div
               className="rounded-circle d-flex align-items-center justify-content-center bg-warning bg-opacity-15 text-warning"
@@ -109,12 +109,12 @@ export function OrderMetricsBar({ orders }: OrderMetricsBarProps) {
         </div>
       </div>
 
-      {/* Total Volume */}
+      {/* Verified delivered revenue */}
       <div className="col-6 col-md-3 col-xl-2">
         <div className="card border-0 shadow-sm rounded-4 p-3 bg-white h-100">
           <div className="d-flex align-items-center justify-content-between mb-1">
             <span className="text-muted small fw-semibold" style={{ fontSize: '0.75rem' }}>
-              Total Volume
+              Verified delivered revenue
             </span>
             <div
               className="rounded-circle d-flex align-items-center justify-content-center bg-secondary bg-opacity-10 text-dark"

@@ -385,7 +385,7 @@ export const ProductDetailInteractive: React.FC<ProductDetailInteractiveProps> =
       )}
 
       {/* ── Frequently Bought Together Bundle ── */}
-      <FrequentlyBoughtTogether currentProduct={product} />
+      <FrequentlyBoughtTogether currentProduct={product} selectedVariant={selectedVariant} />
 
       {/* ── Verified Customer Ratings & Photo Reviews ── */}
       <ProductReviewsSection

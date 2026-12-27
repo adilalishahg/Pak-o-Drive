@@ -2,14 +2,15 @@
 
 import React from 'react';
 import Link from 'next/link';
-import { IProduct } from '@/types';
+import { IProduct, IProductVariant } from '@/types';
 import { useFrequentlyBoughtTogether } from '@/hooks/useFrequentlyBoughtTogether';
 
 export interface FrequentlyBoughtTogetherProps {
   currentProduct: IProduct;
+  selectedVariant?: IProductVariant;
 }
 
-export const FrequentlyBoughtTogether: React.FC<FrequentlyBoughtTogetherProps> = ({ currentProduct }) => {
+export const FrequentlyBoughtTogether: React.FC<FrequentlyBoughtTogetherProps> = ({ currentProduct, selectedVariant }) => {
   const {
     companionProduct,
     includeCompanion,
@@ -20,7 +21,8 @@ export const FrequentlyBoughtTogether: React.FC<FrequentlyBoughtTogetherProps> =
     discountSavings,
     bundleFinalPrice,
     handleAddBundle,
-  } = useFrequentlyBoughtTogether({ currentProduct });
+    canAdd,
+  } = useFrequentlyBoughtTogether({ currentProduct, selectedVariant });
 
   if (loading || !companionProduct) return null;
 
@@ -55,10 +57,10 @@ export const FrequentlyBoughtTogether: React.FC<FrequentlyBoughtTogetherProps> =
           </span>
           <div>
             <h3 className="mb-0 fw-bold text-dark" style={{ fontSize: '1.02rem', lineHeight: 1.2 }}>
-              Frequently Bought Together
+              Recommended Together
             </h3>
             <span style={{ fontSize: '0.72rem', color: '#c2410c', fontWeight: 600 }}>
-              ⚡ 1-Click Combo Deal • Save Rs. {discountSavings.toLocaleString()} on this set!
+              Add these items together at their listed prices.
             </span>
           </div>
         </div>
@@ -107,8 +109,8 @@ export const FrequentlyBoughtTogether: React.FC<FrequentlyBoughtTogetherProps> =
                   }}
                 >
                   <img
-                    src={currentProduct.image}
-                    alt={currentProduct.name}
+                    src={selectedVariant?.image || currentProduct.image}
+                    alt={currentProduct.name + (selectedVariant ? ` (${selectedVariant.name})` : '')}
                     style={{ width: '100%', height: '100%', objectFit: 'contain' }}
                   />
                 </div>
@@ -116,12 +118,12 @@ export const FrequentlyBoughtTogether: React.FC<FrequentlyBoughtTogetherProps> =
                   <div
                     className="text-truncate fw-bold text-dark"
                     style={{ fontSize: '0.78rem', lineHeight: 1.3 }}
-                    title={currentProduct.name}
+                    title={currentProduct.name + (selectedVariant ? ` (${selectedVariant.name})` : '')}
                   >
-                    {currentProduct.name}
+                    {currentProduct.name}{selectedVariant ? ` (${selectedVariant.name})` : ''}
                   </div>
                   <div className="fw-bolder text-orange-600" style={{ fontSize: '0.85rem', color: 'var(--pd-primary, #ea580c)' }}>
-                    Rs. {currentProduct.price.toLocaleString()}
+                    Rs. {(selectedVariant?.price ?? currentProduct.price).toLocaleString()}
                   </div>
                 </div>
               </div>
@@ -244,7 +246,7 @@ export const FrequentlyBoughtTogether: React.FC<FrequentlyBoughtTogetherProps> =
             <button
               type="button"
               onClick={handleAddBundle}
-              disabled={added}
+              disabled={added || !canAdd}
               className="btn btn-primary w-100 fw-bold py-2 rounded-2 d-flex align-items-center justify-content-center gap-2"
               style={{
                 fontSize: '0.84rem',
@@ -254,7 +256,7 @@ export const FrequentlyBoughtTogether: React.FC<FrequentlyBoughtTogetherProps> =
               }}
             >
               <i className={`fas ${added ? 'fa-check' : 'fa-layer-group'}`} />
-              <span>{added ? 'Both Items Added to Cart!' : '⚡ Add Both to Cart (1-Click)'}</span>
+              <span>{added ? 'Added to Cart!' : !canAdd ? 'Select an available option' : includeCompanion ? 'Add Both to Cart' : 'Add to Cart'}</span>
             </button>
           </div>
         </div>

@@ -184,11 +184,11 @@ export default function CartPage() {
             </div>
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.88rem', color: '#6b7280' }}>
               <span>Delivery</span>
-              <span style={{ fontWeight: 700, color: '#16a34a' }}>FREE</span>
+              <span style={{ fontWeight: 700, color: '#16a34a' }}>Calculated at checkout</span>
             </div>
             <div style={{ height: '1px', background: '#f0f0f0' }} />
             <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '1rem' }}>
-              <span style={{ fontWeight: 800, color: '#111' }}>Total</span>
+              <span style={{ fontWeight: 800, color: '#111' }}>Subtotal before delivery</span>
               <span style={{ fontWeight: 900, color: 'var(--pd-primary)', fontSize: '1.1rem' }}>PKR {cartTotal.toLocaleString()}</span>
             </div>
           </div>

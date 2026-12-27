@@ -16,11 +16,11 @@ export const ThermalShippingLabelModal: React.FC<ThermalShippingLabelModalProps>
   isOpen,
   onClose,
 }) => {
-  if (!isOpen || !order) return null;
+  if (!isOpen || !order || !order.trackingVerified) return null;
 
   const shortId = order._id.slice(-8).toUpperCase();
-  const trackingNumber = order.trackingNumber || `CN-${courier.slice(0, 3)}-${order._id.slice(-6).toUpperCase()}`;
-  const totalAmount = order.totalAmount || 0;
+  const trackingNumber = order.trackingVerified ? order.trackingNumber || 'Not verified' : 'Not verified';
+  const totalAmount = order.paymentMethod === 'COD' && order.paymentStatus !== 'paid' ? order.totalAmount || 0 : 0;
   const customer = order.customerDetails || { name: 'Customer', phone: '', address: '', city: 'Pakistan' };
   const dateStr = new Date(order.createdAt || Date.now()).toLocaleDateString('en-PK', {
     day: 'numeric',

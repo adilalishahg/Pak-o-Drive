@@ -51,6 +51,14 @@ export interface IOrderDocument extends Omit<IOrder, '_id' | 'status'>, Document
   shippingSnapshot?: IShippingSnapshot;
   stockAllocations?: IStockAllocation[];
   stockRestored?: boolean;
+  stockReservationRecorded?: boolean;
+  restoredAt?: Date;
+  trackingVerified?: boolean;
+  paymentReference?: string;
+  paymentVerifiedAt?: Date;
+  refundReference?: string;
+  refundVerifiedAt?: Date;
+  expenses?: { supplier: number; shipping: number; packing: number; fees: number; refunds: number };
   bookingStatus?: 'not_booked' | 'booked' | 'failed';
   createdAt: Date;
   updatedAt: Date;
@@ -64,6 +72,7 @@ const OrderSchema = new Schema<IOrderDocument>(
       phone: { type: String, required: true },
       address: { type: String, required: true },
       city: { type: String, required: true },
+      notes: { type: String, maxlength: 1000 },
     },
     phoneNormalized: { type: String },
     idempotencyKey: { type: String, unique: true, sparse: true },
@@ -154,6 +163,23 @@ const OrderSchema = new Schema<IOrderDocument>(
       },
     ],
     stockRestored: { type: Boolean, default: false },
+    stockReservationRecorded: { type: Boolean },
+    restoredAt: { type: Date },
+    trackingVerified: { type: Boolean, default: false },
+    paymentReference: { type: String, maxlength: 200 },
+    paymentVerifiedAt: { type: Date },
+    refundReference: {type:String,maxlength:200},
+    refundVerifiedAt: {type:Date},
+    expenses: {
+      type: new Schema({
+        supplier: { type: Number, min: 0, required: true },
+        shipping: { type: Number, min: 0, required: true },
+        packing: { type: Number, min: 0, required: true },
+        fees: { type: Number, min: 0, required: true },
+        refunds: { type: Number, min: 0, required: true },
+      }, { _id: false }),
+      default: undefined,
+    },
     bookingStatus: {
       type: String,
       enum: ['not_booked', 'booked', 'failed'],
@@ -174,7 +200,9 @@ const OrderSchema = new Schema<IOrderDocument>(
 OrderSchema.index({ 'customerDetails.phone': 1, createdAt: -1 });
 OrderSchema.index({ status: 1, createdAt: -1 });
 OrderSchema.index({ trackingNumber: 1 });
+OrderSchema.index({ courierName: 1, trackingNumber: 1 }, { unique: true, partialFilterExpression: { trackingVerified: true } });
 OrderSchema.index({ createdAt: -1 });
+OrderSchema.index({paymentMethod:1,paymentReference:1},{unique:true,partialFilterExpression:{paymentReference:{$type:'string'}}});
 
 export default mongoose.models.Order || mongoose.model<IOrderDocument>('Order', OrderSchema);
 
