@@ -47,7 +47,7 @@ test('real Mongo transaction: rollback, overlap, concurrency, replay, totals and
     const secondStock=async()=>(await Product.findById(secondId).lean())!.stock;
     await assert.rejects(attempt('test-failing-second-line',[line,{productId:String(secondId),quantity:2}]),/Insufficient stock/);
     assert.equal(await stock(),3); assert.equal(await secondStock(),1);assert.equal(await Order.countDocuments(),0);
-    await assert.rejects(attempt('test-invalid-order-save',[{productId:String(invalidId),quantity:1}]),/validation failed/i);
+    await assert.rejects(attempt('test-invalid-order-save',[{productId:String(invalidId),quantity:1}]), (error: unknown) => error instanceof mongoose.Error.ValidationError && Boolean(error.errors['items.0.name']));
     assert.equal((await Product.findById(invalidId).lean())!.stock,1);assert.equal(await Order.countDocuments(),0);
     await assert.rejects(attempt('test-draft-visibility',[{productId:String(draftId),quantity:1}]),/not found/);
     assert.equal((await Product.findById(draftId).lean())!.stock,1);
