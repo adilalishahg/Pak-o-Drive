@@ -44,11 +44,11 @@ export const ProductCardModern: React.FC<ProductCardModernProps> = ({
       className="pd-card product-item product-card-container"
       style={{
         cursor: 'pointer',
-        background: '#fff',
+        background: 'var(--pd-surface)',
         display: 'flex',
         flexDirection: 'column',
         height: '100%',
-        borderRadius: '12px',
+        borderRadius: 'var(--pd-radius-panel)',
         overflow: 'hidden',
         border: '1px solid #f0f3f6',
         boxShadow: '0 1px 6px rgba(0,0,0,0.07)',
@@ -71,7 +71,7 @@ export const ProductCardModern: React.FC<ProductCardModernProps> = ({
           width: '100%',
           aspectRatio: '1 / 1',
           overflow: 'hidden',
-          background: '#f8fafc',
+          background: 'var(--pd-surface-muted)',
           flexShrink: 0,
           display: 'block',
           textDecoration: 'none',
@@ -97,7 +97,7 @@ export const ProductCardModern: React.FC<ProductCardModernProps> = ({
             boxShadow: '0 2px 8px rgba(0,0,0,0.1)',
             color: inWishlist ? '#dc2626' : '#9ca3af',
             transition: 'all 0.2s',
-            outline: 'none',
+
           }}
           aria-label="Toggle Wishlist"
         >
@@ -179,12 +179,12 @@ export const ProductCardModern: React.FC<ProductCardModernProps> = ({
             left: '8px',
             zIndex: 2,
             background: 'rgba(236,253,245,0.95)',
-            color: '#047857',
+            color: 'var(--pd-success-text)',
             fontSize: '0.58rem',
             fontWeight: 700,
             padding: '2px 6px',
             borderRadius: '4px',
-            border: '1px solid #a7f3d0',
+            border: '1px solid var(--pd-success-border)',
             display: 'flex',
             alignItems: 'center',
             gap: '3px',
@@ -221,7 +221,7 @@ export const ProductCardModern: React.FC<ProductCardModernProps> = ({
               margin: 0,
               fontSize: '0.82rem',
               fontWeight: 600,
-              color: '#0f172a',
+              color: 'var(--pd-text)',
               lineHeight: 1.4,
               display: '-webkit-box',
               WebkitLineClamp: 2,
@@ -286,6 +286,7 @@ export const ProductCardModern: React.FC<ProductCardModernProps> = ({
             onClick={handleAddToCart}
             disabled={adding}
             className="btn-gradient product-card-btn"
+            aria-busy={adding}
             style={{
               border: 'none',
               borderRadius: '8px',

@@ -1,0 +1,94 @@
+name: Storefront visual QA (synthetic)
+on:
+  pull_request:
+    paths:
+      - 'src/app/**'
+      - 'src/components/**'
+      - 'src/styles/**'
+      - 'src/hooks/**'
+      - 'src/lib/**'
+      - 'tests/design-system.test.mjs'
+      - 'scripts/ui-visual-qa.mjs'
+      - '.github/workflows/ui-visual-qa.yml'
+      - 'design.md'
+      - 'AGENTS.md'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ui-visual-qa-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  screenshots:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Install dependencies and pinned browser tooling
+        run: |
+          npm ci --no-audit --no-fund
+          npm install --prefix "$RUNNER_TEMP/pd-ui-tools" --no-audit --no-fund --save-exact playwright@1.66.0
+          docker pull mongo:8.0
+          docker pull mcr.microsoft.com/playwright:v1.66.0-noble
+          node --test tests/design-system.test.mjs
+      - name: Start isolated disposable MongoDB
+        run: |
+          set -euo pipefail
+          docker run -d --name visual-qa-mongo --network none mongo:8.0 --replSet readiness-qa --bind_ip 127.0.0.1 --port 27017
+          for n in $(seq 1 60); do
+            if docker exec visual-qa-mongo mongosh --quiet --host 127.0.0.1 --eval 'quit(db.adminCommand({ping:1}).ok === 1 ? 0 : 1)'; then break; fi
+            sleep 2
+          done
+          docker exec visual-qa-mongo mongosh --quiet --host 127.0.0.1 --eval 'rs.initiate({_id:"readiness-qa",members:[{_id:0,host:"127.0.0.1:27017"}]})'
+          for n in $(seq 1 60); do
+            if docker exec visual-qa-mongo mongosh --quiet --host 127.0.0.1 --eval 'quit(db.hello().isWritablePrimary ? 0 : 1)'; then exit 0; fi
+            sleep 2
+          done
+          exit 1
+      - name: Build, seed, and screenshot synthetic storefront
+        run: |
+          set -euo pipefail
+          # No public network access, customer data, checkout submission or repository secrets.
+          docker run --rm --name visual-qa-browser --network container:visual-qa-mongo --ipc=host \
+            --cap-drop ALL --security-opt no-new-privileges \
+            --user "$(id -u):$(id -g)" --workdir /work --volume "$GITHUB_WORKSPACE:/work" \
+            --volume "$RUNNER_TEMP/pd-ui-tools:/qa-tools:ro" \
+            --env HOME=/tmp --env NEXT_TELEMETRY_DISABLED=1 \
+            --env DISABLE_CRON_JOBS=true --env PRODUCT_SOCIAL_AUTO_PUBLISH=false \
+            --env PRODUCT_SOCIAL_ROTATION_ENABLED=false \
+            --env READINESS_SEED_CONFIRM=ISOLATED_SYNTHETIC_ONLY \
+            --env 'MONGODB_URI=mongodb://127.0.0.1:27017/readiness_qa_catalog?replicaSet=readiness-qa' \
+            --env NEXT_PUBLIC_SITE_URL=http://127.0.0.1:3578 --env NEXT_SITE_URL=http://127.0.0.1:3578 \
+            --env READINESS_BASE_URL=http://127.0.0.1:3578 --env PD_PLAYWRIGHT_TOOLS=/qa-tools \
+            mcr.microsoft.com/playwright:v1.66.0-noble bash -euo pipefail -c '
+              node scripts/readiness-isolated-fixture.mjs
+              npm run build:small
+              node node_modules/next/dist/bin/next start --hostname 127.0.0.1 -p 3578 >/tmp/visual-next.log 2>&1 &
+              server_pid=$!
+              trap "kill $server_pid 2>/dev/null || true; tail -n 40 /tmp/visual-next.log" EXIT
+              ready=0
+              for n in $(seq 1 60); do
+                if node -e "fetch(\"http://127.0.0.1:3578/robots.txt\",{signal:AbortSignal.timeout(2000)}).then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"; then
+                  ready=1; break
+                fi
+                sleep 2
+              done
+              test "$ready" = 1
+              node scripts/ui-visual-qa.mjs
+            '
+      - name: Upload synthetic screenshot evidence
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: storefront-visual-qa
+          path: ui-qa-artifacts/
+          if-no-files-found: ignore
+          retention-days: 7
+      - name: Dispose fixture
+        if: always()
+        run: docker rm -f visual-qa-browser visual-qa-mongo >/dev/null 2>&1 || true

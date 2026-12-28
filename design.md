@@ -1,115 +1,37 @@
-# 🎨 Design System & Visual Standards — Pak-o-Drive
+# Pak-o-Drive design system
+Canonical design contract for the existing Next.js storefront and its admin UI. Use with AGENTS.md. The repository intentionally uses lowercase `design.md` for Windows compatibility. This is a living contract: migrate incrementally rather than changing every legacy screen at once.
 
-## 1. Design Philosophy: High-Conversion Commercial Precision
-Pak-o-Drive's design system is engineered to inspire trust, drive immediate conversions, and accommodate the distinct characteristics of the Pakistani retail market. The visual interface pairs sleek modern aesthetics with aggressive clarity, ensuring automotive parts, electronics specifications, and pricing terms are instantly digestible.
+## Foundations
+- Preserve the orange/navy Pak-o-Drive identity, white product surfaces, real photography, and Pakistani PKR/COD shopping context. Green signals success/delivery, red error/out-of-stock, blue links/focus. Do not use color alone to communicate status.
+- **Single token source:** `src/styles/design-tokens.css` imported by `src/app/globals.css`. Legacy --pd and Bootstrap variable names are maintained; the existing theme generator may override legacy decorative colors. Shared white-surface text/action tokens retain their contrast-safe defaults. Validate any intentional theme override separately. Prefer semantic --pd-action, --pd-text, --pd-surface, --pd-border etc. over literals. Use the darker action color for text on white or white on the action background; decorative orange is not automatically an accessible text color.
+- Typography: existing Inter/system stack; 16px body, 14px supporting copy, 20–24px mobile section heading, 24–32px mobile page heading. Use readable line heights (1.4–1.6); no clipped Urdu/English descenders. Input size >=16px on mobile. Allow long names, Urdu, formatted PKR and validation errors to wrap. Never add a blocking webfont.
+- Spacing: 4, 8, 12, 16, 24px token steps; 32/48px for larger sections. Radius 8px controls, 12px panels, existing 16px larger cards. Keep surfaces lightweight; avoid excessive shadows, gradients, glass and all-caps.
+- Every essential button/link target >=44x44 CSS px on mobile; focus visible, keyboard usable, meaningful accessible names, native controls where possible. WCAG 2.2 AA target: text contrast 4.5:1 (3:1 large), non-text contrast 3:1. Do not claim full compliance without audit.
 
----
+## Reusable patterns
+| Pattern | Use existing source | Contract |
+|---|---|---|
+| Action button | src/components/ui/ActionButton.tsx | Primary = one clear action; outline secondary; disabled/loading accessible; do not repeat/submit twice. Preserve handlers, form semantics and focus. |
+| Badge | src/components/ui/Badge.tsx | Only factual status/discount/stock/COD; readable, no fake reviews or urgency. |
+| Product card | src/components/product/ProductCardAuto.tsx + ProductCardModern.tsx | Same square media area, intact product via object-contain, natural title, price, truthful approved review count, consistent buy action; no duplicate CTA. |
+| Product detail | existing pd-product-page / pd-mobile-buy-bar | Gallery, title/price/stock first, purchase actions, delivery, expandable details/specs, actual reviews, related items. Keep buy bar clear of content; no competing floating chat/cart. |
+| Category / shop | existing ShopToolbar, ShopActiveFilters, CategoryProductsBlock, shop/loading.tsx | Category label not slug, page heading and one count, filters searchable, controls visible, two cards per row on phones, no whole-page horizontal overflow. Related rail scroll only when needed. |
+| Forms and checkout | existing checkout components | Explicit labels, accessible errors next to fields and summary, no forced optional add-ons, clear final prices and delivery, actual payment options, explicit save-address consent. Never submit a real order during QA. |
+| Loading/empty/error | shop/loading.tsx and existing page boundaries | Reserve final layout, status announcement, reduced-motion support; genuine empty message, retry for failures, no indefinite spinner. |
+| Dashboard (admin/CRM) | existing admin components | Densely readable tables, responsive summary, meaningful permissions and real metrics; mobile cards for rows only when appropriate. No made-up metrics. |
 
-## 2. Core Color Palette & Design Tokens (Tailwind CSS v4)
+## Motion and responsive rules
+- 150–200ms transitions for color/opacity and short affordances; never animate initial product visibility or block navigation. Respect prefers-reduced-motion; no autoplay or costly background blur on mobile by default. Real product media is uncropped; no AI or stock substitution for actual inventory. Use existing OptimizedImage with appropriate sizes/aspect ratio, first visible product/hero priority only, lazy below fold.
+- Mobile-first widths 320, 360, 390, 430; tablet 768; desktop 1280. No unintended horizontal scroll; intentionally scrollable related rails must be labeled and independently bounded. Header opaque over text and only one sticky action surface. Safe-area padding on sticky bottom controls. Do not hide a problem with overflow-x:hidden.
+- First navigation from homepage View All must use correct server-seeded category, not generic catalog then redundant hydration request. Use actual bounded cache/measurement; never trade inventory correctness for speed.
+- Performance targets on representative mobile conditions: LCP <=2.5s, CLS <=0.1, INP <=200ms. Report measured results and conditions; targets aren't results. Preserve SEO URLs/canonical, semantic headings, meaningful alt text, and actual policy/price/stock/ratings.
+- No guessed customer data, payment credentials, marketing claims, or external account settings changes.
 
-```css
-@theme {
-  /* Brand Identity */
-  --color-brand-primary: #0f172a;       /* Deep Slate / Industrial Midnight */
-  --color-brand-accent: #16a34a;        /* High-Trust Emerald Green (COD/Success) */
-  --color-brand-accent-hover: #15803d;
-  --color-brand-amber: #f59e0b;         /* Warning / High-Ticket Attention */
-  --color-brand-danger: #dc2626;        /* Stock Out / Cancellation */
+## Reference-driven design
+See `docs/UI_REFERENCE_WORKFLOW.md`. Learn from patterns, not copies of branding/screenshots/layouts. Use public examples or authorized Mobbin only. No runtime dependency, paid service, scraping, leaked credentials, or private screenshots. Document why a reference addresses a real Pak-o-Drive problem.
 
-  /* Pakistani Payment Identity Tokens */
-  --color-payment-cod: #15803d;         /* Cash on Delivery Trust Green */
-  --color-payment-jazzcash: #b91c1c;    /* JazzCash Deep Red */
-  --color-payment-easypaisa: #059669;   /* Easypaisa Vibrant Teal/Green */
-  --color-payment-whatsapp: #25d366;    /* Official WhatsApp Green */
-
-  /* Neutral Surface System */
-  --color-surface-background: #f8fafc;  /* Clean Off-White */
-  --color-surface-card: #ffffff;        /* Pure Card White */
-  --color-surface-border: #e2e8f0;      /* Subtle Neutral Border */
-  --color-surface-dark: #090d16;        /* Admin Dashboard & POS Header Dark */
-}
-```
-
----
-
-## 3. Typography & Glyph Clipping Prevention Rules
-
-### Font Stacks
-- **Primary Latin Font**: Inter / Outfit (`font-sans` for high legibility on hardware specifications and numbers).
-- **Pakistani Localization & Urdu**: `Noto Nastaliq Urdu`, `Jameel Noori Nastaleeq`, or system-ui fallback.
-
-### Ascender & Descender Preservation Rule
-Urdu text and uppercase English badges with diacritics or descenders (`p`, `y`, `j`, `g`, `ے`, `ی`, `ق`) are frequently clipped when wrapped in `leading-none` or `overflow-hidden`.
-- **Mandatory Utility Rule**: Any single-line or multi-line clamped title, badge, or price tag MUST use:
-  ```html
-  class="leading-normal py-0.5 ..."
-  ```
-- **Prohibited**: Never apply `leading-none` or `leading-tight` on truncated elements.
-
----
-
-## 4. Media Presentation: 100% Uncropped Dual-Layer Standard
-
-In automotive e-commerce, cut-off images result in incorrect part purchases and elevated return rates. All product media frames must adhere to the **Dual-Layer Presentation Pattern**:
-
-```
-+-------------------------------------------------------------+
-| Container: relative overflow-hidden bg-slate-100 rounded-xl |
-|                                                             |
-|  [ Layer 1: Ambient Blur Backdrop ]                         |
-|  - absolute inset-0 w-full h-full                           |
-|  - object-cover blur-2xl opacity-40 scale-125               |
-|  - Creates seamless, color-matched ambient atmosphere       |
-|                                                             |
-|         +-----------------------------------------+         |
-|         | [ Layer 2: Uncropped Product Asset ]     |         |
-|         | - relative z-10 w-full h-full            |         |
-|         | - object-contain p-3                     |         |
-|         | - 100% of product dimensions visible     |         |
-|         +-----------------------------------------+         |
-+-------------------------------------------------------------+
-```
-
-### Reference Implementation
-```tsx
-export function ProductImageFrame({ src, alt }: { src: string; alt: string }) {
-  return (
-    <div className="relative aspect-square w-full overflow-hidden rounded-xl bg-slate-900/5">
-      {/* Layer 1: Ambient Backdrop */}
-      <img
-        src={src}
-        alt=""
-        aria-hidden="true"
-        className="absolute inset-0 h-full w-full scale-125 object-cover blur-2xl opacity-35 pointer-events-none"
-      />
-      {/* Layer 2: Foreground Product Asset */}
-      <img
-        src={src}
-        alt={alt}
-        className="relative z-10 h-full w-full object-contain p-3 transition-transform duration-300 hover:scale-105"
-        loading="lazy"
-      />
-    </div>
-  );
-}
-```
-
----
-
-## 5. Localized Badges & Payment Channel Signifiers
-
-| Channel / Indicator | Visual Specs | Example Preview |
-| :--- | :--- | :--- |
-| **Cash on Delivery** | Emerald border, soft green pill, banknote icon. | `[💵 Cash on Delivery Available]` |
-| **1-Click WhatsApp** | `#25D366` background, white text, WhatsApp brand icon. | `[💬 Order via WhatsApp]` |
-| **JazzCash Payment** | `#b91c1c` border/text, subtle ruby badge. | `[🔴 JazzCash Verified]` |
-| **Easypaisa Payment**| `#059669` border/text, emerald teal badge. | `[🟢 Easypaisa Direct]` |
-| **Urgent Low Stock** | Amber background, pulse animation indicator. | `[⚠️ Only 2 units left in Karachi]` |
-
----
-
-## 6. Micro-Interactions & Animation Guidelines
-- **Checkout Completion Confetti**: Upon receiving a 200 OK from the order submission action, trigger `canvas-confetti` explosion with dual bursts from both bottom corners.
-- **Cart Drawer Slide & Backdrop**: 200ms ease-out entrance with backdrop blur (`backdrop-blur-sm bg-black/40`).
-- **Interactive Numeric Mask**: Auto-advancing 6-digit OTP inputs with subtle border scale on focus (`focus:scale-105 transition-transform`).
-- **Admin Analytics Hover Tooltips**: Recharts customized tooltips with dark slate background, rounded corners, and formatted PKR values (`PKR 125,000`).
+## Definition of done
+1. Inspect the current screen and nearest shared component. Reuse tokens and components; update this contract only when the system intentionally changes.
+2. Test 320/360/390/430/768/1280 viewport sizes and keyboard/reduced motion. Check loading, empty, error, long text, stock/price, no fake reviews, no overlapping fixed elements.
+3. Run node --test tests/design-system.test.mjs, existing relevant regression tests, TypeScript and build. Run the synthetic browser QA workflow for UI changes; inspect screenshots, not just the pass flag. Baselines are review evidence, not a claim of pixel-matched regression. Never run screenshots with customer PII or production checkout submissions.
+4. Review the exact deployment preview, compare actual links and metrics, then activate only with the release approval. Retain the last active release until new live routes pass.

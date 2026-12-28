@@ -18,7 +18,8 @@ test('mobile navigation does not obscure merchandise and chat entry remains avai
 test('related carousel only scrolls when a third card exists and tap targets remain 44px', () => {
   const css = source('src/app/globals.css');
   assert.match(css, /data-scrollable="no".*overflow-x: visible/);
-  assert.match(css, /\.product-card-btn \{ min-height: 44px !important/);
+  assert.match(css, /\.product-card-btn \{ min-height: var\(--pd-target-min\) !important/);
+  assert.match(source('src/styles/design-tokens.css'), /--pd-target-min: 44px/);
   assert.match(source('src/components/product/RelatedProductsSection.tsx'), /data-scrollable=\{relatedProducts\.length > 2/);
 });
 test('home cards use approved review summaries instead of imported counters', () => {

@@ -30,20 +30,21 @@ export const ActionButton: React.FC<ActionButtonProps> = ({
         return 'bg-emerald-600 hover:bg-emerald-700 text-white shadow-sm';
       case 'primary':
       default:
-        return 'bg-gradient-to-r from-orange-500 to-amber-600 hover:from-orange-600 hover:to-amber-700 text-white shadow-sm';
+        return 'bg-[var(--pd-action)] hover:bg-[var(--pd-action-hover)] text-[var(--pd-on-action)] shadow-sm';
     }
   };
 
   return (
     <button
       disabled={disabled || loading}
-      className={`inline-flex items-center justify-center gap-2 font-bold rounded-xl px-4 py-2.5 text-sm transition-all active:scale-[0.98] disabled:opacity-60 disabled:pointer-events-none ${getVariantStyles()} ${className}`}
+      className={`inline-flex items-center justify-center gap-2 font-bold rounded-[var(--pd-radius-panel)] min-h-[var(--pd-target-min)] px-4 py-2.5 text-sm transition-colors motion-reduce:transition-none active:scale-[0.98] motion-reduce:active:scale-100 disabled:opacity-60 disabled:pointer-events-none ${getVariantStyles()} ${className}`}
       {...props}
+      aria-busy={loading || props['aria-busy']}
     >
       {loading ? (
-        <i className="fas fa-spinner fa-spin text-xs" />
+        <i aria-hidden="true" className="fas fa-spinner fa-spin text-xs motion-reduce:animate-none" />
       ) : icon ? (
-        <i className={`${icon} text-xs`} />
+        <i aria-hidden="true" className={`${icon} text-xs`} />
       ) : null}
       <span>{children}</span>
     </button>

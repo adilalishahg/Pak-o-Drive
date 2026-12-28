@@ -104,3 +104,6 @@ _template_backup/
 admin_UI/
 twitter-banner.jpg
 
+
+# Local synthetic visual QA screenshots
+/ui-qa-artifacts/
