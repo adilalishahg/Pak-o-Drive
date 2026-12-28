@@ -1,3 +1,5 @@
+import { socialWhatsAppContact, type SocialWhatsAppContact } from './contact';
+
 export type SocialProduct = {
   _id: unknown; name: string; slug?: string; description?: string; price: number; stock: number;
   status?: string; seoNoIndex?: boolean; image: string; brand?: string; category?: string;
@@ -55,6 +57,7 @@ export function verifiedTikTokVideoLink(value:unknown, expectedHandle:string):st
 export function productCaption(
   p: SocialProduct, platform: Platform, kind:'launch'|'rotation'='launch',
   matchingTikTok?:{url:string;account:string},
+  contact:SocialWhatsAppContact=socialWhatsAppContact(),
 ) {
   const price = socialPrice(p);
   if (!price) throw new Error('No available catalog price');
@@ -66,7 +69,12 @@ export function productCaption(
   // Put both confirmed links before optional variant names/tags so long options cannot truncate them.
   const required=`${p.name.slice(0,300)}\n${price.label}\nRawalpindi & Islamabad: order online. Cash on delivery across Pakistan, subject to store policies.\n${cta}`;
   const variants = price.variantNames.length ? '\nAvailable: ' + price.variantNames.join(', ') : '';
-  return (required+variants+`\n#Pakodrive #Rawalpindi #Islamabad #Pakistan ${[...new Set(tags)].join(' ')}`).slice(0,2000);
+  // Use a visible number on every network; Facebook supports ordinary caption links.
+  // TikTok's caption is not guaranteed clickable, so the number is copyable text there.
+  const footer=`\nWhatsApp: ${contact.display}${platform==='facebook'?' '+contact.url:''}`;
+  const body=required+variants+`\n#Pakodrive #Rawalpindi #Islamabad #Pakistan ${[...new Set(tags)].join(' ')}`;
+  // Long option names/hashtags must never truncate the final customer contact.
+  return body.slice(0,2000-footer.length).trimEnd()+footer;
 }
 export function catalogRows(p: SocialProduct) {
   if (!isPublished(p) || !absoluteMedia(p.image)) return [];
