@@ -229,7 +229,23 @@ export function BlogPostTemplate({
               </div>
             )}
 
-            {/* Viral Social Media Spotlight */}
+            {/* Relevant product links before the main article, without fake sales/ranking claims. */}
+            {isAuto && articleProducts.length > 0 && (
+              <nav aria-label="Products related to this guide" className="rounded-xl border border-slate-200 p-4 sm:p-5 bg-slate-50/70">
+                <h2 className="text-base font-bold text-slate-900 mb-2">Shopping for items in this guide?</h2>
+                <p className="text-sm text-slate-600 mb-3">Compare the current price, product details and fitment before ordering.</p>
+                <ul className="space-y-2 list-disc pl-5 text-sm m-0">
+                  {articleProducts.map(product => (
+                    <li key={product._id}>
+                      <Link href={`/product/${product.slug}`} prefetch={false} className="font-medium text-orange-700 underline underline-offset-2">{product.name}</Link>
+                    </li>
+                  ))}
+                </ul>
+                <Link href="/car-accessories-rawalpindi-islamabad" prefetch={false} className="inline-block mt-3 font-medium text-slate-700 underline text-sm">Shop car accessories in Rawalpindi &amp; Islamabad</Link>
+              </nav>
+            )}
+
+            {/* Viral Social Media Spotlight (only when a caller supplies products) */}
             <ViralProductSpotlight
               products={viralProducts}
               cleanPhone={cleanPhone}
@@ -463,6 +479,8 @@ export function BlogPostTemplate({
               <ArticleFeaturedProducts
                 products={articleProducts}
                 cleanPhone={cleanPhone}
+                title="Products related to this guide"
+                subtitle="Compare current product details, compatibility and delivery options."
               />
             )}
 

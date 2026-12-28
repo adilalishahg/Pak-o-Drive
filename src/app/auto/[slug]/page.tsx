@@ -5,10 +5,10 @@ import {
   getBlogPostBySlug,
   getAllPublishedSlugs,
   getRelatedPosts,
-  getArticleFeaturedProducts,
-  getViralTwinCitiesProducts,
 } from '@/lib/blog';
 import { getStaticSiteUrl } from '@/lib/productSeo';
+import { guideProductSlugs } from '@/lib/seo/guideShopping';
+import { getCuratedProducts } from '@/lib/seo/curatedProducts';
 import { sanitizeBlogMarkdown, extractKeyTakeaways } from '@/lib/blogMarkdownSanitizer';
 import { BlogPostTemplate } from '@/components/blog/BlogPostTemplate';
 
@@ -114,8 +114,7 @@ export default async function AutoGuideDetailPage({ params }: PageProps) {
     return { title: rawText, id };
   });
 
-  const articleProducts = await getArticleFeaturedProducts(post.featuredProducts as any[], 4);
-  const viralProducts = await getViralTwinCitiesProducts(8);
+  const articleProducts = await getCuratedProducts(guideProductSlugs(post.slug), 4);
   const rawPhone = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || '+923218827748';
   const cleanPhone = rawPhone.replace(/\D/g, '') || '923218827748';
 
@@ -130,7 +129,6 @@ export default async function AutoGuideDetailPage({ params }: PageProps) {
       canonicalUrl={canonicalUrl}
       relatedPosts={relatedPosts}
       articleProducts={articleProducts}
-      viralProducts={viralProducts}
       cleanPhone={cleanPhone}
       sanitizedContent={sanitizedContent}
       takeaways={takeaways}

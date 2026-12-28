@@ -10,7 +10,7 @@ export default function AdminCategoriesPage() {
   const {
     categories,
     categoryTree,
-    flattenedHierarchy,
+    editableHierarchy,
     availableParentOptions,
     displayedCategories,
     rootCategories,
@@ -62,7 +62,7 @@ export default function AdminCategoriesPage() {
     handleAutoPickIcon,
   } = useAdminCategories();
 
-  const currentList = filterMode === 'all' ? flattenedHierarchy : displayedCategories;
+  const currentList = filterMode === 'all' ? editableHierarchy : displayedCategories;
 
   if (loading && categories.length === 0) {
     return (

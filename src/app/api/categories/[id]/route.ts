@@ -23,7 +23,8 @@ export async function PUT(
       return NextResponse.json({ success: false, error: 'Category not found' }, { status: 404 });
     }
 
-    if (body.icon || body.name) {
+    // Partial metadata/name updates must preserve an existing icon. Resolve only a supplied icon.
+    if (body.icon) {
       body.icon = await resolveCategoryIcon(body.name || existing.name || '', body.icon);
     }
 

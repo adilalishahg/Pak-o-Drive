@@ -2,6 +2,7 @@
 
 import { useState, useEffect, useMemo } from 'react';
 import { CategoryData } from '@/types';
+import { buildEditableCategoryRows, categoryEditorValues, changedCategoryFields, findEditableCategory, mergeSavedCategory } from '@/lib/adminCategoryEditor';
 import { optimizeImageBeforeUpload } from '@/utils/imageOptimizer';
 import { getBestCategoryIcon } from '@/lib/categoryIconService';
 import {
@@ -41,17 +42,13 @@ export function useAdminCategories() {
     fetchCategories();
   }, []);
 
-  async function fetchCategories() {
+  async function fetchCategories(savedCategory?: CategoryData) {
     try {
       setLoading(true);
-      const res = await fetch('/api/categories');
+      const res = await fetch('/api/categories', { cache: 'no-store' });
       const json = await res.json();
       if (json.success) {
-        const normalized = (json.data || []).map((c: any) => ({
-          ...c,
-          id: c.id || c._id || c.slug,
-        }));
-        setCategories(normalized);
+        setCategories(mergeSavedCategory(json.data || [], savedCategory));
       } else {
         throw new Error(json.error || 'Failed to fetch categories');
       }
@@ -104,16 +101,8 @@ export function useAdminCategories() {
   const markImageFailed = (catId: string) => {
     if (!catId) return;
     setFailedImages((prev) => ({ ...prev, [catId]: true }));
-    const target = categories.find((c) => c.id === catId || c._id === catId);
-    if (target && target.image) {
-      if (typeof window !== 'undefined') {
-        fetch(`/api/categories/${catId}`, {
-          method: 'PUT',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ image: '' }),
-        }).catch(() => {});
-      }
-    }
+    // A transient image fetch failure must never erase the stored image URL.
+    // Keep the fallback icon for this view; administrators can explicitly edit the image.
   };
 
   const handleAutoPickIcon = () => {
@@ -130,19 +119,26 @@ export function useAdminCategories() {
     }, 50);
   };
 
-  const handleStartEdit = (cat: CategoryData) => {
+  const handleStartEdit = (selection: Pick<CategoryData, 'id' | '_id' | 'slug'>) => {
+    const cat = findEditableCategory(categories, selection);
+    if (!cat) {
+      setError('Category is no longer available. Refresh the list and try again.');
+      return;
+    }
+    setError('');
+    const values = categoryEditorValues(cat);
     setEditingCategory(cat);
-    setName(cat.name);
-    setSlug(cat.slug);
-    setIcon(cat.icon || 'fas fa-tag');
-    setImage(cat.image || '');
-    setParentCategory(cat.parentCategory || '');
-    setDescription(cat.description || '');
-    setPrimaryKeyword(cat.primaryKeyword || '');
-    setSeoTitle(cat.seoTitle || '');
-    setSeoDescription(cat.seoDescription || '');
-    setImageAlt(cat.imageAlt || '');
-    setSeoNoIndex(Boolean(cat.seoNoIndex));
+    setName(values.name);
+    setSlug(values.slug);
+    setIcon(values.icon);
+    setImage(values.image);
+    setParentCategory(values.parentCategory);
+    setDescription(values.description);
+    setPrimaryKeyword(values.primaryKeyword);
+    setSeoTitle(values.seoTitle);
+    setSeoDescription(values.seoDescription);
+    setImageAlt(values.imageAlt);
+    setSeoNoIndex(values.seoNoIndex);
     scrollToForm();
   };
 
@@ -210,10 +206,15 @@ export function useAdminCategories() {
 
       let res: Response;
       if (editingCategory) {
-        res = await fetch(`/api/categories/${(editingCategory as any).id || (editingCategory as any)._id}`, {
+        const changes = changedCategoryFields(editingCategory, payload);
+        if (Object.keys(changes).length === 0) {
+          handleCancelEdit();
+          return;
+        }
+        res = await fetch(`/api/categories/${editingCategory._id || editingCategory.id}`, {
           method: 'PUT',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify(payload),
+          body: JSON.stringify(changes),
         });
       } else {
         res = await fetch('/api/categories', {
@@ -224,8 +225,10 @@ export function useAdminCategories() {
       }
 
       const json = await res.json();
-      if (json.success) {
-        await fetchCategories();
+      if (res.ok && json.success && json.data) {
+        const saved = json.data as CategoryData;
+        setCategories(current => mergeSavedCategory(current, saved));
+        await fetchCategories(saved);
         handleCancelEdit();
       } else {
         throw new Error(json.error || 'Failed to save category');
@@ -282,6 +285,7 @@ export function useAdminCategories() {
 
   const categoryTree = useMemo(() => buildCategoryTree(categories), [categories]);
   const flattenedHierarchy = useMemo(() => flattenTreeWithIndentation(categoryTree), [categoryTree]);
+  const editableHierarchy = useMemo(() => buildEditableCategoryRows(flattenedHierarchy, categories), [flattenedHierarchy, categories]);
 
   // Available parent options (excluding currently edited category and its descendants)
   const availableParentOptions = useMemo(() => {
@@ -304,6 +308,7 @@ export function useAdminCategories() {
     categories,
     categoryTree,
     flattenedHierarchy,
+    editableHierarchy,
     availableParentOptions,
     displayedCategories,
     rootCategories,

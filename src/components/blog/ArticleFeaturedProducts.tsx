@@ -1,7 +1,7 @@
 import React from 'react';
 import Link from 'next/link';
 import Image from 'next/image';
-import { ShoppingBag, ShieldCheck, Truck, MessageCircle, Star } from 'lucide-react';
+import { ShoppingBag, MessageCircle } from 'lucide-react';
 
 export interface ArticleProduct {
   _id: string;
@@ -27,8 +27,8 @@ interface ArticleFeaturedProductsProps {
 export const ArticleFeaturedProducts: React.FC<ArticleFeaturedProductsProps> = ({
   products,
   cleanPhone,
-  title = 'Recommended Upgrades & Genuine Accessories',
-  subtitle = 'Order genuine automotive accessories directly with 100% Cash On Delivery nationwide.',
+  title = 'Products related to this guide',
+  subtitle = 'Compare current product details, compatibility and delivery options.',
 }) => {
   if (!products || products.length === 0) return null;
 
@@ -47,15 +47,7 @@ export const ArticleFeaturedProducts: React.FC<ArticleFeaturedProductsProps> = (
           <h3 className="text-xl sm:text-2xl font-serif font-extrabold text-slate-900 tracking-tight leading-snug">
             {title}
           </h3>
-          <p className="text-xs sm:text-sm text-slate-600 mt-1 flex items-center flex-wrap gap-2">
-            <span className="inline-flex items-center gap-1 text-emerald-700 font-semibold">
-              <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0" /> 100% Cash On Delivery
-            </span>
-            <span className="text-slate-300">•</span>
-            <span className="inline-flex items-center gap-1 text-slate-600">
-              <Truck className="w-4 h-4 text-slate-400 shrink-0" /> 7-Day Checking Warranty
-            </span>
-          </p>
+          <p className="text-xs sm:text-sm text-slate-600 mt-1">{subtitle}</p>
         </div>
 
         <Link
@@ -110,7 +102,7 @@ export const ArticleFeaturedProducts: React.FC<ArticleFeaturedProductsProps> = (
                   {/* Floating Badges */}
                   <div className="absolute top-2.5 left-2.5 z-20 flex flex-col gap-1">
                     <span className="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-600 text-white shadow-xs">
-                      COD Available
+                      View delivery options
                     </span>
                   </div>
                   {discountPercent > 0 && (
@@ -125,12 +117,9 @@ export const ArticleFeaturedProducts: React.FC<ArticleFeaturedProductsProps> = (
                 {/* Rating & Category */}
                 <div className="flex items-center justify-between gap-2 mb-1.5">
                   <span className="text-[10px] font-bold uppercase tracking-wider text-rose-600 truncate">
-                    {prod.category || 'Genuine Accessory'}
+                    {prod.category || 'Accessory'}
                   </span>
-                  <div className="flex items-center gap-1 text-[11px] font-bold text-amber-500 shrink-0">
-                    <Star className="w-3 h-3 fill-amber-400 text-amber-400" />
-                    <span>{prod.rating || 5}.0</span>
-                  </div>
+
                 </div>
 
                 {/* Product Title (Rule 4: Typography Clipping Prevention & Bold Legibility) */}
@@ -182,7 +171,7 @@ export const ArticleFeaturedProducts: React.FC<ArticleFeaturedProductsProps> = (
                     href={`/product/${prod.slug || prod._id}`}
                     className="inline-flex items-center justify-center py-2.5 px-2 rounded-xl bg-slate-900 hover:bg-rose-600 text-white text-xs font-bold shadow-xs hover:shadow-sm transition-all text-decoration-none"
                   >
-                    Order COD
+                    View product
                   </Link>
                 </div>
               </div>
