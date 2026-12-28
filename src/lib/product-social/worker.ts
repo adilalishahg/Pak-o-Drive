@@ -1,8 +1,10 @@
 import dbConnect from '@/lib/mongodb';
 import Product from '@/models/Product';
 import Job from '@/models/ProductSocialJob';
+import SiteInfo from '@/models/SiteInfo';
 import { isPublished, purchasable, platforms, absoluteMedia, productCaption, socialPrice, correspondingTikTokJobQuery, type Platform, type SocialProduct } from './content';
 import { configured } from './config';
+import { socialWhatsAppContact } from './contact';
 import { publishProduct, refreshBufferStatus, UnknownSubmission, ChannelUnavailable, ProductChangedBeforePublish, safeProviderError, verifyTarget } from './providers';
 import { productRotationSlot, selectRotationProduct, rotationJobId } from './rotation';
 
@@ -102,10 +104,14 @@ async function dispatchNextPlatform(platform:Platform):Promise<DispatchOutcome> 
       return {platform,status:'skipped',id};
     }
     const kind=job.kind==='rotation'?'rotation':'launch';
+    // Read only the public store's WhatsApp field, not private admin/payment or customer numbers.
+    const readContact=async()=>socialWhatsAppContact((await SiteInfo.findOne({}).select('whatsapp -_id').lean())?.whatsapp);
+    const contact=await readContact();
     const assertCurrent=async()=>{
       const latest=await Product.findById(job.productId).lean() as unknown as SocialProduct|null;
+      const latestContact=await readContact();
       if(!latest||!isPublished(latest)||!purchasable(latest)||latest.image!==p.image||latest.name!==p.name||socialPrice(latest)?.label!==socialPrice(p)?.label||
-        productCaption(latest,platform,kind)!==productCaption(p,platform,kind)||
+        latestContact.digits!==contact.digits||productCaption(latest,platform,kind,undefined,latestContact)!==productCaption(p,platform,kind,undefined,contact)||
         (job.kind==='rotation' && job.rotationExpiresAt && new Date(job.rotationExpiresAt)<=new Date())) {
         throw new ProductChangedBeforePublish();
       }
@@ -118,7 +124,7 @@ async function dispatchNextPlatform(platform:Platform):Promise<DispatchOutcome> 
       const match=await Job.findOne(query).select('postUrl').lean();
       return match?.postUrl||undefined;
     };
-    const result=await publishProduct(p,platform,kind,undefined,assertCurrent,findMatchingTikTok);
+    const result=await publishProduct(p,platform,kind,undefined,assertCurrent,findMatchingTikTok,contact);
     await finish({...result,error:''});
     return {platform,status:result.status,id};
   } catch(e) {

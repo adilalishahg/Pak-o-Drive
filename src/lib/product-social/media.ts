@@ -4,10 +4,11 @@ import { createHash } from 'node:crypto';
 import { productSocialFontFiles } from './fontFiles';
 import { Resvg } from '@resvg/resvg-js';
 import { absoluteMedia, socialPrice, type SocialProduct } from './content';
+import { socialWhatsAppContact, type SocialWhatsAppContact } from './contact';
 
 const W=720,H=1280, FB=1080, MAX_BYTES=15*1024*1024;
 // Shared orange/navy identity from src/styles/design-tokens.css, with white product surfaces.
-const colors={navy:'#0f172a',action:'#c2410c',orange:'#fb923c',white:'#ffffff'};
+const colors={navy:'#0f172a',action:'#c2410c',orange:'#fb923c',white:'#ffffff',contact:'#86efac'};
 const xml=(s:string)=>s.replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&apos;'}[c]!));
 type CreativeProduct = Pick<SocialProduct,'name'|'price'|'stock'|'variants'>;
 type Kind = 'launch'|'rotation';
@@ -51,7 +52,7 @@ async function originalPhoto(image:Buffer,width:number,height:number) {
 }
 
 /** Square feed creative: distinct price area, intact catalog product photo, no gallery changes. */
-export async function renderProductPhoto(image:Buffer,p:CreativeProduct,kind:Kind='launch'):Promise<Buffer> {
+export async function renderProductPhoto(image:Buffer,p:CreativeProduct,kind:Kind='launch',contact:SocialWhatsAppContact=socialWhatsAppContact()):Promise<Buffer> {
   const price=priceOrThrow(p);
   const name=wrap(p.name,42,2);
   const photo=await originalPhoto(image,936,612);
@@ -61,14 +62,15 @@ export async function renderProductPhoto(image:Buffer,p:CreativeProduct,kind:Kin
     ${name.map((line,i)=>text(540,108+43*i,line,Math.min(36,Math.floor(900/(line.length||1)/.95)),colors.white)).join('')}
     <rect x="60" y="176" width="960" height="636" rx="22" fill="${colors.white}"/>
     ${pricePanel(price,100,840,880,146,64)}
-    ${text(540,1038,'pakodrive.pk',28,colors.white)}
+    ${text(540,1019,'pakodrive.pk',25,colors.white)}
+    ${text(540,1055,`WhatsApp: ${contact.display}`,34,colors.contact)}
   </svg>`;
   return sharp(svgPng(svg)).composite([{input:photo,left:72,top:188}]).flatten({background:colors.navy}).jpeg({quality:92}).toBuffer();
 }
 
 // All three silent reel slides use the same real product photo and the price stays visible.
 // Conservative vertical safe zone: price/top product title away from the bottom caption and right action rail.
-export async function renderProductSlides(image:Buffer,p:CreativeProduct,kind:Kind='launch'):Promise<Buffer> {
+export async function renderProductSlides(image:Buffer,p:CreativeProduct,kind:Kind='launch',contact:SocialWhatsAppContact=socialWhatsAppContact()):Promise<Buffer> {
   const price=priceOrThrow(p);
   const photo=await originalPhoto(image,524,510);
   const name=wrap(p.name,28,2);
@@ -79,6 +81,7 @@ export async function renderProductSlides(image:Buffer,p:CreativeProduct,kind:Ki
       ${text(310,136,heading,24,colors.orange)}
       ${name.map((line,i)=>text(310,185+39*i,line,Math.min(31,Math.floor(530/(line.length||1)/.95)),colors.white)).join('')}
       ${pricePanel(price,36,254,548,128,51)}
+      ${text(310,405,`WhatsApp: ${contact.display}`,24,colors.contact)}
       <rect x="36" y="414" width="548" height="534" rx="22" fill="${colors.white}"/>
       ${text(310,1000,'pakodrive.pk',28,colors.white)}
     </svg>`;
@@ -124,16 +127,16 @@ async function uploadCreative(p:SocialProduct,bytes:Buffer,format:'jpg'|'gif',st
     }); stream.end(bytes);
   });
 }
-export async function productPhoto(p:SocialProduct,kind:Kind='launch') {
+export async function productPhoto(p:SocialProduct,kind:Kind='launch',contact:SocialWhatsAppContact=socialWhatsAppContact()) {
   priceOrThrow(p);
   const store=cloudinaryStore();
-  const photo=await renderProductPhoto(await loadPrimaryPhoto(p,store.cloud),p,kind);
+  const photo=await renderProductPhoto(await loadPrimaryPhoto(p,store.cloud),p,kind,contact);
   return (await uploadCreative(p,photo,'jpg',store)).secure_url;
 }
-export async function productVideo(p:SocialProduct,kind:Kind='launch') {
+export async function productVideo(p:SocialProduct,kind:Kind='launch',contact:SocialWhatsAppContact=socialWhatsAppContact()) {
   priceOrThrow(p);
   const store=cloudinaryStore();
-  const gif=await renderProductSlides(await loadPrimaryPhoto(p,store.cloud),p,kind);
+  const gif=await renderProductSlides(await loadPrimaryPhoto(p,store.cloud),p,kind,contact);
   const uploaded=await uploadCreative(p,gif,'gif',store);
   const videoUrl=uploaded.secure_url.replace(/\.gif$/,'.mp4');
   if(videoUrl===uploaded.secure_url) throw new Error('Cloudinary slideshow format was unexpected');

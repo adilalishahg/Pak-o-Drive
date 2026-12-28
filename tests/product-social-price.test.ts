@@ -6,6 +6,7 @@ import { v2 as cloudinary } from 'cloudinary';
 import { productCaption, socialPrice, purchasable, correspondingTikTokJobQuery, verifiedTikTokVideoLink, type SocialProduct } from '../src/lib/product-social/content';
 import { renderProductPhoto, renderProductSlides } from '../src/lib/product-social/media';
 import { publishProduct, ProductChangedBeforePublish } from '../src/lib/product-social/providers';
+import { socialWhatsAppContact } from '../src/lib/product-social/contact';
 
 const sample:SocialProduct={_id:'507f1f77bcf86cd799439011',name:'Synthetic dashboard perfume',price:1599,stock:3,status:'published',image:'https://res.cloudinary.com/test/image/upload/original.jpg'};
 const rawPhoto=()=>sharp({create:{width:120,height:160,channels:3,background:'#00bcba'}}).png().toBuffer();
@@ -95,14 +96,17 @@ test('actual publishing function calls priced artwork and only publishes after t
    };
    const guard=async()=>{if(!fresh)throw new ProductChangedBeforePublish()};
    const verifiedUrl='https://www.tiktok.com/@pakodrive/video/7724008260340157748';
-   await publishProduct(sample,'facebook','launch',undefined,guard,async()=>verifiedUrl);
-   await publishProduct(sample,'tiktok','rotation',undefined,guard);
+   const contact=socialWhatsAppContact('03218827748');
+   await publishProduct(sample,'facebook','launch',undefined,guard,async()=>verifiedUrl,contact);
+   await publishProduct(sample,'tiktok','rotation',undefined,guard,undefined,contact);
    assert.deepEqual(assets.map(a=>a.format),['jpg','gif']);
    assert.equal((await sharp(assets[0].bytes).metadata()).width,1080);
    assert.equal((await sharp(assets[1].bytes,{animated:true}).metadata()).pages,3);
    assert.equal(submits[0].url,assets[0].url);
    assert(submits[0].caption.includes(verifiedUrl));
    assert(submits[0].caption.includes('utm_source=facebook'));
+   assert(submits[0].caption.endsWith('WhatsApp: +92 321 8827748 https://wa.me/923218827748'));
+   assert(submits[1].caption.endsWith('WhatsApp: +92 321 8827748'));
    assert.equal(submits[1].url,assets[1].url.replace(/\.gif$/,'.mp4'));
    assert(submits.every(s=>s.caption.includes('PKR 1,599')&&s.url!==sample.image));
    fresh=false;
