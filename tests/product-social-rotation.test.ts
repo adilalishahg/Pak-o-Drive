@@ -4,6 +4,7 @@ import {productRotationSlot,rotationJobId,selectRotationProduct} from '../src/li
 import {productCaption,type SocialProduct} from '../src/lib/product-social/content';
 import {publishProduct} from '../src/lib/product-social/providers';
 
+const fakeMedia={photo:async()=> 'https://res.cloudinary.com/test/image/upload/product_social/priced.jpg',video:async()=> 'https://res.cloudinary.com/test/image/upload/product_social/priced.mp4'};
 const sample:SocialProduct={_id:'a',name:'Car LED kit',price:13999,stock:5,status:'published',image:'https://res.cloudinary.com/test/image/upload/led.jpg',slug:'led-kit'};
 test('two Pakistan-local slots, stable IDs, no backlog catch-up',()=>{
  const first=productRotationSlot(new Date('2026-12-27T07:00:00Z'))!;
@@ -41,14 +42,18 @@ test('Buffer sends now to the verified Facebook page without modifying previous 
   process.env.PRODUCT_SOCIAL_FACEBOOK_ACCOUNT_NAME='Rasheed Car Sound System';
   globalThis.fetch=async (url:any,init?:RequestInit)=>{
    const body=JSON.parse(String(init?.body||'{}'));calls.push({url:String(url),body});
-   if(String(url).includes('uploads.buffer.com')) return Response.json({id:'asset-1',status:'ready'});
+   if(String(url).includes('uploads.buffer.com')) {assert.equal(body.url,await fakeMedia.photo());return Response.json({id:'asset-1',status:'ready'});}
    if(body.query.includes('channels')) return Response.json({data:{channels:[{id:'fb',service:'facebook',type:'page',name:'Rasheed Car Sound System',isDisconnected:false,isLocked:false,isQueuePaused:false}]}});
    if(body.query.includes('createPost')) return Response.json({data:{createPost:{__typename:'PostActionSuccess',post:{id:'post1',status:'scheduled'}}}});
    throw new Error('unexpected call');
   };
-  const result=await publishProduct(sample,'facebook','rotation');
+  process.env.PRODUCT_SOCIAL_TIKTOK_ACCOUNT_NAME='Pakodrive';
+  const videoLink='https://www.tiktok.com/@pakodrive/video/7724008260340157748';
+  const result=await publishProduct(sample,'facebook','rotation',fakeMedia,undefined,async()=>videoLink);
   const submission=calls.find(c=>c.body.query?.includes('createPost'));
   assert.equal(submission.body.variables.input.channelId,'fb');
+  assert(submission.body.variables.input.text.includes(videoLink));
+  assert(submission.body.variables.input.text.includes('utm_campaign=product_rotation'));
   assert.equal(submission.body.variables.input.mode,'shareNow');
   assert.equal(submission.body.variables.input.schedulingType,'automatic');
   assert.deepEqual(submission.body.variables.input.metadata,{facebook:{type:'post'}});

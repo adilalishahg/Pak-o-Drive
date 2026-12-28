@@ -4,6 +4,7 @@ import sharp from 'sharp';
 import {serializeCatalog, catalogRows,productCaption,purchasable,isPublished,type SocialProduct} from '../src/lib/product-social/content';
 import { renderProductSlides } from '../src/lib/product-social/media';
 import { publishProduct, UnknownSubmission, verifyTarget } from '../src/lib/product-social/providers';
+const fakeMedia={photo:async()=> 'https://res.cloudinary.com/test/image/upload/product_social/priced.jpg',video:async()=> 'https://res.cloudinary.com/test/image/upload/product_social/priced.mp4'};
 const product:SocialProduct={_id:'507f1f77bcf86cd799439011',name:'MOTHER 6 Copper LED',slug:'mother-led',price:13999,stock:20,status:'published',image:'https://res.cloudinary.com/test/image/upload/product.jpg',brand:'MOTHER',description:'A "quoted" item,\nwith details',variants:[{name:'H4',price:13999,stock:5},{name:'H7',price:13999,stock:0}]};
 test('feed has stable variant IDs, correct stock, escaped CSV and excludes draft products',()=>{
   const rows=catalogRows(product);
@@ -37,17 +38,17 @@ test('Facebook route verifies brand, publishes once and distinguishes ambiguous 
   try{
     globalThis.fetch=async (u:any,init?:RequestInit)=>{
       calls.push(String(u));
-      if(init?.method==='POST') {assert.equal(init.headers && (init.headers as any).Authorization,'Bearer test-not-a-real-token');return Response.json({id:'501',post_id:'1234_501'});}
+      if(init?.method==='POST') {assert.equal(init.headers && (init.headers as any).Authorization,'Bearer test-not-a-real-token');assert.equal((init.body as URLSearchParams).get('url'),await fakeMedia.photo());assert.match((init.body as URLSearchParams).get('caption')!,/PKR 13,999/);return Response.json({id:'501',post_id:'1234_501'});}
       return Response.json({id:'1234',name:'Rasheed Car Sound System'});
     };
-    const result=await publishProduct(product,'facebook');
+    const result=await publishProduct(product,'facebook','launch',fakeMedia);
     assert.equal(result.status,'published');
     assert.equal(result.externalId,'1234_501');
     assert.equal(calls.filter(x=>x.endsWith('/photos')).length,1);
     globalThis.fetch=async()=>Response.json({id:'1234',name:'Pak-o-Drive'});
     await assert.rejects(verifyTarget('facebook'),/does not match the approved facebook account/);
     globalThis.fetch=async (_u:any,init?:RequestInit)=>{if(init?.method==='POST')throw new Error('connection reset');return Response.json({id:'1234',name:'Rasheed Car Sound System'});};
-    await assert.rejects(publishProduct(product,'facebook'),UnknownSubmission);
+    await assert.rejects(publishProduct(product,'facebook','launch',fakeMedia),UnknownSubmission);
   } finally {globalThis.fetch=original;delete process.env.FACEBOOK_PAGE_ID;delete process.env.FACEBOOK_PAGE_ACCESS_TOKEN;}
 });
 

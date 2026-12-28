@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { dispatchPerPlatform, summarizeBatch } from '../src/lib/product-social/batch';
 import { classifyBufferMutationError, safeProviderError, UnknownSubmission, ChannelUnavailable, publishProduct, verifyTarget } from '../src/lib/product-social/providers';
 import type { SocialProduct } from '../src/lib/product-social/content';
+const fakeMedia={photo:async()=> 'https://res.cloudinary.com/test/image/upload/product_social/priced.jpg',video:async()=> 'https://res.cloudinary.com/test/image/upload/product_social/priced.mp4'};
 const product:SocialProduct={_id:'a',name:'Test product',price:999,stock:1,status:'published',image:'https://res.cloudinary.com/test/image/upload/photo.webp',slug:'test'};
 test('one failed platform cannot starve other platform; duplicates dispatch once',async()=>{
  const calls:string[]=[];
@@ -45,15 +46,15 @@ test('Buffer group or disconnected page fails before upload; sent without public
   };
   await assert.rejects(verifyTarget('facebook'),/not found/);
   channel={...channel,type:'page',isDisconnected:true};
-  await assert.rejects(publishProduct(product,'facebook'),ChannelUnavailable);
+  await assert.rejects(publishProduct(product,'facebook','launch',fakeMedia),ChannelUnavailable);
   assert(!calls.some(x=>x.includes('uploads.buffer.com')));
   channel={...channel,isDisconnected:false};
-  const pending=await publishProduct(product,'facebook');
+  const pending=await publishProduct(product,'facebook','launch',fakeMedia);
   assert.equal(pending.status,'submitted');
   assert.equal(pending.providerState,'sent');
   link='https://evil.example/post';
-  assert.equal((await publishProduct(product,'facebook')).status,'submitted');
+  assert.equal((await publishProduct(product,'facebook','launch',fakeMedia)).status,'submitted');
   link='https://www.facebook.com/page/posts/123';
-  assert.equal((await publishProduct(product,'facebook')).status,'published');
+  assert.equal((await publishProduct(product,'facebook','launch',fakeMedia)).status,'published');
  } finally {globalThis.fetch=old;for(const k of Object.keys(process.env))if(!(k in restore))delete process.env[k];Object.assign(process.env,restore);}
 });
