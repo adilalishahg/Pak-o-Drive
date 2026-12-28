@@ -1,8 +1,7 @@
 import sharp from 'sharp';
 import { v2 as cloudinary } from 'cloudinary';
 import { createHash } from 'node:crypto';
-import { existsSync } from 'node:fs';
-import path from 'node:path';
+import { productSocialFontFiles } from './fontFiles';
 import { Resvg } from '@resvg/resvg-js';
 import { absoluteMedia, socialPrice, type SocialProduct } from './content';
 
@@ -34,17 +33,10 @@ function priceOrThrow(p:CreativeProduct):Price {
   if(!price) throw new Error('No available catalog price');
   return price;
 }
-function fontFiles() {
-  const names=['Inter-Bold.ttf','Inter-Regular.ttf'];
-  const roots=[path.join(process.cwd(),'src/lib/fonts'),path.join(process.cwd(),'fonts'),'/var/task/src/lib/fonts','/var/task/fonts'];
-  const files=names.map(name=>roots.map(root=>path.join(root,name)).find(file=>existsSync(file)));
-  if(files.some(file=>!file)) throw new Error('Product price artwork font unavailable');
-  return files as string[];
-}
 function svgPng(svg:string) {
-  // The bundled Inter fonts are included by Next output-file tracing for API routes.
-  // Do not silently fall back to missing system glyphs on serverless runtimes.
-  return Buffer.from(new Resvg(svg,{font:{fontFiles:fontFiles(),defaultFontFamily:'Inter',sansSerifFamily:'Inter',loadSystemFonts:false}}).render().asPng());
+  // Static bundled font bytes survive runtimes that omit loose output-traced files.
+  // Never fall back to absent system glyphs or send an unpriced creative.
+  return Buffer.from(new Resvg(svg,{font:{fontFiles:productSocialFontFiles(),defaultFontFamily:'Inter',sansSerifFamily:'Inter',loadSystemFonts:false}}).render().asPng());
 }
 const text=(x:number,y:number,value:string,size:number,fill:string,weight=700)=>`<text x="${x}" y="${y}" text-anchor="middle" font-family="Inter" font-size="${size}" font-weight="${weight}" fill="${fill}">${xml(value)}</text>`;
 function pricePanel(price:Price,x:number,y:number,width:number,height:number,maxFont:number) {
