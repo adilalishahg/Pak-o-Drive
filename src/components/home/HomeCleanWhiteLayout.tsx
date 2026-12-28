@@ -16,6 +16,7 @@ import { HomeCleanCategoryStrip } from './HomeCleanCategoryStrip';
 import { Marquee } from '@/components/ui/Marquee';
 import { SpotlightCard } from '@/components/ui/SpotlightCard';
 import { Megaphone } from 'lucide-react';
+import { storefrontAnnouncement } from '@/lib/storefrontTrustCopy';
 
 export interface HomeCleanWhiteLayoutProps {
   theme: SiteTheme;
@@ -63,7 +64,7 @@ export const HomeCleanWhiteLayout: React.FC<HomeCleanWhiteLayoutProps> = ({
           <Marquee speed={30} gap="3rem" fadeEdges={false} pauseOnHover>
             <span className="announcement-inner d-inline-flex items-center gap-2">
               <Megaphone className="w-4 h-4 shrink-0" style={{ color: theme.primaryColor || '#ea580c' }} />
-              <span className="leading-normal py-0.5">{theme.announcementBarText.replace(/Free Shipping on orders above PKR 5,000/gi, "Free Delivery in Rawalpindi & Islamabad")}</span>
+              <span className="leading-normal py-0.5">{storefrontAnnouncement(theme.announcementBarText)}</span>
             </span>
           </Marquee>
         </div>

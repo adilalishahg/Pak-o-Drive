@@ -39,6 +39,7 @@ export interface IShippingSnapshot {
 export interface IOrderDocument extends Omit<IOrder, '_id' | 'status'>, Document {
   status: ExtendedOrderStatus;
   phoneNormalized?: string;
+  analyticsSessionId?: string;
   idempotencyKey?: string;
   adminNotificationStatus?: 'pending' | 'processing' | 'sent' | 'needs_review' | 'skipped';
   adminNotificationClaim?: string;
@@ -198,6 +199,8 @@ const OrderSchema = new Schema<IOrderDocument>(
     courierName: { type: String },
     trackingNumber: { type: String },
     trackingUrl: { type: String },
+    // Optional anonymous first-party ID; absent for historic and opted-out orders.
+    analyticsSessionId: { type: String, select: false },
     utmSource: { type: String },
     utmMedium: { type: String },
     utmCampaign: { type: String },

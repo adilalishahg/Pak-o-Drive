@@ -16,24 +16,19 @@ export default function MetricCard({
   globalRange,
   className = ''
 }: MetricCardProps) {
-  const [range, setRange] = useState('this week');
-  const [value, setValue] = useState<number>(initialValue);
+  const [range, setRange] = useState(globalRange || '7days');
+  const [value, setValue] = useState<number|null>(initialValue);
   const [loading, setLoading] = useState(false);
 
   // Sync value when initialValue changes (due to global updates or initial mount)
   useEffect(() => {
     setValue(initialValue);
-  }, [initialValue]);
+  }, [initialValue, globalRange]);
 
   // Sync range when globalRange changes
   useEffect(() => {
     if (globalRange) {
-      const mappedRange = 
-        globalRange === '7days' ? 'this week' :
-        globalRange === '30days' ? 'this month' :
-        globalRange === 'all' ? 'this year' :
-        globalRange;
-      setRange(mappedRange);
+      setRange(globalRange);
     }
   }, [globalRange]);
 
@@ -48,11 +43,11 @@ export default function MetricCard({
         setValue(json.value);
       } else {
         console.error(`Error fetching ${metricType} for range ${newRange}:`, json.error);
-        setValue(0);
+        setValue(null);
       }
     } catch (err) {
       console.error(`Exception fetching ${metricType} for range ${newRange}:`, err);
-      setValue(0);
+      setValue(null);
     } finally {
       setLoading(false);
     }
@@ -69,7 +64,7 @@ export default function MetricCard({
             {loading ? (
               <span className="spinner-border spinner-border-sm text-secondary" role="status" style={{ width: '1rem', height: '1rem', display: 'inline-block' }} />
             ) : (
-              formatValue(value)
+              value===null? <span className="text-muted">Unavailable</span>:formatValue(value)
             )}
           </div>
         </div>
@@ -85,9 +80,12 @@ export default function MetricCard({
             style={{ fontSize: '0.62rem', width: 'auto', minWidth: '80px', height: '20px', cursor: 'pointer', outline: 'none' }}
           >
             <option value="today">Today</option>
-            <option value="this week">This Week</option>
-            <option value="this month">This Month</option>
-            <option value="this year">This Year</option>
+            <option value="7days">Last 7 Days</option>
+            <option value="30days">Last 30 Days</option>
+            <option value="90days">Last 90 Days</option>
+            <option value="month">This Month</option>
+            <option value="year">This Year</option>
+            <option value="all">All Time</option>
           </select>
         </div>
       </div>

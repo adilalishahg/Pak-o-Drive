@@ -23,7 +23,7 @@ export async function GET(req: NextRequest) {
           lat
         )},${encodeURIComponent(lng)}&key=${googleKey}&language=en`;
 
-        const gRes = await fetch(googleUrl, { next: { revalidate: 86400 } });
+        const gRes = await fetch(googleUrl, { cache: 'no-store' });
         if (gRes.ok) {
           const gData = await gRes.json();
           if (gData.status === 'OK' && Array.isArray(gData.results) && gData.results.length > 0) {
@@ -63,7 +63,7 @@ export async function GET(req: NextRequest) {
           }
         }
       } catch (gErr) {
-        console.warn('Google reverse geocode failed, falling back to OSM:', gErr);
+        console.warn('Google reverse geocode unavailable, falling back to OSM.');
       }
     }
 
@@ -78,7 +78,7 @@ export async function GET(req: NextRequest) {
         'User-Agent': 'Pak-o-Drive-Ecommerce/1.0 (https://www.pakodrive.pk)',
         'Accept-Language': 'en',
       },
-      next: { revalidate: 86400 },
+      cache: 'no-store',
     });
 
     if (!res.ok) {
@@ -150,7 +150,7 @@ export async function GET(req: NextRequest) {
       source: 'osm',
     });
   } catch (error: any) {
-    console.error('Reverse geocode error:', error);
+    console.error('Reverse geocode failed.');
     return NextResponse.json({ success: false, error: error.message || 'Failed to detect location' }, { status: 500 });
   }
 }

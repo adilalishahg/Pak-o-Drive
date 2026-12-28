@@ -28,7 +28,7 @@ export function RevenueTab({ data }: RevenueTabProps) {
     name: label,
     Revenue: chartRevenue[idx] || 0,
     Pageviews: chartPageviews[idx] || 0,
-    Conversion: chartConversion[idx] || 0,
+    Conversion: chartConversion[idx] ?? null,
   }));
 
   return (
@@ -37,10 +37,10 @@ export function RevenueTab({ data }: RevenueTabProps) {
       <div className="card border-0 shadow-sm rounded-4 p-4 bg-white">
         <div className="d-flex align-items-center justify-content-between mb-3">
           <h6 className="fw-bold text-dark mb-0 d-flex align-items-center gap-2">
-            <i className="fas fa-chart-area text-primary" /> Sales &amp; Revenue Trajectory
+            <i className="fas fa-chart-area text-primary" /> Paid order value by placement date
           </h6>
           <span className="badge bg-primary bg-opacity-10 text-primary border border-primary border-opacity-25 small">
-            PKR Currency
+            PKR · all-time/year chart shows latest 30 days
           </span>
         </div>
         <div style={{ height: '280px', width: '100%' }}>
@@ -48,6 +48,11 @@ export function RevenueTab({ data }: RevenueTabProps) {
         </div>
       </div>
 
+      {data?.campaigns?.length? <div className="card rounded-4 p-3 border-0 shadow-sm">
+        <h6 className="fw-bold">Tagged campaigns</h6>
+        <div className="table-responsive"><table className="table table-sm small mb-0"><thead><tr><th>Campaign</th><th>Source</th><th>Sessions</th><th>Placed</th><th>Paid</th></tr></thead><tbody>
+          {data.campaigns.map(c=><tr key={c.source+':'+c.campaign}><td>{c.campaign}</td><td>{c.source}</td><td>{data.cohortAvailable===false?'Unavailable':c.visits}</td><td>{c.placed}</td><td>{c.paid}</td></tr>)}
+        </tbody></table></div></div>:null}
       {/* Two Column: Marketing Sources & Top Products */}
       <div className="row g-4">
         {/* Marketing Attribution & ROAS Table */}
@@ -55,10 +60,10 @@ export function RevenueTab({ data }: RevenueTabProps) {
           <div className="card border-0 shadow-sm rounded-4 overflow-hidden bg-white h-100">
             <div className="card-header bg-white py-3 px-4 d-flex align-items-center justify-content-between">
               <h6 className="fw-bold mb-0 text-dark d-flex align-items-center gap-2">
-                <i className="fas fa-bullhorn text-primary" /> Marketing Channels &amp; ROAS
+                <i className="fas fa-bullhorn text-primary" /> Storefront marketing channels
               </h6>
               <span className="text-muted small" style={{ fontSize: '0.75rem' }}>
-                Traffic Attribution
+                UTM / referrer hints (not ad-platform totals)
               </span>
             </div>
             <div className="card-body p-0">
@@ -69,8 +74,9 @@ export function RevenueTab({ data }: RevenueTabProps) {
                       <th className="ps-4">Channel / Source</th>
                       <th className="text-center">Visits</th>
                       <th className="text-center">Cart Adds</th>
-                      <th className="text-center">Orders</th>
-                      <th className="text-end pe-4">Revenue</th>
+                      <th className="text-center">Placed orders</th>
+                      <th className="text-center">Paid orders</th>
+                      <th className="text-end pe-4">Paid value</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -79,9 +85,10 @@ export function RevenueTab({ data }: RevenueTabProps) {
                         <td className="ps-4 fw-semibold text-dark">
                           <span className="badge bg-light text-secondary border me-1.5">{m.source}</span>
                         </td>
-                        <td className="text-center font-monospace">{m.visits.toLocaleString()}</td>
-                        <td className="text-center font-monospace">{m.add_to_carts}</td>
-                        <td className="text-center fw-bold font-monospace text-success">{m.purchases}</td>
+                        <td className="text-center font-monospace">{data?.cohortAvailable===false?"Unavailable":m.visits.toLocaleString()}</td>
+                        <td className="text-center font-monospace">{data?.cohortAvailable===false?"Unavailable":m.add_to_carts}</td>
+                        <td className="text-center fw-bold font-monospace text-success">{m.placed}</td>
+                        <td className="text-center font-monospace">{m.paid}</td>
                         <td className="text-end pe-4 font-monospace fw-bold">
                           PKR {m.revenue.toLocaleString()}
                         </td>
@@ -89,6 +96,8 @@ export function RevenueTab({ data }: RevenueTabProps) {
                     ))}
                   </tbody>
                 </table>
+                {marketing.length===0 && <p className="text-muted small p-3">No recorded source activity or placed orders in this period.</p>}
+                <p className="text-muted small p-3 mb-0">Some orders have no tracked session, and apps may omit their referrer. Unknown is not automatically Google organic. Cart adds are distinct sessions. ROAS is unavailable without verified ad spend.</p>
               </div>
             </div>
           </div>
@@ -99,11 +108,13 @@ export function RevenueTab({ data }: RevenueTabProps) {
           <div className="card border-0 shadow-sm rounded-4 overflow-hidden bg-white h-100">
             <div className="card-header bg-white py-3 px-4">
               <h6 className="fw-bold mb-0 text-dark d-flex align-items-center gap-2">
-                <i className="fas fa-trophy text-warning" /> Top Performing Products
+                <i className="fas fa-trophy text-warning" /> Items in marked-paid orders
               </h6>
             </div>
             <div className="card-body p-3">
+              <p className="small text-muted">Line-item totals before order-level fees and discounts.</p>
               <div className="d-flex flex-column gap-2">
+                {topProducts.length===0 && <span className="text-muted small">No marked-paid products in this period.</span>}
                 {topProducts.slice(0, 6).map((prod) => (
                   <div key={prod._id} className="p-2 border rounded-3 d-flex align-items-center justify-content-between bg-light">
                     <div className="d-flex align-items-center gap-2 min-w-0">
@@ -112,7 +123,7 @@ export function RevenueTab({ data }: RevenueTabProps) {
                       </div>
                       <div className="text-truncate min-w-0" style={{ fontSize: '0.8rem' }}>
                         <div className="fw-semibold text-dark text-truncate">{prod.name}</div>
-                        <div className="text-muted small">{prod.quantity} units sold</div>
+                        <div className="text-muted small">{prod.quantity} paid units</div>
                       </div>
                     </div>
                     <div className="fw-bold text-primary font-monospace small ps-2 text-nowrap" style={{ fontSize: '0.82rem' }}>

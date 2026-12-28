@@ -4,7 +4,6 @@ import { escapeRegex } from '@/lib/security';
 import {CheckoutTransactionError,placeTransactionalOrder} from '@/lib/commerce/transactionalCheckout';
 import dbConnect from '../../../lib/mongodb';
 import Order from '../../../models/Order';
-import { fireConversionEvent } from '../../../utils/conversionApi';
 import { checkRateLimit } from '@/lib/rateLimiter';
 import { isAdminAuthenticated } from '@/lib/adminAuth';
 
@@ -97,24 +96,7 @@ export async function POST(request: Request) {
     const {order:savedOrder,replayed} = await placeTransactionalOrder(parsed.data);
     if (replayed) return NextResponse.json({success:true,orderId:savedOrder._id.toString(),data:orderConfirmation(savedOrder)});
 
-    // 7. Asynchronous Conversion Tracking (Meta CAPI + TikTok)
-    void fireConversionEvent({
-      orderId: savedOrder._id.toString(),
-      value: savedOrder.totalAmount,
-      email: savedOrder.customerDetails.email,
-      phone: savedOrder.customerDetails.phone,
-      clientIp:
-        request.headers.get('x-forwarded-for')?.split(',')[0].trim() ||
-        request.headers.get('x-real-ip') ||
-        '',
-      userAgent: request.headers.get('user-agent') || '',
-      contentIds: savedOrder.items.map((i) => String(i.productId)),
-      contentNames: savedOrder.items.map((i) => i.name),
-      utmSource: parsed.data.utmSource,
-    }).catch((capiErr) => {
-      console.error('[CAPI] Non-blocking conversion event failed:', capiErr);
-    });
-
+    // An order was placed, not paid. Do not send customer data or a paid conversion to ad platforms.
     return NextResponse.json({
       success: true,
       message: 'Order created successfully!',

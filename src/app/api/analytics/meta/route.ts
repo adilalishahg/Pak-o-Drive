@@ -11,12 +11,6 @@ function daysBetween(dateStr: string): number {
   return Math.max(0, Math.floor(diffMs / (1000 * 60 * 60 * 24)));
 }
 
-function getConfidence(days: number): MetaAdResult['estimatedSalesConfidence'] {
-  if (days > 14) return 'HIGH (Winning Product)';
-  if (days > 7) return 'MEDIUM';
-  return 'LOW';
-}
-
 // ── GET Handler ──
 export async function GET(request: Request) {
   if (!(await isAdminAuthenticated())) {
@@ -32,10 +26,10 @@ export async function GET(request: Request) {
       // Return demo/fallback data when no token is configured
       return NextResponse.json({
         success: true,
-        data: generateFallbackData(query),
+        data: [],
         query,
         region,
-        error: 'META_AD_LIBRARY_TOKEN not configured — showing simulated data for demonstration.',
+        error: 'Meta Ad Library connection unavailable. No simulated ads are shown.',
       } satisfies MetaApiResponse);
     }
 
@@ -58,15 +52,15 @@ export async function GET(request: Request) {
       }
       return NextResponse.json({
         success: true,
-        data: generateFallbackData(query),
+        data: [],
         query,
         region,
-        error: `${errorMsg} — showing simulated data for demonstration.`,
+        error: `${errorMsg} — live comparison unavailable.`,
       } satisfies MetaApiResponse);
     }
 
-    const ads: MetaAdResult[] = (json.data || []).map((ad: any) => {
-      const startDate = ad.ad_delivery_start_time || new Date().toISOString();
+    const ads: MetaAdResult[] = (json.data || []).filter((ad:any)=>ad.id && Number.isFinite(Date.parse(ad.ad_delivery_start_time))).map((ad: any) => {
+      const startDate = ad.ad_delivery_start_time;
       const liveDays = daysBetween(startDate);
       const impressions = ad.impressions || {};
       const spend = ad.spend || {};
@@ -79,7 +73,6 @@ export async function GET(request: Request) {
         pageId: ad.page_id || '',
         startDate,
         liveDays,
-        estimatedSalesConfidence: getConfidence(liveDays),
         impressionsLower: impressions.lower_bound ? parseInt(impressions.lower_bound) : undefined,
         impressionsUpper: impressions.upper_bound ? parseInt(impressions.upper_bound) : undefined,
         spendLower: spend.lower_bound ? parseFloat(spend.lower_bound) : undefined,
@@ -99,36 +92,10 @@ export async function GET(request: Request) {
     console.error('Meta Ad Library route error:', err);
     return NextResponse.json({
       success: true,
-      data: generateFallbackData(query),
+      data: [],
       query,
       region,
-      error: `Meta fetch failed (${err.message || 'Connection error'}) — showing simulated data.`,
+      error: `Meta Ad Library could not be reached.`,
     } satisfies MetaApiResponse);
   }
-}
-
-// ── Fallback Demo Data ──
-function generateFallbackData(query: string): MetaAdResult[] {
-  const now = new Date();
-  const demoAds = [
-    { page: 'SmartGadgets PK', body: `🔥 Best ${query} in Pakistan — Free Delivery Nationwide! Limited stock. Order on WhatsApp now.`, days: 22 },
-    { page: 'TechZone Official', body: `Premium ${query} — 50% OFF Eid Sale! ✅ Cash on Delivery ✅ 1 Year Warranty`, days: 18 },
-    { page: 'GadgetHub Islamabad', body: `New arrival! ${query} with HD display, heart rate monitor & 7-day battery. Rs. 2,499 only.`, days: 11 },
-    { page: 'ElectroMart Rawalpindi', body: `Looking for affordable ${query}? Starting from Rs.1,999. DM to order ❤️`, days: 5 },
-    { page: 'OnlineDeals.pk', body: `${query} — Trending now! 🔥 Over 500+ sold this month. Free shipping for Islamabad/Rawalpindi.`, days: 31 },
-  ];
-
-  return demoAds.map((ad, i) => {
-    const startDate = new Date(now.getTime() - ad.days * 86400000).toISOString();
-    return {
-      id: `demo_${i}`,
-      adCreativeBody: ad.body,
-      adCreativeLinkTitle: `Shop ${query}`,
-      pageName: ad.page,
-      pageId: `demo_page_${i}`,
-      startDate,
-      liveDays: ad.days,
-      estimatedSalesConfidence: getConfidence(ad.days),
-    };
-  });
 }

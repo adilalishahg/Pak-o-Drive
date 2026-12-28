@@ -1,12 +1,15 @@
 'use client';
 
-import React from 'react';
+import React, {useEffect, useState} from 'react';
+import {isFirstPartyAnalyticsOptedOut,setFirstPartyAnalyticsOptOut} from '@/components/common/AnalyticsTracker';
 import Link from 'next/link';
 import { useSiteInfo } from '../../components/common/SiteInfoProvider';
 import { parseMarkdown } from '../../lib/markdown';
 
 export default function PrivacyPolicyPage() {
   const { info, loading } = useSiteInfo();
+  const [optOut,setOptOut]=useState(true);
+  useEffect(()=>setOptOut(isFirstPartyAnalyticsOptedOut()),[]);
 
   return (
     <div className="bg-light min-vh-100 py-5">
@@ -62,6 +65,14 @@ export default function PrivacyPolicyPage() {
                   <p className="text-muted mb-0">No Privacy Policy content is configured yet. Check back soon!</p>
                 </div>
               )}
+              <section className="border-top pt-4 mt-4">
+                <h2 className="h5">First-party store analytics</h2>
+                <p className="small text-muted">We count broad storefront activity using a random tab-session ID and fixed marketing-source labels. We do not copy customer contact details, search text, query strings, order receipt IDs or advertising identifiers into browsing analytics. Browser Do Not Track and Global Privacy Control are respected.</p>
+                <button type="button" className="btn btn-outline-secondary" onClick={()=>{setFirstPartyAnalyticsOptOut(!optOut);setOptOut(isFirstPartyAnalyticsOptedOut());}}>
+                  {optOut?'Enable first-party analytics':'Turn off first-party analytics'}
+                </button>
+                <p className="small text-muted mt-2 mb-0">Tracking is {optOut?'off':'on'} for this browser. Browser privacy settings may keep it off.</p>
+              </section>
             </div>
           </div>
         </div>

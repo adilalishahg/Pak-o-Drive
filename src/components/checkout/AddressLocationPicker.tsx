@@ -18,6 +18,8 @@ interface AddressLocationPickerProps {
   selectedCity: string;
   onSelectCity: (city: string) => void;
   required?: boolean;
+  id?: string;
+  invalid?: boolean;
 }
 
 export const AddressLocationPicker: React.FC<AddressLocationPickerProps> = ({
@@ -26,6 +28,8 @@ export const AddressLocationPicker: React.FC<AddressLocationPickerProps> = ({
   selectedCity,
   onSelectCity,
   required = true,
+  id = "checkout-address",
+  invalid = false,
 }) => {
   const [isLocating, setIsLocating] = useState(false);
   const [locationSuccess, setLocationSuccess] = useState<string | null>(null);
@@ -35,7 +39,9 @@ export const AddressLocationPicker: React.FC<AddressLocationPickerProps> = ({
   const [isSearching, setIsSearching] = useState(false);
 
   const containerRef = useRef<HTMLDivElement>(null);
-  const debounceTimerRef = useRef<NodeJS.Timeout | null>(null);
+  const [areaQuery, setAreaQuery] = useState("");
+  const lookupAbort = useRef<AbortController | null>(null);
+  useEffect(() => () => lookupAbort.current?.abort(), []);
 
   // Close dropdown on outside click
   useEffect(() => {
@@ -56,42 +62,39 @@ export const AddressLocationPicker: React.FC<AddressLocationPickerProps> = ({
       return;
     }
 
+    lookupAbort.current?.abort();
+    const controller = new AbortController();
+    lookupAbort.current = controller;
     try {
       setIsSearching(true);
+      setLocationError(null);
       const res = await fetch(
         `/api/locations/autocomplete?q=${encodeURIComponent(query)}&city=${encodeURIComponent(
           selectedCity || ''
-        )}`
+        )}`, { signal: controller.signal, cache: "no-store" }
       );
       const data = await res.json();
+      if (controller.signal.aborted) return;
       if (data.success && Array.isArray(data.suggestions) && data.suggestions.length > 0) {
         setSuggestions(data.suggestions);
         setIsOpen(true);
       } else {
         setSuggestions([]);
         setIsOpen(false);
+        setLocationError('No matching areas found. Enter your full address manually.');
       }
     } catch (err) {
-      console.warn('Address autocomplete fetch error:', err);
+      if (!controller.signal.aborted) setLocationError("Address lookup is unavailable. You can still type your full address manually.");
     } finally {
-      setIsSearching(false);
+      if (!controller.signal.aborted) setIsSearching(false);
     }
   }, [selectedCity]);
 
-  // Handle User Input Change with Debounce
+  // The full delivery address is never sent for background lookup.
   const handleInputChange = (e: React.ChangeEvent<HTMLTextAreaElement>) => {
-    const val = e.target.value;
-    onChangeAddress(val);
+    onChangeAddress(e.target.value);
     setLocationSuccess(null);
     setLocationError(null);
-
-    if (debounceTimerRef.current) {
-      clearTimeout(debounceTimerRef.current);
-    }
-
-    debounceTimerRef.current = setTimeout(() => {
-      fetchSuggestions(val);
-    }, 350);
   };
 
   // Select a Suggestion
@@ -101,6 +104,7 @@ export const AddressLocationPicker: React.FC<AddressLocationPickerProps> = ({
     const prefix = houseMatch ? `${houseMatch[0]}, ` : '';
 
     onChangeAddress(`${prefix}${item.fullAddress}`);
+    setAreaQuery("");
     if (item.city) {
       onSelectCity(item.city);
     }
@@ -125,7 +129,7 @@ export const AddressLocationPicker: React.FC<AddressLocationPickerProps> = ({
       async (pos) => {
         try {
           const { latitude, longitude } = pos.coords;
-          const res = await fetch(`/api/locations/reverse?lat=${latitude}&lng=${longitude}`);
+          const res = await fetch(`/api/locations/reverse?lat=${latitude}&lng=${longitude}`, { cache: "no-store" });
           const result = await res.json();
 
           if (result.success && result.data) {
@@ -177,7 +181,7 @@ export const AddressLocationPicker: React.FC<AddressLocationPickerProps> = ({
     <div className="col-12" ref={containerRef}>
       {/* Label and GPS Detect Button Row */}
       <div className="d-flex align-items-center justify-content-between mb-1.5 flex-wrap gap-2">
-        <label
+        <label htmlFor={id}
           style={{
             fontSize: '0.8rem',
             fontWeight: 700,
@@ -203,7 +207,8 @@ export const AddressLocationPicker: React.FC<AddressLocationPickerProps> = ({
             fontWeight: 700,
             cursor: isLocating ? 'not-allowed' : 'pointer',
           }}
-          title="Detect my current location using GPS"
+          title="Share current location with a mapping provider to detect address"
+          aria-describedby="gps-privacy-note"
         >
           {isLocating ? (
             <>
@@ -223,24 +228,28 @@ export const AddressLocationPicker: React.FC<AddressLocationPickerProps> = ({
         </button>
       </div>
 
+      <p id="gps-privacy-note" className="small text-muted mb-1">GPS is optional and shares your location with a mapping provider.</p>
       {/* Input Field with Relative Positioning for Dropdown */}
       <div className="position-relative">
         <textarea
+          id={id}
+          name="address"
+          autoComplete="street-address"
+          aria-invalid={invalid || undefined}
+          aria-describedby={invalid ? "checkout-error" : undefined}
           required={required}
+          maxLength={500}
           rows={2}
           placeholder="House / Flat No., Street, Sector / Area (e.g. House 14, St 5, Bahria Phase 4)"
           value={address}
           onChange={handleInputChange}
-          onFocus={() => {
-            if (suggestions.length > 0) setIsOpen(true);
-          }}
+
           style={{
             width: '100%',
             border: '1.5px solid #cbd5e1',
             borderRadius: '8px',
             padding: '11px 14px',
-            fontSize: '0.92rem',
-            outline: 'none',
+            fontSize: '16px',
             color: '#0f172a',
             background: '#ffffff',
             resize: 'vertical',
@@ -260,6 +269,24 @@ export const AddressLocationPicker: React.FC<AddressLocationPickerProps> = ({
             />
           </div>
         )}
+
+        <div className="mt-2">
+          <details>
+            <summary className="small text-primary" style={{ cursor: 'pointer' }}>Optional area or landmark lookup</summary>
+            <p className="small text-muted mt-2 mb-1">
+              Only search public area or landmark names, not your house number or private address. Search text or GPS location is sent to a mapping provider when you use these options.
+            </p>
+            <div className="d-flex gap-2">
+              <input type="search" aria-label="Public area or landmark" value={areaQuery}
+                maxLength={100} autoComplete="off"
+                onChange={event => setAreaQuery(event.target.value)}
+                onKeyDown={event => { if (event.key === 'Enter') { event.preventDefault(); if (areaQuery.trim().length >= 3) fetchSuggestions(areaQuery.trim()); } }}
+                placeholder="e.g. Bahria Town, Phase 4" className="form-control" style={{ minWidth: 0, fontSize: '16px' }} />
+              <button className="btn btn-outline-primary" type="button" disabled={isSearching || areaQuery.trim().length < 3}
+                onClick={() => fetchSuggestions(areaQuery.trim())} style={{ minHeight: 44 }}>Search</button>
+            </div>
+          </details>
+        </div>
 
         {/* Predictive Suggestions Dropdown */}
         {isOpen && suggestions.length > 0 && (

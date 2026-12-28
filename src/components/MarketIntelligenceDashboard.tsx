@@ -30,6 +30,8 @@ export default function MarketIntelligenceDashboard({ initialQuery = 'smartwatch
   const fetchIntelligence = useCallback(async (searchQuery: string) => {
     if (!searchQuery.trim()) return;
     setLoading(true);
+    setMetaAds([]);
+    setTikTokPosts([]);
     setMetaError(null);
     setTikTokError(null);
     setTiktokHasMore(true);
@@ -113,14 +115,14 @@ export default function MarketIntelligenceDashboard({ initialQuery = 'smartwatch
         <div>
           <div className="flex items-center gap-2">
             <h4 className="fw-bold text-dark text-base mb-0">
-              Live Product Market Intelligence
+              External market comparisons
             </h4>
             <span className="badge bg-orange-50 text-orange-600 border border-orange-200 px-2 py-0.5 rounded-pill text-[0.68rem] font-bold flex items-center gap-1">
-              <SparklesIcon /> AI Sourced
+              <SparklesIcon /> Provider-reported
             </span>
           </div>
           <p className="text-muted text-xs mb-0 mt-0.5">
-            Monitor real-time competitor ad spend on Meta and consumer viral engagement on TikTok in Pakistan.
+            External provider results where available; not Pakodrive visitors, orders or verified competitor sales.
           </p>
         </div>
 
@@ -234,7 +236,7 @@ export default function MarketIntelligenceDashboard({ initialQuery = 'smartwatch
           ) : (
             <div className="p-5 bg-light rounded-4 text-center text-muted text-xs border border-dashed">
               <ShoppingBagIcon />
-              No active Meta ads found for &quot;{query}&quot;.
+              {metaError?"Meta comparison unavailable":`No complete Meta results for "${query}".`}
             </div>
           )}
         </div>
@@ -298,7 +300,7 @@ export default function MarketIntelligenceDashboard({ initialQuery = 'smartwatch
           ) : (
             <div className="p-5 bg-light rounded-4 text-center text-muted text-xs border border-dashed">
               <ShoppingBagIcon />
-              No viral TikTok content found for &quot;{query}&quot;.
+              {tiktokError?"TikTok comparison unavailable":`No complete TikTok results for "${query}".`}
             </div>
           )}
         </div>

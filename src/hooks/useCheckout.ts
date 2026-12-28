@@ -3,28 +3,21 @@
 import { useState, useEffect, useRef, useCallback, useMemo } from 'react';
 import { useRouter } from 'next/navigation';
 import { useCart } from '../context/CartContext';
-import { logInteraction } from '../components/common/AnalyticsTracker';
+import { getCheckoutAnalytics, logInteraction } from '../components/common/AnalyticsTracker';
 import { PAKISTAN_PHONE_REGEX } from '../lib/constants';
 import { CheckoutFormData } from '@/types';
 import { calculateDeliveryFee, ShippingZoneInfo } from '@/lib/shippingRates';
 import { getCheckoutAttempt, clearCheckoutAttempt, type CheckoutAttempt } from '@/lib/commerce/checkoutAttempt';
 
-export interface SavedDeliveryProfile {
-  fullName: string;
-  phone: string;
-  city: string;
-  address: string;
-  email?: string;
-  savedAt?: number;
-}
-
-const STORAGE_KEY = 'pakodrive_saved_profile';
+import { readSavedDeliveryProfile, forgetSavedDeliveryProfile, saveDeliveryProfileAfterOrder, type SavedDeliveryProfile } from '@/lib/commerce/savedDeliveryProfile';
+export type { SavedDeliveryProfile } from '@/lib/commerce/savedDeliveryProfile';
 
 export function useCheckout() {
   const router = useRouter();
-  const { cart, cartTotal, clearCart, updateQuantity, removeFromCart } = useCart();
+  const { cart, cartTotal, clearCart, updateQuantity, removeFromCart, isHydrated: isCartHydrated } = useCart();
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [errorField, setErrorField] = useState<keyof CheckoutFormData | null>(null);
 
   const [formData, setFormData] = useState<CheckoutFormData>({
     fullName: '',
@@ -47,141 +40,91 @@ export function useCheckout() {
   const shippingFee = shippingInfo.rate;
   const grandTotal = Math.max(0, cartTotal + shippingFee - onlineDiscount);
 
-  // Layer 1: Saved Profile from Browser LocalStorage (Same Device)
+  // Browser-local profile is optional, never automatically selected or written while typing.
   const [savedProfile, setSavedProfile] = useState<SavedDeliveryProfile | null>(null);
   const [isSavedCardDismissed, setIsSavedCardDismissed] = useState(false);
+  const [rememberDelivery, setRememberDelivery] = useState(false);
   const [isHydrated, setIsHydrated] = useState(false);
-
-  // Layer 2: Phone-Based Address Lookup (New/Different Device)
-  const [phoneSuggestedProfile, setPhoneSuggestedProfile] = useState<SavedDeliveryProfile | null>(null);
-  const [isLookingUpPhone, setIsLookingUpPhone] = useState(false);
-  const lastLookedUpPhoneRef = useRef<string>('');
   const checkoutAttemptRef = useRef<CheckoutAttempt|null>(null);
   const submittingRef = useRef(false);
+  const beginCheckoutLogged = useRef(false);
 
-  // 1. Hydrate Layer 1 on mount (Strictly in useEffect to satisfy Rule #1 SSR Hydration Guard)
   useEffect(() => {
     setIsHydrated(true);
-    try {
-      const stored = localStorage.getItem(STORAGE_KEY);
-      if (stored) {
-        const parsed: SavedDeliveryProfile = JSON.parse(stored);
-        if (parsed && parsed.fullName && parsed.phone && parsed.city && parsed.address) {
-          setSavedProfile(parsed);
-        }
-      }
-    } catch {
-      // Storage unavailable or invalid JSON
-    }
+    const refresh = () => { try { setSavedProfile(readSavedDeliveryProfile(window.localStorage)); } catch {} };
+    refresh();
+    window.addEventListener('storage', refresh);
+    window.addEventListener('focus', refresh);
+    return () => {
+      window.removeEventListener('storage', refresh);
+      window.removeEventListener('focus', refresh);
+    };
   }, []);
 
-  // Auto-persist profile locally as customer fills the fields (so they don't lose it if they refresh or return later)
   useEffect(() => {
-    if (!isHydrated) return;
-    const { fullName, phone, city, address, email } = formData;
-    if (fullName.trim().length >= 3 && phone.trim().length >= 10 && city.trim() && address.trim().length >= 5) {
-      const timer = setTimeout(() => {
-        try {
-          const profile: SavedDeliveryProfile = {
-            fullName: fullName.trim(),
-            phone: phone.trim(),
-            city: city.trim(),
-            address: address.trim(),
-            email: email.trim(),
-            savedAt: Date.now(),
-          };
-          localStorage.setItem(STORAGE_KEY, JSON.stringify(profile));
-        } catch {}
-      }, 600);
-      return () => clearTimeout(timer);
+    if (isCartHydrated && cart.length > 0 && !beginCheckoutLogged.current) {
+      beginCheckoutLogged.current = true;
+      logInteraction('begin_checkout', '/checkout');
     }
-  }, [formData, isHydrated]);
+  }, [isCartHydrated, cart.length]);
 
   const updateField = (field: keyof CheckoutFormData, value: string) => {
+    if (submittingRef.current) return;
     setFormData((prev) => ({ ...prev, [field]: value }));
-    if (error) setError(null);
+    if (error) { setError(null); setErrorField(null); }
   };
 
   // Apply Layer 1 profile
   const applySavedProfile = useCallback(() => {
-    if (!savedProfile) return;
+    let currentProfile: SavedDeliveryProfile | null = null;
+    try { currentProfile = readSavedDeliveryProfile(window.localStorage); } catch {}
+    if (!currentProfile) {
+      setSavedProfile(null);
+      return;
+    }
+    setError(null);
+    setErrorField(null);
+    const profile = currentProfile;
     setFormData((prev) => ({
       ...prev,
-      fullName: savedProfile.fullName,
-      phone: savedProfile.phone,
-      city: savedProfile.city,
-      address: savedProfile.address,
-      email: savedProfile.email || prev.email,
+      fullName: profile.fullName,
+      phone: profile.phone,
+      city: profile.city,
+      address: profile.address,
     }));
     setIsSavedCardDismissed(true);
-  }, [savedProfile]);
+  }, []);
 
   const dismissSavedProfile = useCallback(() => {
     setIsSavedCardDismissed(true);
   }, []);
 
-  // Cross-device address lookups require verified identity; never fetch PII using a phone alone.
-
-  // Apply Layer 2 suggestion
-  const applyPhoneSuggestedProfile = useCallback(() => {
-    if (!phoneSuggestedProfile) return;
-    setFormData((prev) => ({
-      ...prev,
-      fullName: phoneSuggestedProfile.fullName || prev.fullName,
-      city: phoneSuggestedProfile.city || prev.city,
-      address: phoneSuggestedProfile.address || prev.address,
-      email: phoneSuggestedProfile.email || prev.email,
-    }));
-    setPhoneSuggestedProfile(null); // Clear suggestion after applying
-  }, [phoneSuggestedProfile]);
-
-  const dismissPhoneSuggestedProfile = useCallback(() => {
-    setPhoneSuggestedProfile(null);
-  }, []);
-
-  const saveProfileLocally = () => {
+  const forgetProfile = useCallback(() => {
     try {
-      if (typeof window !== 'undefined' && formData.fullName && formData.phone && formData.city && formData.address) {
-        localStorage.setItem(
-          STORAGE_KEY,
-          JSON.stringify({
-            fullName: formData.fullName.trim(),
-            phone: formData.phone.trim(),
-            city: formData.city.trim(),
-            address: formData.address.trim(),
-            email: formData.email.trim(),
-            savedAt: Date.now(),
-          })
-        );
+      if (!forgetSavedDeliveryProfile(window.localStorage)) {
+        setError('Could not forget saved details. Clear this site’s browser data to remove them.');
+        return;
       }
     } catch {
-      // Storage write error
+      setError('Could not forget saved details. Clear this site’s browser data to remove them.');
+      return;
     }
-  };
+    setSavedProfile(null);
+    setRememberDelivery(false);
+  }, []);
 
   const validate = (): boolean => {
-    if (!formData.fullName.trim()) {
-      setError('Please enter your full name.');
+    const invalid = (field: keyof CheckoutFormData, message: string) => {
+      setErrorField(field);
+      setError(message);
       return false;
-    }
-    if (!formData.phone.trim()) {
-      setError('Please enter your mobile/WhatsApp number.');
-      return false;
-    }
-    // Check Pakistani phone format
+    };
+    if (formData.fullName.trim().length < 2) return invalid('fullName', 'Please enter your full name.');
     const cleanPhone = formData.phone.replace(/[\s-]/g, '');
-    if (!PAKISTAN_PHONE_REGEX.test(cleanPhone)) {
-      setError('Please enter a valid Pakistani phone number (e.g. 03001234567).');
-      return false;
-    }
-    if (!formData.address.trim()) {
-      setError('Please enter your complete delivery address (House #, Street).');
-      return false;
-    }
-    if (!formData.city.trim()) {
-      setError('Please select or enter your city.');
-      return false;
-    }
+    if (!PAKISTAN_PHONE_REGEX.test(cleanPhone)) return invalid('phone', 'Please enter a valid Pakistani phone number (e.g. 03001234567).');
+    if (formData.city.trim().length < 2) return invalid('city', 'Please select or enter your city.');
+    if (formData.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(formData.email.trim())) return invalid('email', 'Please enter a valid email address or leave it blank.');
+    if (formData.address.trim().length < 5) return invalid('address', 'Please enter your complete delivery address (house number and street).');
     return true;
   };
 
@@ -189,7 +132,8 @@ export function useCheckout() {
     if (e) e.preventDefault();
     if (submittingRef.current) return;
     setError(null);
-
+    setErrorField(null);
+    if (!cart.length) return;
     if (!validate()) return;
 
     submittingRef.current = true;
@@ -197,13 +141,6 @@ export function useCheckout() {
       setLoading(true);
       let storage: Storage | null = null;
       try { storage = window.sessionStorage; } catch { /* Storage may be blocked. */ }
-      const readTracking = (name: string) => {
-        try { return storage?.getItem(name) || ''; } catch { return ''; }
-      };
-      const utmSource = readTracking('utm_source');
-      const utmMedium = readTracking('utm_medium');
-      const utmCampaign = readTracking('utm_campaign');
-
       const checkoutData = {
           customerDetails: {
             name: formData.fullName.trim(),
@@ -223,9 +160,7 @@ export function useCheckout() {
           paymentMethod,
           onlineDiscount,
           totalAmount: grandTotal,
-          utmSource: utmSource || undefined,
-          utmMedium: utmMedium || undefined,
-          utmCampaign: utmCampaign || undefined,
+          ...getCheckoutAnalytics(),
         };
       checkoutAttemptRef.current = await getCheckoutAttempt(checkoutData,checkoutAttemptRef.current,storage);
       const attemptKey = checkoutAttemptRef.current.key;
@@ -239,14 +174,10 @@ export function useCheckout() {
         throw new Error(data.error || 'Failed to place order. Please try again.');
       }
 
-      // Persist profile locally for 1-click returning checkout
-      saveProfileLocally();
+      // Save only after a successful website order with explicit, unchecked-by-default consent.
+      try { saveDeliveryProfileAfterOrder(window.localStorage, formData, rememberDelivery); } catch {}
 
-      logInteraction('checkout_success', window.location.pathname, {
-        orderId: data.orderId,
-        amount: grandTotal,
-        itemsCount: cart.length,
-      });
+      logInteraction('checkout_success', '/checkout');
 
       try {
         if (data.data?._id === data.orderId) sessionStorage.setItem(`pakodrive:receipt:${data.orderId}`,JSON.stringify({order:data.data,expires:Date.now()+30*60*1000}));
@@ -264,8 +195,7 @@ export function useCheckout() {
   };
 
   const handleOrderViaWhatsApp = () => {
-    saveProfileLocally();
-
+    if (submittingRef.current || !cart.length) return;
     const whatsappNumber = process.env.NEXT_PUBLIC_WHATSAPP_NUMBER || '+923218827748';
     const itemsSummary = cart
       .map(
@@ -276,46 +206,19 @@ export function useCheckout() {
       )
       .join('\n');
 
-    const customerDetailsList: string[] = [];
-    if (formData.fullName?.trim()) {
-      customerDetailsList.push(`• *Name:* ${formData.fullName.trim()}`);
-    }
-    if (formData.phone?.trim()) {
-      customerDetailsList.push(`• *Phone / WhatsApp:* ${formData.phone.trim()}`);
-    }
-    if (formData.email?.trim()) {
-      customerDetailsList.push(`• *Email:* ${formData.email.trim()}`);
-    }
-    if (formData.city?.trim()) {
-      customerDetailsList.push(`• *City:* ${formData.city.trim()}`);
-    }
-    if (formData.address?.trim()) {
-      customerDetailsList.push(`• *Complete Delivery Address:* ${formData.address.trim()}`);
-    }
-    if (formData.orderNotes?.trim()) {
-      customerDetailsList.push(`• *Special Instructions:* ${formData.orderNotes.trim()}`);
-    }
-
-    const customerSection =
-      customerDetailsList.length > 0
-        ? `\n\n👤 *Customer & Delivery Details:*\n${customerDetailsList.join('\n')}`
-        : '';
-
-    const deliveryLine =
-      shippingFee > 0
-        ? `🚚 *Delivery Charges (${shippingInfo.zone} via ${shippingInfo.courier}):* Rs. ${shippingFee.toLocaleString()}${
-            shippingInfo.discountApplied ? ` (Special Discount Applied - Was Rs. ${shippingInfo.originalRate})` : ''
-          }\n`
-        : `🚚 *Delivery Charges (${shippingInfo.zone}):* 100% FREE DELIVERY\n`;
-
-    const paymentLine =
-      paymentMethod === 'COD'
-        ? `💵 *Payment Mode:* Cash On Delivery (COD)`
-        : `📲 *Payment Mode:* Online Advance (${paymentMethod}) — Instant Rs. 150 Discount Applied! (Proof Attached)`;
+    // Do not include private name, phone, email, street address or notes in a URL.
+    // The shopper can confirm delivery details in WhatsApp before sending the message.
+    const hasCity = Boolean(formData.city.trim());
+    const deliveryLine = hasCity
+      ? `🚚 *Estimated delivery (${shippingInfo.zone}):* Rs. ${shippingFee.toLocaleString()}\n`
+      : '🚚 *Delivery:* Please confirm charges for my city.\n';
+    const paymentLine = paymentMethod === 'COD'
+      ? '💵 *Preferred payment:* Cash on Delivery (COD)'
+      : `📲 *Preferred payment:* ${paymentMethod} (advance; confirm amount before transfer)`;
 
     const discountLine =
-      onlineDiscount > 0
-        ? `🎁 *Online Payment Discount:* -Rs. ${onlineDiscount.toLocaleString()}\n`
+      hasCity && onlineDiscount > 0
+        ? `🎁 *Estimated advance discount:* -Rs. ${onlineDiscount.toLocaleString()}\n`
         : '';
 
     const text = encodeURIComponent(
@@ -324,15 +227,16 @@ export function useCheckout() {
         `🧾 *Subtotal:* Rs. ${cartTotal.toLocaleString()}\n` +
         `${deliveryLine}` +
         `${discountLine}` +
-        `💰 *Final Payable Amount:* Rs. ${grandTotal.toLocaleString()}\n` +
+        (hasCity ? `💰 *Estimated total:* Rs. ${grandTotal.toLocaleString()}\n` : '') +
         `${paymentLine}` +
-        `${customerSection}\n\n` +
+        '\n\n' +
         (paymentMethod !== 'COD'
-          ? `I am paying via ${paymentMethod} to get the Rs. 150 discount. Please confirm payment receipt and dispatch date. Thank you!`
-          : `Please confirm my Cash On Delivery order and share the dispatch date. Thank you!`)
+          ? `Please confirm the total, delivery details and payment instructions for ${paymentMethod}. Thank you!`
+          : 'Please confirm availability, delivery details and my total. Thank you!')
     );
 
-    window.open(`https://wa.me/${whatsappNumber.replace('+', '')}?text=${text}`, '_blank');
+    logInteraction('whatsapp_click', '/checkout');
+    window.open(`https://wa.me/${whatsappNumber.replace('+', '')}?text=${text}`, '_blank', 'noopener,noreferrer');
   };
 
   return {
@@ -348,17 +252,18 @@ export function useCheckout() {
     updateField,
     loading,
     error,
+    errorField,
     handlePlaceOrder,
     handleOrderViaWhatsApp,
-    // Layer 1 & 2 states
+    // Optional saved delivery profile
     savedProfile,
     isSavedCardDismissed,
     applySavedProfile,
     dismissSavedProfile,
-    phoneSuggestedProfile,
-    isLookingUpPhone,
-    applyPhoneSuggestedProfile,
-    dismissPhoneSuggestedProfile,
+    rememberDelivery,
+    setRememberDelivery,
+    forgetProfile,
+    isCartHydrated,
     isHydrated,
     updateQuantity,
     removeFromCart,

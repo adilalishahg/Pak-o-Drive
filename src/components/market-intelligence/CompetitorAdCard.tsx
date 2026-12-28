@@ -36,20 +36,7 @@ export const CompetitorAdCard: React.FC<CompetitorAdCardProps> = ({ ad }) => {
             {ad.liveDays} Days Active
           </span>
 
-          <span
-            className={`badge px-2 py-0.5 rounded text-[9px] fw-black tracking-wider uppercase ${
-              ad.estimatedSalesConfidence === 'HIGH (Winning Product)'
-                ? 'bg-success text-white'
-                : ad.estimatedSalesConfidence === 'MEDIUM'
-                ? 'bg-warning text-dark'
-                : 'bg-secondary text-white'
-            }`}
-            style={{
-              background: ad.estimatedSalesConfidence === 'HIGH (Winning Product)' ? 'linear-gradient(to right, #ea580c, #f97316)' : undefined,
-            }}
-          >
-            {ad.estimatedSalesConfidence === 'HIGH (Winning Product)' ? '🔥 Winning Ad' : `${ad.estimatedSalesConfidence} Demand`}
-          </span>
+          <span className="badge bg-secondary">Sales unverified</span>
         </div>
       </div>
 

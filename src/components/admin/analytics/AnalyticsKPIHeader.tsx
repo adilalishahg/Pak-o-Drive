@@ -27,7 +27,7 @@ export function AnalyticsKPIHeader({
             Analytics &amp; Business Intelligence
           </h3>
           <p className="text-muted mb-0" style={{ fontSize: '0.88rem' }}>
-            Real-time revenue performance, conversion funnels, Pakistan logistics heatmap &amp; user behavior.
+            Recorded first-party activity and orders; payment status is separate from orders placed.
           </p>
         </div>
 
@@ -65,9 +65,10 @@ export function AnalyticsKPIHeader({
       <div className="row g-3 mb-4">
         <div className="col-12 col-sm-6 col-xl-3">
           <MetricCard
-            title="Total Revenue"
+            title="Paid order value (not refunded)"
             metricType="revenue"
-            initialValue={stats?.revenue || 0}
+            globalRange={data?.range}
+            initialValue={stats?.revenue ?? null}
             formatValue={(v) => `PKR ${v.toLocaleString()}`}
             iconClass="fa-money-bill-wave"
             iconBg="rgba(234,88,12,0.12)"
@@ -76,9 +77,10 @@ export function AnalyticsKPIHeader({
         </div>
         <div className="col-12 col-sm-6 col-xl-3">
           <MetricCard
-            title="Total Orders"
+            title="Orders placed (all statuses)"
             metricType="orders"
-            initialValue={stats?.orders || 0}
+            globalRange={data?.range}
+            initialValue={stats?.orders ?? null}
             formatValue={(v) => v.toString()}
             iconClass="fa-shopping-cart"
             iconBg="rgba(16,185,129,0.12)"
@@ -87,9 +89,10 @@ export function AnalyticsKPIHeader({
         </div>
         <div className="col-12 col-sm-6 col-xl-3">
           <MetricCard
-            title="Average Order Value"
+            title="Average placed order value"
             metricType="aov"
-            initialValue={Math.round(stats?.averageOrderValue || 0)}
+            globalRange={data?.range}
+            initialValue={stats ? Math.round(stats.averageOrderValue) : null}
             formatValue={(v) => `PKR ${v.toLocaleString()}`}
             iconClass="fa-calculator"
             iconBg="rgba(59,130,246,0.12)"
@@ -98,9 +101,10 @@ export function AnalyticsKPIHeader({
         </div>
         <div className="col-12 col-sm-6 col-xl-3">
           <MetricCard
-            title="Store Conversion Rate"
+            title="Tracked session → placed order"
             metricType="conversion"
-            initialValue={Number((stats?.conversionRate || 0).toFixed(2))}
+            globalRange={data?.range}
+            initialValue={stats?.conversionRate ?? null}
             formatValue={(v) => `${v}%`}
             iconClass="fa-percentage"
             iconBg="rgba(168,85,247,0.12)"
@@ -109,6 +113,16 @@ export function AnalyticsKPIHeader({
         </div>
       </div>
 
+      {stats?.orderLifecycle && (
+        <div className="card border rounded-4 p-3 mb-4">
+          <div className="fw-bold mb-2">Order lifecycle for selected placement period</div>
+          <div className="row g-2 small">
+          {([['Confirmed / advanced',stats.orderLifecycle.confirmed],['Currently paid',stats.orderLifecycle.paid],['Delivered (recorded)',stats.orderLifecycle.delivered],['Refunded',stats.orderLifecycle.refunded],['Cancelled',stats.orderLifecycle.cancelled]] as const).map(([label,n])=><div className="col-6 col-lg" key={label}><span className="text-muted">{label}</span><div className="fw-bold fs-5">{n}</div></div>)}
+          </div>
+          <p className="text-muted small mb-0 mt-2">Status milestones may overlap. Paid order value reflects current marked-paid orders, not cash settlement or profit.</p>
+        </div>
+      )}
+      <p className="text-muted small">First-party tracking starts with the privacy-safe release. Earlier traffic and platform dashboards are not imported. Order totals include orders lacking a tracked session; rates are based only on tracked sessions.</p>
       {/* Categorized Tab Navigation Bar */}
       <div className="bg-white p-2 p-md-3 rounded-4 shadow-sm border mb-4">
         <div className="d-flex align-items-center gap-1.5 gap-md-2 overflow-x-auto pb-1" style={{ scrollbarWidth: 'none' }}>

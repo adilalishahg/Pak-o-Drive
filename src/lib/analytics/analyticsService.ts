@@ -4,637 +4,133 @@ import Product from '../../models/Product';
 import Analytics from '../../models/Analytics';
 import Contact from '../../models/Contact';
 import Promotion from '../../models/Promotion';
+import { sanitizeAnalyticsEvent, sessionPattern } from './attribution';
+import { normalizeRange, getPeriod, summarizeSessions, mergeOrderAttribution, emptyTotals, bucketKey, pct, type OrderTotals, type SessionRow, type OrderSessionRow } from './metrics';
 
-export async function fetchDashboardAnalytics(range: string = '7days') {
+const MAX_SESSIONS=20000;
+const activeStatuses=['Confirmed','Processing','Packed','On the Way','Shipped','Delivered','Return Requested','Return Approved','Returned','Replacement Processing','Refunded'];
+const paidExpr={$eq:['$paymentStatus','paid']};
+const conditionalCount=(condition:object)=>({$sum:{$cond:[condition,1,0]}});
+const orderStats={
+  placed:{$sum:1},
+  confirmed:conditionalCount({$or:[{$eq:['$confirmationStatus','confirmed']},{$in:['$status',activeStatuses]},{$in:['Confirmed',{$ifNull:['$statusHistory.status',[]]}]}]}),
+  paid:conditionalCount(paidExpr),
+  delivered:conditionalCount({$or:[{$eq:['$status','Delivered']},{$in:['Delivered',{$ifNull:['$statusHistory.status',[]]}]}]}),
+  refunded:conditionalCount({$eq:['$paymentStatus','refunded']}),
+  cancelled:conditionalCount({$eq:['$status','Cancelled']}),
+  paidRevenue:{$sum:{$cond:[paidExpr,'$totalAmount',0]}},
+  placedValue:{$sum:'$totalAmount'},
+};
+const rangeOf=(range:string)=>normalizeRange(range)||'7days';
+const eventFilter=(range:string,now=new Date())=>({schemaVersion:2,timestamp:getPeriod(rangeOf(range),now).bounds});
+export async function fetchSessionCohort(range:string,now=new Date()){
   await dbConnect();
+  const normalized=rangeOf(range), period=getPeriod(normalized,now);
+  const events=eventFilter(normalized,now), signal=(type:string)=>({$max:{$cond:[{$eq:['$interactionType',type]},1,0]}});
+  const [sessions,orders]=await Promise.all([
+    Analytics.aggregate<SessionRow>([
+      {$match:{...events,session_id:sessionPattern}},{$sort:{timestamp:1,_id:1}},
+      {$group:{_id:'$session_id',first:{$min:'$timestamp'},source:{$first:'$utm_source'},campaign:{$first:'$utm_campaign'},device:{$first:'$device'},view:signal('view_product'),cart:signal('add_to_cart'),begin:signal('begin_checkout'),page:{$max:{$cond:[{$eq:['$type','pageview']},1,0]}}}},
+      {$limit:MAX_SESSIONS+1}
+    ]).option({maxTimeMS:10000}),
+    Order.aggregate<OrderSessionRow>([{$match:{createdAt:period.bounds,analyticsSessionId:sessionPattern}},{$group:{_id:'$analyticsSessionId',last:{$max:'$createdAt'}}},{$limit:MAX_SESSIONS+1}]).option({maxTimeMS:10000})
+  ]);
+  // Never present truncated cohorts as complete.
+  const cohortAvailable=sessions.length<=MAX_SESSIONS && orders.length<=MAX_SESSIONS;
+  return {cohortAvailable,cohort:summarizeSessions(cohortAvailable?sessions:[],cohortAvailable?orders:[],normalized==='today')};
+}
 
-  let dateFilter: any = {};
-  let orderDateFilter: any = {};
-  const now = new Date();
-
-  if (range === 'today') {
-    const startOfDay = new Date(now);
-    startOfDay.setHours(0, 0, 0, 0);
-    dateFilter = { timestamp: { $gte: startOfDay } };
-    orderDateFilter = { createdAt: { $gte: startOfDay } };
-  } else if (range === '7days') {
-    const startOf7Days = new Date(now);
-    startOf7Days.setDate(now.getDate() - 7);
-    startOf7Days.setHours(0, 0, 0, 0);
-    dateFilter = { timestamp: { $gte: startOf7Days } };
-    orderDateFilter = { createdAt: { $gte: startOf7Days } };
-  } else if (range === '30days') {
-    const startOf30Days = new Date(now);
-    startOf30Days.setDate(now.getDate() - 30);
-    startOf30Days.setHours(0, 0, 0, 0);
-    dateFilter = { timestamp: { $gte: startOf30Days } };
-    orderDateFilter = { createdAt: { $gte: startOf30Days } };
-  } else {
-    dateFilter = {};
-    orderDateFilter = {};
+export async function fetchCardMetric(type:string,range:string,now=new Date()){
+  await dbConnect();
+  const normalized=rangeOf(range), period=getPeriod(normalized,now);
+  const orderMatch={createdAt:period.bounds}, events=eventFilter(normalized,now);
+  if(type==='orders') return Order.countDocuments(orderMatch);
+  if(type==='revenue'||['aov','avg_order_value','average_order_value'].includes(type)){
+    const result=await Order.aggregate<OrderTotals>([{$match:orderMatch},{$group:{_id:null,...orderStats}}]);
+    const row=result[0]||emptyTotals;
+    return type==='revenue'?row.paidRevenue:row.placed?row.placedValue/row.placed:0;
   }
+  if(type==='pageviews') return Analytics.countDocuments({...events,type:'pageview'});
+  if(type==='cart_clicks') return Analytics.countDocuments({...events,interactionType:'add_to_cart'});
+  if(type==='whatsapp_clicks') return Analytics.countDocuments({...events,interactionType:'whatsapp_click'});
+  if(type==='abandoned_cart') return null;
+  if(['conversion','conversion_rate','sessions','unique_sessions','cart_without_order'].includes(type)){
+    const {cohortAvailable,cohort}=await fetchSessionCohort(normalized,now);
+    if(!cohortAvailable) return null;
+    return type==='conversion'||type==='conversion_rate'?cohort.conversionRate:type==='cart_without_order'?cohort.cartWithoutOrder:cohort.count;
+  }
+  return undefined;
+}
 
-  const matchStage = dateFilter.timestamp ? { $match: dateFilter } : { $match: {} };
-  const orderMatch = {
-    status: { $ne: 'Cancelled' },
-    ...(orderDateFilter.createdAt ? { createdAt: orderDateFilter.createdAt } : {})
-  };
-  const viewsMatch = {
-    type: 'pageview',
-    ...(dateFilter.timestamp ? { timestamp: dateFilter.timestamp } : {})
-  };
-
-  const [
-    attributionAggregation,
-    ordersBySource,
-    ordersSummary,
-    uniqueSessionsCount,
-    productsCount,
-    unreadContactsCount,
-    activePromosCount,
-    pageviewsCount,
-    cartClicksCount,
-    whatsappClicksCount,
-    searchesCount,
-    checkoutSessions,
-    funnelProductViewSessions,
-    funnelAddToCartSessions,
-    funnelBeginCheckoutSessions,
-    topSearches,
-    popularCategoriesAgg,
-    mobileCount,
-    desktopCount,
-    ageDemographics,
-    genderDemographics,
-    osAggregation,
-    browserAggregation,
-    locationAggregation,
-    rawFeed,
-    viewsTrendAgg,
-    ordersTrendAgg,
-    topProductsAgg,
-    attributionCampaignsAggregation,
-    ordersByCampaign
-  ] = await Promise.all([
-    Analytics.aggregate([
-      matchStage,
-      {
-        $group: {
-          _id: {
-            utm_source: { $ifNull: ["$utm_source", "organic"] },
-            session_id: "$session_id"
-          },
-          hasAddToCart: {
-            $max: { $cond: [{ $eq: ["$interactionType", "add_to_cart"] }, 1, 0] }
-          }
-        }
-      },
-      {
-        $group: {
-          _id: "$_id.utm_source",
-          visits: { $sum: 1 },
-          add_to_carts: { $sum: "$hasAddToCart" }
-        }
-      }
-    ]),
-    Order.aggregate([
-      { $match: orderMatch },
-      {
-        $group: {
-          _id: { $ifNull: ["$utmSource", "organic"] },
-          purchases: { $sum: 1 },
-          revenue: { $sum: "$totalAmount" }
-        }
-      }
-    ]),
-    Order.aggregate([
-      { $match: orderMatch },
-      {
-        $group: {
-          _id: null,
-          totalOrdersCount: { $sum: 1 },
-          totalRevenue: { $sum: "$totalAmount" }
-        }
-      }
-    ]),
-    Analytics.distinct('session_id', dateFilter),
+export async function fetchDashboardAnalytics(range:string='7days') {
+  await dbConnect();
+  const selectedRange=rangeOf(range), period=getPeriod(selectedRange), hourly=selectedRange==='today';
+  const orderMatch={createdAt:period.bounds}, events=eventFilter(selectedRange,period.now);
+  const bucket=(date:string)=>({$dateToString:{format:hourly?'%Y-%m-%d-%H':'%Y-%m-%d',date,timezone:'Asia/Karachi'}});
+  const [sessionReport, summary, sourceOrders, campaignOrders, pageTrend, paidTrend, pageviews, cartClicks, whatsappClicks, searchesCount, productsCount, unreadContactsCount, activePromosCount, topProducts, locations] = await Promise.all([
+    fetchSessionCohort(selectedRange,period.now),
+    Order.aggregate<OrderTotals>([{$match:orderMatch},{$group:{_id:null,...orderStats}}]),
+    Order.aggregate([{$match:orderMatch},{$group:{_id:{source:'$utmSource'},...orderStats}}]),
+    Order.aggregate([{$match:{...orderMatch,utmCampaign:{$type:'string',$ne:''}}},{$group:{_id:{source:'$utmSource',campaign:'$utmCampaign'},...orderStats}}]),
+    Analytics.aggregate([{$match:{...events,type:'pageview'}},{$group:{_id:bucket('$timestamp'),count:{$sum:1}}}]),
+    Order.aggregate([{$match:{...orderMatch,paymentStatus:'paid'}},{$group:{_id:bucket('$createdAt'),revenue:{$sum:'$totalAmount'}}}]),
+    Analytics.countDocuments({...events,type:'pageview'}),
+    Analytics.countDocuments({...events,interactionType:'add_to_cart'}),
+    Analytics.countDocuments({...events,interactionType:'whatsapp_click'}),
+    Analytics.countDocuments({...events,interactionType:'search_intent'}),
     Product.countDocuments(),
-    Contact.countDocuments(),
+    Contact.countDocuments({status:'Unread'}),
     Promotion.countDocuments(),
-    Analytics.countDocuments({ type: 'pageview', ...dateFilter }),
-    Analytics.countDocuments({ type: 'interaction', interactionType: 'add_to_cart', ...dateFilter }),
-    Analytics.countDocuments({ type: 'interaction', interactionType: 'whatsapp_click', ...dateFilter }),
-    Analytics.countDocuments({ type: 'interaction', interactionType: 'search_intent', ...dateFilter }),
-    Analytics.distinct('session_id', {
-      type: 'interaction',
-      interactionType: 'checkout_success',
-      ...dateFilter
-    }),
-    Analytics.aggregate([
-      {
-        $match: {
-          type: 'interaction',
-          interactionType: 'view_product',
-          ...dateFilter,
-          session_id: { $exists: true, $nin: [null, ''] },
-        },
-      },
-      { $group: { _id: '$session_id' } },
-      { $count: 'count' },
-    ]),
-    Analytics.aggregate([
-      {
-        $match: {
-          type: 'interaction',
-          interactionType: 'add_to_cart',
-          ...dateFilter,
-          session_id: { $exists: true, $nin: [null, ''] },
-        },
-      },
-      { $group: { _id: '$session_id' } },
-      { $count: 'count' },
-    ]),
-    Analytics.aggregate([
-      {
-        $match: {
-          type: 'interaction',
-          interactionType: 'begin_checkout',
-          ...dateFilter,
-          session_id: { $exists: true, $nin: [null, ''] },
-        },
-      },
-      { $group: { _id: '$session_id' } },
-      { $count: 'count' },
-    ]),
-    Analytics.aggregate([
-      { $match: { type: 'interaction', interactionType: 'search_intent', ...dateFilter } },
-      { $group: { _id: '$metadata.keyword', count: { $sum: 1 } } },
-      { $sort: { count: -1 } },
-      { $limit: 5 }
-    ]),
-    Analytics.aggregate([
-      { $match: { type: 'interaction', interactionType: 'view_product', ...dateFilter } },
-      { $group: { _id: '$metadata.category', count: { $sum: 1 } } },
-      { $sort: { count: -1 } },
-      { $limit: 3 }
-    ]),
-    Analytics.countDocuments({ device: 'Mobile', ...dateFilter }),
-    Analytics.countDocuments({ device: 'Desktop', ...dateFilter }),
-    Analytics.aggregate([
-      { $match: { age: { $exists: true, $ne: null }, ...(dateFilter.timestamp ? { timestamp: dateFilter.timestamp } : {}) } },
-      {
-        $project: {
-          ageRange: {
-            $cond: [
-              { $lt: ["$age", 25] }, "18-24",
-              {
-                $cond: [
-                  { $lt: ["$age", 35] }, "25-34",
-                  {
-                    $cond: [
-                      { $lt: ["$age", 45] }, "35-44",
-                      {
-                        $cond: [
-                          { $lt: ["$age", 55] }, "45-54",
-                          "55+"
-                        ]
-                      }
-                    ]
-                  }
-                ]
-              }
-            ]
-          }
-        }
-      },
-      {
-        $group: {
-          _id: "$ageRange",
-          count: { $sum: 1 }
-        }
-      }
-    ]),
-    Analytics.aggregate([
-      { $match: { gender: { $exists: true, $nin: [null, ''] }, ...(dateFilter.timestamp ? { timestamp: dateFilter.timestamp } : {}) } },
-      { $group: { _id: "$gender", count: { $sum: 1 } } }
-    ]),
-    Analytics.aggregate([
-      { $match: { os: { $exists: true, $nin: [null, ''] }, ...(dateFilter.timestamp ? { timestamp: dateFilter.timestamp } : {}) } },
-      { $group: { _id: "$os", count: { $sum: -1 } } },
-      { $sort: { count: -1 } },
-      { $limit: 5 }
-    ]),
-    Analytics.aggregate([
-      { $match: { browser: { $exists: true, $nin: [null, ''] }, ...(dateFilter.timestamp ? { timestamp: dateFilter.timestamp } : {}) } },
-      { $group: { _id: "$browser", count: { $sum: 1 } } },
-      { $sort: { count: -1 } },
-      { $limit: 5 }
-    ]),
-    Analytics.aggregate([
-      { $match: { city: { $exists: true, $nin: [null, '', 'Unknown'] }, ...(dateFilter.timestamp ? { timestamp: dateFilter.timestamp } : {}) } },
-      { $group: { _id: "$city", count: { $sum: 1 } } },
-      { $sort: { count: -1 } },
-      { $limit: 10 }
-    ]),
-    Analytics.find({ type: 'interaction', ...dateFilter })
-      .sort({ timestamp: -1 })
-      .limit(10)
-      .lean(),
-    Analytics.aggregate([
-      { $match: viewsMatch },
-      {
-        $group: {
-          _id: {
-            $dateToString: {
-              format: range === 'today' ? '%Y-%m-%d-%H' : '%Y-%m-%d',
-              date: '$timestamp',
-              timezone: 'Asia/Karachi'
-            }
-          },
-          count: { $sum: 1 }
-        }
-      }
-    ]),
-    Order.aggregate([
-      { $match: orderMatch },
-      {
-        $group: {
-          _id: {
-            $dateToString: {
-              format: range === 'today' ? '%Y-%m-%d-%H' : '%Y-%m-%d',
-              date: '$createdAt',
-              timezone: 'Asia/Karachi'
-            }
-          },
-          revenue: { $sum: '$totalAmount' },
-          count: { $sum: 1 }
-        }
-      }
-    ]),
-    Order.aggregate([
-      { $match: orderMatch },
-      { $unwind: "$items" },
-      {
-        $group: {
-          _id: "$items.productId",
-          name: { $first: "$items.name" },
-          image: { $first: "$items.image" },
-          quantity: { $sum: "$items.quantity" },
-          revenue: { $sum: { $multiply: ["$items.price", "$items.quantity"] } }
-        }
-      },
-      { $sort: { quantity: -1 } },
-      { $limit: 5 }
-    ]),
-    Analytics.aggregate([
-      matchStage,
-      { $match: { utm_campaign: { $exists: true, $ne: null } } },
-      {
-        $group: {
-          _id: {
-            utm_campaign: "$utm_campaign",
-            utm_source: { $ifNull: ["$utm_source", "ad"] },
-            session_id: "$session_id"
-          },
-          hasAddToCart: {
-            $max: { $cond: [{ $eq: ["$interactionType", "add_to_cart"] }, 1, 0] }
-          }
-        }
-      },
-      {
-        $group: {
-          _id: {
-            campaign: "$_id.utm_campaign",
-            source: "$_id.utm_source"
-          },
-          visits: { $sum: 1 },
-          add_to_carts: { $sum: "$hasAddToCart" }
-        }
-      }
-    ]),
-    Order.aggregate([
-      { $match: { status: { $ne: 'Cancelled' }, utmCampaign: { $exists: true, $ne: null }, ...(orderDateFilter.createdAt ? { createdAt: orderDateFilter.createdAt } : {}) } },
-      {
-        $group: {
-          _id: "$utmCampaign",
-          purchases: { $sum: 1 },
-          revenue: { $sum: "$totalAmount" }
-        }
-      }
-    ])
+    Order.aggregate([{$match:{...orderMatch,paymentStatus:'paid'}},{$unwind:'$items'},{$group:{_id:'$items.productId',name:{$first:'$items.name'},image:{$first:'$items.image'},quantity:{$sum:'$items.quantity'},revenue:{$sum:{$multiply:['$items.price','$items.quantity']}}}},{$sort:{quantity:-1}},{$limit:5}]),
+    Order.aggregate([{$match:{...orderMatch,status:'Delivered'}},{$group:{_id:{$toLower:{$ifNull:['$customerDetails.city','']}},count:{$sum:1}}},{$match:{_id:{$in:['karachi','lahore','islamabad','rawalpindi','faisalabad','multan','peshawar','quetta','sialkot','gujranwala']}}},{$sort:{count:-1}}]),
   ]);
-
-  const attributionTable = attributionAggregation.map(channel => {
-    const sourceName = channel._id || 'organic';
-    const orderStats = ordersBySource.find(o => o._id === sourceName) || { purchases: 0, revenue: 0 };
-    return {
-      source: sourceName,
-      visits: channel.visits,
-      add_to_carts: channel.add_to_carts,
-      purchases: orderStats.purchases,
-      revenue: orderStats.revenue,
-      roas: orderStats.revenue > 0 ? (orderStats.revenue / (channel.visits * 15)) : 0
-    };
-  });
-
-  const campaignsTable = attributionCampaignsAggregation.map((camp: any) => {
-    const campaignName = camp._id.campaign;
-    const sourceName = camp._id.source;
-    const orderStats = ordersByCampaign.find((o: any) => o._id === campaignName) || { purchases: 0, revenue: 0 };
-    return {
-      campaign: campaignName,
-      source: sourceName,
-      visits: camp.visits,
-      add_to_carts: camp.add_to_carts,
-      purchases: orderStats.purchases,
-      revenue: orderStats.revenue,
-      roas: orderStats.revenue > 0 ? (orderStats.revenue / (camp.visits * 15)) : 0
-    };
-  });
-
-  const totalOrdersCount = ordersSummary[0]?.totalOrdersCount || 0;
-  const totalRevenue = ordersSummary[0]?.totalRevenue || 0;
-  const averageOrderValue = totalOrdersCount > 0 ? (totalRevenue / totalOrdersCount) : 0;
-  const uniqueSessionsCountVal = uniqueSessionsCount.length || 0;
-  const conversionRate = uniqueSessionsCountVal > 0 ? ((totalOrdersCount / uniqueSessionsCountVal) * 100) : 0;
-
-  const leakAgg = await Analytics.aggregate([
-    {
-      $match: {
-        type: 'interaction',
-        interactionType: 'add_to_cart',
-        ...dateFilter,
-        session_id: { $exists: true, $nin: checkoutSessions }
-      }
-    },
-    {
-      $project: {
-        itemValue: {
-          $multiply: [
-            { $ifNull: ['$metadata.price', 0] },
-            { $ifNull: ['$metadata.quantity', 1] }
-          ]
-        }
-      }
-    },
-    {
-      $group: {
-        _id: null,
-        total: { $sum: '$itemValue' }
-      }
-    }
-  ]);
-  const abandonedCartLeak = leakAgg[0]?.total || 0;
-
-  const funnelTotalSessions = uniqueSessionsCountVal;
-  const funnelProductViewSessionsCount = funnelProductViewSessions[0]?.count || 0;
-  const funnelAddToCartSessionsCount = funnelAddToCartSessions[0]?.count || 0;
-  const funnelBeginCheckoutSessionsCount = funnelBeginCheckoutSessions[0]?.count || 0;
-  const funnelPurchases = totalOrdersCount;
-
-  const stepPct = (current: number, previous: number): number => {
-    if (previous === 0) return 0;
-    return parseFloat(((current / previous) * 100).toFixed(1));
-  };
-
-  const conversionFunnel = [
-    {
-      step: 1,
-      label: 'Total Visits',
-      description: 'Unique sessions on the store',
-      count: funnelTotalSessions,
-      conversionFromPrevious: 100,
-      conversionToEnd: stepPct(funnelPurchases, funnelTotalSessions),
-    },
-    {
-      step: 2,
-      label: 'Product Views',
-      description: 'Sessions that viewed at least one product',
-      count: funnelProductViewSessionsCount,
-      conversionFromPrevious: stepPct(funnelProductViewSessionsCount, funnelTotalSessions),
-      conversionToEnd: stepPct(funnelPurchases, funnelProductViewSessionsCount),
-    },
-    {
-      step: 3,
-      label: 'Add to Cart',
-      description: 'Sessions that added at least one item to cart',
-      count: funnelAddToCartSessionsCount,
-      conversionFromPrevious: stepPct(funnelAddToCartSessionsCount, funnelProductViewSessionsCount),
-      conversionToEnd: stepPct(funnelPurchases, funnelAddToCartSessionsCount),
-    },
-    {
-      step: 4,
-      label: 'Initiated Checkout',
-      description: 'Sessions that started the checkout process',
-      count: funnelBeginCheckoutSessionsCount,
-      conversionFromPrevious: stepPct(funnelBeginCheckoutSessionsCount, funnelAddToCartSessionsCount),
-      conversionToEnd: stepPct(funnelPurchases, funnelBeginCheckoutSessionsCount),
-    },
-    {
-      step: 5,
-      label: 'Purchases',
-      description: 'Completed orders placed',
-      count: funnelPurchases,
-      conversionFromPrevious: stepPct(funnelPurchases, funnelBeginCheckoutSessionsCount),
-      conversionToEnd: 100,
-    },
-  ];
-
-  const searches = topSearches.filter(s => s._id).map(s => ({ keyword: s._id, count: s.count }));
-  const categories = popularCategoriesAgg.filter(c => c._id).map(c => ({ category: c._id, count: c.count }));
-
-  const finalAgeData = ageDemographics.filter(a => a._id).map(a => ({ range: a._id, count: a.count }));
-  const finalGenderData = genderDemographics.filter(g => g._id).map(g => ({ gender: g._id, count: g.count }));
-  const finalOsData = osAggregation.filter(o => o._id).map(o => ({ os: o._id, count: o.count }));
-  const finalBrowserData = browserAggregation.filter(b => b._id).map(b => ({ browser: b._id, count: b.count }));
-  const finalLocationData = locationAggregation.filter(l => l._id).map(l => ({ city: l._id, count: l.count }));
-
-  const activityFeed = rawFeed.map((action: any) => {
-    let description = `User performed action: ${action.interactionType}`;
-    if (action.interactionType === 'view_product') {
-      description = `User viewed product: "${action.metadata?.product_name || 'Product'}"`;
-    } else if (action.interactionType === 'add_to_cart') {
-      description = `User added product to cart`;
-    } else if (action.interactionType === 'search_intent') {
-      description = `User searched for "${action.metadata?.keyword || ''}"`;
-    } else if (action.interactionType === 'whatsapp_click') {
-      description = `User clicked WhatsApp Support`;
-    } else if (action.interactionType === 'checkout_success') {
-      description = `User successfully completed order checkout`;
-    }
-
-    return {
-      _id: action._id,
-      description,
-      device: action.device || 'Desktop',
-      source: action.utm_source || 'organic',
-      timestamp: action.timestamp
-    };
-  });
-
-  const chartLabels: string[] = [];
-  const revenueData: number[] = [];
-  const conversionData: number[] = [];
-  const pageviewsData: number[] = [];
-
-  const viewsMap = new Map<string, number>();
-  viewsTrendAgg.forEach(item => {
-    if (item._id) viewsMap.set(item._id, item.count);
-  });
-
-  const ordersMap = new Map<string, { revenue: number; count: number }>();
-  ordersTrendAgg.forEach(item => {
-    if (item._id) ordersMap.set(item._id, { revenue: item.revenue, count: item.count });
-  });
-
-  const getTzKey = (d: Date, withHour: boolean) => {
-    const formatter = new Intl.DateTimeFormat('en-US', {
-      timeZone: 'Asia/Karachi',
-      year: 'numeric',
-      month: '2-digit',
-      day: '2-digit',
-      hour: '2-digit',
-      hour12: false
-    });
-    const parts = formatter.formatToParts(d);
-    const year = parts.find(p => p.type === 'year')?.value;
-    const month = parts.find(p => p.type === 'month')?.value;
-    const day = parts.find(p => p.type === 'day')?.value;
-    const hour = parts.find(p => p.type === 'hour')?.value;
-    
-    if (withHour) {
-      return `${year}-${month}-${day}-${hour}`;
-    }
-    return `${year}-${month}-${day}`;
-  };
-
-  if (range === 'today') {
-    for (let i = 23; i >= 0; i--) {
-      const date = new Date(now);
-      date.setHours(now.getHours() - i);
-      date.setMinutes(0, 0, 0);
-
-      const tzKey = getTzKey(date, true);
-      const label = date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true });
-      chartLabels.push(label);
-
-      const views = viewsMap.get(tzKey) || 0;
-      pageviewsData.push(views);
-
-      const orderInfo = ordersMap.get(tzKey) || { revenue: 0, count: 0 };
-      revenueData.push(orderInfo.revenue);
-      conversionData.push(views > 0 ? ((orderInfo.count / views) * 100) : 0);
-    }
-  } else {
-    const dayCount = range === '30days' || range === 'all' ? 30 : 7;
-    for (let i = dayCount - 1; i >= 0; i--) {
-      const date = new Date(now);
-      date.setDate(now.getDate() - i);
-      date.setHours(0, 0, 0, 0);
-
-      const tzKey = getTzKey(date, false);
-      const label = date.toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
-      chartLabels.push(label);
-
-      const views = viewsMap.get(tzKey) || 0;
-      pageviewsData.push(views);
-
-      const orderInfo = ordersMap.get(tzKey) || { revenue: 0, count: 0 };
-      revenueData.push(orderInfo.revenue);
-      conversionData.push(views > 0 ? ((orderInfo.count / views) * 100) : 0);
-    }
+  const {cohortAvailable,cohort}=sessionReport;
+  const totals=summary[0]||emptyTotals;
+  const marketing=mergeOrderAttribution(cohort.sourceMap,sourceOrders);
+  const campaigns=mergeOrderAttribution(cohort.campaignMap,campaignOrders,true);
+  const labels:string[]=[],revenue:number[]=[],conversion:(number|null)[]=[],pageviewsData:number[]=[];
+  const viewsMap=new Map(pageTrend.map(row=>[row._id,row.count]));
+  const paidMap=new Map(paidTrend.map(row=>[row._id,row.revenue]));
+  const end=hourly?Math.floor(period.now.getTime()/3600000)*3600000:period.today;
+  const start=hourly?period.today:period.chartStart;
+  const stride=hourly?3600000:86400000;
+  for(let ms=start;ms<=end;ms+=stride){
+    const d=new Date(ms),key=bucketKey(d,hourly);
+    labels.push(d.toLocaleString('en-PK',{timeZone:'Asia/Karachi',...(hourly?{hour:'numeric',hour12:true}:{month:'short',day:'numeric'})}));
+    revenue.push(paidMap.get(key)||0);pageviewsData.push(viewsMap.get(key)||0);
+    const point=cohort.trend.get(key);
+    conversion.push(cohortAvailable&&point?pct(point.converted,point.sessions):null);
   }
-
   return {
-    stats: {
-      revenue: totalRevenue,
-      orders: totalOrdersCount,
-      averageOrderValue,
-      conversionRate,
-      uniqueSessionsCount: uniqueSessionsCountVal,
-      products: productsCount,
-      unreadContacts: unreadContactsCount,
-      activePromos: activePromosCount,
-      pageviews: pageviewsCount,
-      cartClicks: cartClicksCount,
-      whatsappClicks: whatsappClicksCount,
-      searchesCount: searchesCount,
-      abandonedCartLeak
+    range:selectedRange,cohortAvailable,
+    stats:{
+      revenue:totals.paidRevenue,orders:totals.placed,orderLifecycle:totals,
+      averageOrderValue:totals.placed?totals.placedValue/totals.placed:0,
+      conversionRate:cohortAvailable?cohort.conversionRate:null,
+      uniqueSessionsCount:cohortAvailable?cohort.count:null,
+      convertedSessions:cohortAvailable?cohort.converted:null,
+      cartWithoutOrder:cohortAvailable?cohort.cartWithoutOrder:null,
+      // Actual unfinished-cart contents/removals and eventual orders are unknown.
+      abandonedCartLeak:null,
+      products:productsCount,unreadContacts:unreadContactsCount,activePromos:activePromosCount,pageviews,cartClicks,whatsappClicks,searchesCount,
     },
-    marketing: attributionTable,
-    campaigns: campaignsTable,
-    topProducts: topProductsAgg,
-    funnel: conversionFunnel,
-    insights: {
-      searches,
-      categories,
-      devices: {
-        mobile: mobileCount,
-        desktop: desktopCount
-      },
-      demographics: {
-        age: finalAgeData,
-        gender: finalGenderData
-      },
-      platforms: {
-        os: finalOsData,
-        browsers: finalBrowserData
-      },
-      locations: finalLocationData
-    },
-    feed: activityFeed,
-    charts: {
-      labels: chartLabels,
-      revenue: revenueData,
-      sales: revenueData,
-      pageviews: pageviewsData,
-      conversion: conversionData
-    }
+    marketing,campaigns,topProducts,
+    funnel:cohortAvailable?cohort.funnel:[],
+    insights:{searches:[],categories:[],devices:{mobile:cohort.mobile,desktop:cohort.desktop},locations:locations.map(row=>({city:row._id.charAt(0).toUpperCase()+row._id.slice(1),count:row.count}))},
+    feed:[],
+    charts:{labels,revenue,sales:revenue,conversion,pageviews:pageviewsData},
   };
 }
 
-export async function trackAnalyticsInteraction(body: any) {
-  await dbConnect();
-  const { type, path, interactionType, utm_source, utm_medium, utm_campaign, session_id, device, landing_page, metadata } = body;
-
-  const doc = await Analytics.create({
-    type: type || 'pageview',
-    path: path || '/',
-    interactionType,
-    utm_source,
-    utm_medium,
-    utm_campaign,
-    session_id,
-    device,
-    landing_page,
-    metadata,
-    timestamp: new Date()
-  });
-
-  return doc;
+export async function trackAnalyticsInteraction(body:unknown){
+  const {recorded}=await trackAnalyticsInteractionsBatch([body]);
+  return {recorded};
 }
-
-/**
- * Inserts a batch of analytics events in a SINGLE MongoDB `insertMany` operation
- * (reduces both serverless invocations AND MongoDB write operations).
- */
-export async function trackAnalyticsInteractionsBatch(events: any[]) {
-  if (!Array.isArray(events) || events.length === 0) return { recorded: 0 };
+export async function trackAnalyticsInteractionsBatch(events:unknown[]){
+  if(!Array.isArray(events)||!events.length) return {recorded:0};
+  const docs=events.slice(0,25).map(body=>sanitizeAnalyticsEvent(body)).filter(doc=>doc!==null);
+  if(!docs.length) return {recorded:0};
   await dbConnect();
-  const now = new Date();
-  const docs = events.slice(0, 25).map((body) => ({
-    type: body?.type || 'pageview',
-    path: body?.path || '/',
-    interactionType: body?.interactionType,
-    utm_source: body?.utm_source,
-    utm_medium: body?.utm_medium,
-    utm_campaign: body?.utm_campaign,
-    session_id: body?.session_id,
-    device: body?.device,
-    landing_page: body?.landing_page,
-    metadata: body?.metadata,
-    timestamp: now,
-  }));
-  const inserted = await Analytics.insertMany(docs, { ordered: false });
-  return { recorded: inserted.length };
+  const inserted=await Analytics.insertMany(docs,{ordered:false});
+  return {recorded:inserted.length};
 }

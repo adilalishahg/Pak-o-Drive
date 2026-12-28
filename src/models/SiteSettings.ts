@@ -1,3 +1,4 @@
+import { DEFAULT_STORE_ANNOUNCEMENT } from '@/lib/storefrontTrustCopy';
 import mongoose, { Schema, Document } from 'mongoose';
 
 /* ── Homepage section interfaces ─────────────────────────────── */
@@ -242,7 +243,7 @@ const SiteSettingsSchema = new Schema<ISiteSettingsDocument>(
     heroGradientEnd:       { type: String, default: '#ffffff' },
     iconLibrary:           { type: String, enum: ['fontawesome', 'material', 'bootstrap', 'remix', 'phosphor'], default: 'fontawesome' },
     siteTagline:           { type: String, default: "Pakistan's Trusted Electronics Store" },
-    announcementBarText:   { type: String, default: '🎉 Free Shipping on orders above PKR 5,000 | 📦 30-Day Easy Returns | Shop Now →' },
+    announcementBarText:   { type: String, default: DEFAULT_STORE_ANNOUNCEMENT },
     announcementBarEnabled:{ type: Boolean, default: true },
     layoutTheme:           { type: String, enum: ['classic', 'modern-green', 'theme1'], default: 'classic' },
     svgLogo:               { type: SvgLogoSchema, default: () => ({}) },

@@ -1,5 +1,6 @@
 'use client';
 
+import { DEFAULT_STORE_ANNOUNCEMENT } from '@/lib/storefrontTrustCopy';
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react';
 import { usePathname } from 'next/navigation';
 import { iconStylesheetsFor } from '@/lib/iconStylesheets';
@@ -61,7 +62,7 @@ export const DEFAULT_THEME: SiteTheme = {
   heroGradientEnd: '#ffffff',
   iconLibrary: 'fontawesome',
   siteTagline: "Pakistan's Trusted Electronics Store",
-  announcementBarText: '🎉 Free Delivery in Rawalpindi & Islamabad | 📦 30-Day Easy Returns | Shop Now →',
+  announcementBarText: DEFAULT_STORE_ANNOUNCEMENT,
   announcementBarEnabled: true,
   layoutTheme: 'classic',
   svgLogo: DEFAULT_SVG_LOGO,

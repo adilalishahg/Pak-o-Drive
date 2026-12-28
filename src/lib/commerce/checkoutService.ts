@@ -392,6 +392,7 @@ export async function placeOrder(rawInput: unknown, actor = 'customer_checkout')
         utmSource: input.utmSource || undefined,
         utmMedium: input.utmMedium || undefined,
         utmCampaign: input.utmCampaign || undefined,
+        analyticsSessionId: input.analyticsSessionId,
       });
 
       savedOrder = await orderDoc.save({ session });

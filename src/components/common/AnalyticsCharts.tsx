@@ -27,7 +27,7 @@ export function TrendChart({ data }: { data: TimeSeriesItem[] }) {
         <YAxis stroke="#94a3b8" fontSize={9} tickLine={false} />
         <Tooltip />
         <Legend iconType="circle" iconSize={7} wrapperStyle={{ fontSize: '10px' }} />
-        <Area name="Revenue (PKR)" type="monotone" dataKey="Revenue" stroke="#ea580c" strokeWidth={2} fillOpacity={1} fill="url(#rG)" />
+        <Area name="Paid order value (PKR)" type="monotone" dataKey="Revenue" stroke="#ea580c" strokeWidth={2} fillOpacity={1} fill="url(#rG)" />
         <Area name="Page Views" type="monotone" dataKey="Pageviews" stroke="#3b82f6" strokeWidth={2} fillOpacity={1} fill="url(#pG)" />
       </AreaChart>
     </ResponsiveContainer>

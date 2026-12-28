@@ -7,7 +7,7 @@ import { ImageProps } from 'next/image';
 export interface MetricCardProps {
   title: string;
   metricType: string;
-  initialValue: number;
+  initialValue: number | null;
   formatValue: (val: number) => string;
   iconClass: string;
   iconBg: string;
@@ -102,7 +102,7 @@ export interface TimeSeriesItem {
   name: string;
   Revenue: number;
   Pageviews: number;
-  Conversion: number;
+  Conversion: number | null;
 }
 
 export interface DeviceItem {

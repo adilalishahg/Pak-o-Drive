@@ -1,12 +1,11 @@
 'use client';
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { useCheckout } from '../../hooks/useCheckout';
 import { SearchableCitySelect } from '@/components/common/SearchableCitySelect';
 import { AddressLocationPicker } from '@/components/checkout/AddressLocationPicker';
 import { SavedAddressQuickCard } from '@/components/checkout/SavedAddressQuickCard';
-import { PhoneAddressSuggestionBadge } from '@/components/checkout/PhoneAddressSuggestionBadge';
 
 export default function CheckoutPage() {
   const {
@@ -22,31 +21,46 @@ export default function CheckoutPage() {
     updateField,
     loading,
     error,
+    errorField,
     handlePlaceOrder,
     handleOrderViaWhatsApp,
     savedProfile,
     isSavedCardDismissed,
     applySavedProfile,
     dismissSavedProfile,
-    phoneSuggestedProfile,
-    isLookingUpPhone,
-    applyPhoneSuggestedProfile,
-    dismissPhoneSuggestedProfile,
+    rememberDelivery,
+    setRememberDelivery,
+    forgetProfile,
+    isCartHydrated,
     isHydrated,
     updateQuantity,
     removeFromCart,
   } = useCheckout();
 
   const [copiedAccount, setCopiedAccount] = useState<string | null>(null);
+  const hasCity = Boolean(formData.city.trim());
+  const fieldError = (field: string) => error && errorField === field
+    ? <p className="small text-danger mt-1 mb-0" aria-hidden="true">{error}</p> : null;
+
+  useEffect(() => {
+    if (!error) return;
+    const target = document.getElementById(errorField ? `checkout-${errorField}` : 'checkout-error');
+    target?.focus();
+    target?.scrollIntoView({ block: 'center' });
+  }, [error, errorField]);
 
   const handleCopyAccount = (text: string, label: string) => {
     if (typeof navigator !== 'undefined' && navigator.clipboard) {
-      navigator.clipboard.writeText(text);
-      setCopiedAccount(label);
-      setTimeout(() => setCopiedAccount(null), 2500);
-    }
+      navigator.clipboard.writeText(text).then(() => {
+        setCopiedAccount(label);
+        setTimeout(() => setCopiedAccount(null), 2500);
+      }).catch(() => setCopiedAccount('unavailable'));
+    } else setCopiedAccount('unavailable');
   };
 
+  if (!isCartHydrated) {
+    return <div className="py-5 text-center" role="status">Loading your checkout…</div>;
+  }
   if (cart.length === 0) {
     return (
       <div style={{ minHeight: '65vh', display: 'flex', flexDirection: 'column', alignItems: 'center', justifyContent: 'center', padding: '40px 20px', background: '#f8fafc' }}>
@@ -69,11 +83,6 @@ export default function CheckoutPage() {
 
   return (
     <div style={{ background: '#f8fafc', minHeight: '100vh', paddingBottom: '50px' }}>
-      <head>
-        <meta name="robots" content="noindex, nofollow, noarchive" />
-        <title>Checkout | PAKODRIVE</title>
-      </head>
-
       {/* Top Breadcrumb & Trust Banner */}
       <div style={{ background: '#fff', borderBottom: '1px solid #e2e8f0', padding: '12px 0' }}>
         <div className="container-fluid px-3" style={{ maxWidth: '1000px', margin: '0 auto' }}>
@@ -81,11 +90,11 @@ export default function CheckoutPage() {
             <ol className="breadcrumb mb-0" style={{ fontSize: '0.8rem' }}>
               <li className="breadcrumb-item"><Link href="/" className="text-decoration-none text-muted">Home</Link></li>
               <li className="breadcrumb-item"><Link href="/cart" className="text-decoration-none text-muted">Cart</Link></li>
-              <li className="breadcrumb-item active fw-bold" style={{ color: '#0f172a' }}>1-Click Checkout</li>
+              <li className="breadcrumb-item active fw-bold" style={{ color: '#0f172a' }}>Checkout</li>
             </ol>
             <div className="d-flex align-items-center gap-2" style={{ fontSize: '0.75rem', color: '#15803d', fontWeight: 700 }}>
               <i className="fas fa-shield-alt" />
-              <span>100% Safe & Secure Cash On Delivery</span>
+              <span>Cash on Delivery available</span>
             </div>
           </div>
         </div>
@@ -96,16 +105,23 @@ export default function CheckoutPage() {
         {/* Page Title */}
         <div style={{ marginBottom: '18px' }}>
           <h1 style={{ fontWeight: 900, fontSize: '1.45rem', color: '#0f172a', margin: '0 0 4px', letterSpacing: '-0.3px' }}>
-            Fast Cash On Delivery Checkout
+            Guest Checkout
           </h1>
           <p style={{ margin: 0, fontSize: '0.82rem', color: '#64748b' }}>
-            Fill in your delivery details below. No account or upfront card payment required.
+            No account needed. Choose Cash on Delivery, JazzCash or Easypaisa.
           </p>
+        </div>
+
+        <div className="mb-3 p-3 rounded-3 border bg-white d-flex flex-wrap justify-content-between gap-2">
+          <div style={{ fontSize: '0.85rem' }}><strong>{cart.reduce((count, item) => count + item.quantity, 0)} item(s)</strong> · {hasCity ? 'Estimated total' : 'Subtotal before delivery'}<br />
+            <strong style={{ color: '#c2410c', fontSize: '1.1rem' }}>Rs. {(hasCity ? grandTotal : cartTotal).toLocaleString()}</strong>
+          </div>
+          <a href="#checkout-summary" style={{ alignSelf: 'center' }}>Review order summary ↓</a>
         </div>
 
         {/* Error Alert */}
         {error && (
-          <div style={{
+          <div id="checkout-error" role="alert" tabIndex={-1} style={{
             background: '#fef2f2', border: '1px solid #fecaca', borderRadius: '10px',
             padding: '12px 16px', marginBottom: '18px', fontSize: '0.88rem', color: '#dc2626',
             display: 'flex', alignItems: 'center', gap: '10px',
@@ -115,7 +131,8 @@ export default function CheckoutPage() {
           </div>
         )}
 
-        <form onSubmit={handlePlaceOrder}>
+        <form onSubmit={handlePlaceOrder} noValidate>
+          <fieldset disabled={loading} style={{ minWidth: 0, border: 0, padding: 0, margin: 0 }}>
           <div className="row g-3">
 
             {/* LEFT COLUMN — Delivery Form */}
@@ -141,15 +158,22 @@ export default function CheckoutPage() {
                   onApply={applySavedProfile}
                   onDismiss={dismissSavedProfile}
                   isHydrated={isHydrated}
+                  onForget={forgetProfile}
                 />
 
                 <div className="row g-3">
                   {/* Full Name */}
                   <div className="col-12">
-                    <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: '#334155', marginBottom: '6px' }}>
+                    <label htmlFor="checkout-fullName" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: '#334155', marginBottom: '6px' }}>
                       Full Name <span style={{ color: '#ef4444' }}>*</span>
                     </label>
                     <input
+                      id="checkout-fullName"
+                      name="fullName"
+                      autoComplete="name"
+                      maxLength={120}
+                      aria-invalid={errorField === "fullName" || undefined}
+                      aria-describedby={errorField === "fullName" ? "checkout-error" : undefined}
                       type="text"
                       required
                       placeholder="e.g. Muhammad Ali"
@@ -157,19 +181,26 @@ export default function CheckoutPage() {
                       onChange={e => updateField('fullName', e.target.value)}
                       style={{
                         width: '100%', border: '1.5px solid #cbd5e1', borderRadius: '8px',
-                        padding: '11px 14px', fontSize: '0.92rem', outline: 'none',
+                        padding: '11px 14px', fontSize: '16px',
                         color: '#0f172a', background: '#fff',
                       }}
                     />
+                    {fieldError("fullName")}
                   </div>
 
                   {/* Phone Number */}
                   <div className="col-12">
-                    <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: '#334155', marginBottom: '6px' }}>
+                    <label htmlFor="checkout-phone" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: '#334155', marginBottom: '6px' }}>
                       Mobile / WhatsApp Number <span style={{ color: '#ef4444' }}>*</span>
                     </label>
                     <div style={{ position: 'relative' }}>
                       <input
+                      id="checkout-phone"
+                      name="phone"
+                      autoComplete="tel"
+                      maxLength={25}
+                      aria-invalid={errorField === "phone" || undefined}
+                      aria-describedby={errorField === "phone" ? "checkout-error" : undefined}
                         type="tel"
                         required
                         placeholder="03001234567 or 03XX-XXXXXXX"
@@ -177,7 +208,7 @@ export default function CheckoutPage() {
                         onChange={e => updateField('phone', e.target.value)}
                         style={{
                           width: '100%', border: '1.5px solid #cbd5e1', borderRadius: '8px',
-                          padding: '11px 14px 11px 42px', fontSize: '0.92rem', outline: 'none',
+                          padding: '11px 14px 11px 42px', fontSize: '16px',
                           color: '#0f172a', background: '#fff',
                         }}
                       />
@@ -189,14 +220,8 @@ export default function CheckoutPage() {
                     <span style={{ fontSize: '0.7rem', color: '#64748b', marginTop: '4px', display: 'block' }}>
                       Courier rider will call/WhatsApp on this number for delivery.
                     </span>
+                    {fieldError("phone")}
 
-                    {/* Layer 2: Phone-Based Address Suggestion */}
-                    <PhoneAddressSuggestionBadge
-                      suggestion={phoneSuggestedProfile}
-                      isLoading={isLookingUpPhone}
-                      onApply={applyPhoneSuggestedProfile}
-                      onDismiss={dismissPhoneSuggestedProfile}
-                    />
                   </div>
 
                   {/* City Selector with Type-to-Search Filter */}
@@ -205,29 +230,42 @@ export default function CheckoutPage() {
                       City <span style={{ color: '#ef4444' }}>*</span>
                     </label>
                     <SearchableCitySelect
+                      id="checkout-city"
+                      label="Delivery city"
+                      error={errorField === "city" ? error || undefined : undefined}
+                      disabled={loading}
                       value={formData.city}
                       onChange={val => updateField('city', val)}
                       required
                       placeholder="Type or select city (e.g. Lahore, Karachi...)"
+                      inputStyle={{ fontSize: '16px' }}
                     />
+                    {fieldError("city")}
                   </div>
 
                   {/* Optional Email */}
                   <div className="col-12 col-sm-6">
-                    <label style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: '#334155', marginBottom: '6px' }}>
+                    <label htmlFor="checkout-email" style={{ display: 'block', fontSize: '0.8rem', fontWeight: 700, color: '#334155', marginBottom: '6px' }}>
                       Email Address <span style={{ color: '#94a3b8', fontWeight: 400 }}>(Optional)</span>
                     </label>
                     <input
+                      id="checkout-email"
+                      name="email"
+                      autoComplete="email"
+                      maxLength={254}
+                      aria-invalid={errorField === "email" || undefined}
+                      aria-describedby={errorField === "email" ? "checkout-error" : undefined}
                       type="email"
                       placeholder="For tracking updates"
                       value={formData.email}
                       onChange={e => updateField('email', e.target.value)}
                       style={{
                         width: '100%', border: '1.5px solid #cbd5e1', borderRadius: '8px',
-                        padding: '11px 14px', fontSize: '0.92rem', outline: 'none',
+                        padding: '11px 14px', fontSize: '16px',
                         color: '#0f172a', background: '#fff',
                       }}
                     />
+                    {fieldError("email")}
                   </div>
 
                   {/* Street Delivery Address with Free GPS Picker & Predictive Dropdown */}
@@ -236,27 +274,44 @@ export default function CheckoutPage() {
                     onChangeAddress={val => updateField('address', val)}
                     selectedCity={formData.city}
                     onSelectCity={city => updateField('city', city)}
+                    id="checkout-address"
+                    invalid={errorField === 'address'}
                     required
                   />
+                  {errorField === "address" && <div className="col-12 mt-1">{fieldError("address")}</div>}
 
                   {/* Order Notes */}
                   <div className="col-12">
-                    <label style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: '#64748b', marginBottom: '4px' }}>
+                    <label htmlFor="checkout-orderNotes" style={{ display: 'block', fontSize: '0.78rem', fontWeight: 600, color: '#64748b', marginBottom: '4px' }}>
                       Special Delivery Instructions (Optional)
                     </label>
                     <input
+                      id="checkout-orderNotes"
+                      name="orderNotes"
+                      autoComplete="off"
+                      maxLength={500}
+                      aria-invalid={errorField === "orderNotes" || undefined}
+                      aria-describedby={errorField === "orderNotes" ? "checkout-error" : undefined}
                       type="text"
                       placeholder="e.g. Call before coming or leave with neighbor"
                       value={formData.orderNotes}
                       onChange={e => updateField('orderNotes', e.target.value)}
                       style={{
                         width: '100%', border: '1px solid #e2e8f0', borderRadius: '8px',
-                        padding: '9px 12px', fontSize: '0.84rem', outline: 'none',
+                        padding: '9px 12px', fontSize: '16px',
                         color: '#334155', background: '#f8fafc',
                       }}
                     />
+                    {fieldError("orderNotes")}
                   </div>
                 </div>
+
+                <label className="d-flex align-items-start gap-2 mt-3 p-2 border rounded-3" style={{ cursor: 'pointer', fontSize: '0.82rem' }}>
+                  <input type="checkbox" checked={rememberDelivery} onChange={event => setRememberDelivery(event.target.checked)}
+                    style={{ width: 20, height: 20, flexShrink: 0 }} />
+                  <span><strong>Remember delivery details on this device for 30 days</strong><br />
+                    Optional: saved in this browser only after a successful website order. Leave unchecked on a shared device. Email and notes are not saved.</span>
+                </label>
 
                 {/* Step 2: Payment Method Selection */}
                 <div style={{ marginTop: '22px', paddingTop: '18px', borderTop: '1px solid #e2e8f0' }}>
@@ -266,14 +321,13 @@ export default function CheckoutPage() {
                       <span>Select Payment Method</span>
                     </label>
                     <span style={{ fontSize: '0.72rem', fontWeight: 800, color: '#15803d', background: '#dcfce7', padding: '3px 8px', borderRadius: '12px' }}>
-                      🔥 Save Rs. 150 on Online Advance
+                      Estimated Rs. 150 advance-payment discount
                     </span>
                   </div>
 
-                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(200px, 1fr))', gap: '10px' }}>
+                  <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(min(200px, 100%), 1fr))', gap: '10px' }}>
                     {/* Option 1: Cash on Delivery */}
-                    <div
-                      onClick={() => setPaymentMethod('COD')}
+                    <label
                       style={{
                         border: paymentMethod === 'COD' ? '2px solid #ea580c' : '1.5px solid #cbd5e1',
                         background: paymentMethod === 'COD' ? '#fff7ed' : '#fff',
@@ -287,6 +341,7 @@ export default function CheckoutPage() {
                         <input
                           type="radio"
                           name="paymentMethod"
+                          value="COD"
                           checked={paymentMethod === 'COD'}
                           onChange={() => setPaymentMethod('COD')}
                           style={{ accentColor: '#ea580c', cursor: 'pointer' }}
@@ -298,11 +353,10 @@ export default function CheckoutPage() {
                       <p style={{ margin: 0, fontSize: '0.73rem', color: '#64748b', paddingLeft: '22px' }}>
                         Standard dispatch. Pay cash when courier rider reaches your doorstep.
                       </p>
-                    </div>
+                    </label>
 
                     {/* Option 2: JazzCash */}
-                    <div
-                      onClick={() => setPaymentMethod('JazzCash')}
+                    <label
                       style={{
                         border: paymentMethod === 'JazzCash' ? '2px solid #16a34a' : '1.5px solid #cbd5e1',
                         background: paymentMethod === 'JazzCash' ? '#f0fdf4' : '#fff',
@@ -325,12 +379,13 @@ export default function CheckoutPage() {
                         borderRadius: '4px',
                         letterSpacing: '0.3px',
                       }}>
-                        SAVE RS. 150
+                        ADVANCE
                       </span>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
                         <input
                           type="radio"
                           name="paymentMethod"
+                          value="JazzCash"
                           checked={paymentMethod === 'JazzCash'}
                           onChange={() => setPaymentMethod('JazzCash')}
                           style={{ accentColor: '#16a34a', cursor: 'pointer' }}
@@ -340,13 +395,12 @@ export default function CheckoutPage() {
                         </span>
                       </div>
                       <p style={{ margin: 0, fontSize: '0.73rem', color: '#15803d', fontWeight: 600, paddingLeft: '22px' }}>
-                        Instant Rs. 150 OFF + Priority Air Dispatch ⚡
+                        Advance transfer; confirm final discount and amount.
                       </p>
-                    </div>
+                    </label>
 
                     {/* Option 3: Easypaisa */}
-                    <div
-                      onClick={() => setPaymentMethod('Easypaisa')}
+                    <label
                       style={{
                         border: paymentMethod === 'Easypaisa' ? '2px solid #16a34a' : '1.5px solid #cbd5e1',
                         background: paymentMethod === 'Easypaisa' ? '#f0fdf4' : '#fff',
@@ -369,12 +423,13 @@ export default function CheckoutPage() {
                         borderRadius: '4px',
                         letterSpacing: '0.3px',
                       }}>
-                        SAVE RS. 150
+                        ADVANCE
                       </span>
                       <div style={{ display: 'flex', alignItems: 'center', gap: '8px', marginBottom: '4px' }}>
                         <input
                           type="radio"
                           name="paymentMethod"
+                          value="Easypaisa"
                           checked={paymentMethod === 'Easypaisa'}
                           onChange={() => setPaymentMethod('Easypaisa')}
                           style={{ accentColor: '#16a34a', cursor: 'pointer' }}
@@ -384,9 +439,9 @@ export default function CheckoutPage() {
                         </span>
                       </div>
                       <p style={{ margin: 0, fontSize: '0.73rem', color: '#15803d', fontWeight: 600, paddingLeft: '22px' }}>
-                        Instant Rs. 150 OFF + Priority Air Dispatch ⚡
+                        Advance transfer; confirm final discount and amount.
                       </p>
-                    </div>
+                    </label>
                   </div>
 
                   {/* Online Account Transfer Box (Shown when JazzCash or Easypaisa is selected) */}
@@ -403,7 +458,7 @@ export default function CheckoutPage() {
                           📲 Official {paymentMethod} Account Details:
                         </span>
                         <span style={{ fontSize: '0.7rem', fontWeight: 800, color: '#15803d', background: '#dcfce7', padding: '2px 8px', borderRadius: '4px' }}>
-                          Save Rs. 150 Applied
+                          Manual verification
                         </span>
                       </div>
 
@@ -432,12 +487,12 @@ export default function CheckoutPage() {
                           }}
                         >
                           <i className={copiedAccount === paymentMethod ? 'fas fa-check' : 'fas fa-copy'} />
-                          <span>{copiedAccount === paymentMethod ? 'Copied!' : 'Copy Number'}</span>
+                          <span>{copiedAccount === paymentMethod ? 'Copied!' : copiedAccount === 'unavailable' ? 'Select number to copy' : 'Copy Number'}</span>
                         </button>
                       </div>
 
                       <p style={{ margin: '8px 0 0', fontSize: '0.72rem', color: '#64748b', lineHeight: 1.4 }}>
-                        ℹ️ Please transfer exactly <strong style={{ color: '#0f172a' }}>Rs. {grandTotal.toLocaleString()}</strong>. After placing your order, please share your payment screenshot or Transaction ID (TID) on WhatsApp for immediate priority dispatch.
+                        ℹ️ Place your order first. Confirm the final amount on the order confirmation before transferring. Share your payment receipt or transaction ID on WhatsApp for verification.
                       </p>
                     </div>
                   )}
@@ -447,13 +502,13 @@ export default function CheckoutPage() {
 
             {/* RIGHT COLUMN — Order Summary & Action */}
             <div className="col-12 col-lg-5">
-              <div style={{
+              <div id="checkout-summary" style={{ scrollMarginTop: 100,
                 background: '#fff', borderRadius: '14px', padding: '20px',
                 border: '1px solid #e2e8f0', boxShadow: '0 1px 4px rgba(0,0,0,0.03)',
                 position: 'sticky', top: '80px',
               }}>
                 <h3 style={{ fontWeight: 800, fontSize: '0.98rem', color: '#0f172a', marginBottom: '14px', paddingBottom: '10px', borderBottom: '1px solid #f1f5f9' }}>
-                  Order Summary ({cart.length} {cart.length === 1 ? 'Item' : 'Items'})
+                  Order Summary ({cart.reduce((count, item) => count + item.quantity, 0)} items)
                 </h3>
 
                 {/* Items List */}
@@ -512,7 +567,7 @@ export default function CheckoutPage() {
                                 disabled={item.quantity <= 1}
                                 aria-label="Decrease quantity"
                                 style={{
-                                  width: '30px', height: '30px', minWidth: '30px', minHeight: '30px',
+                                  width: '44px', height: '44px', minWidth: '44px', minHeight: '44px',
                                   border: 'none', background: '#f1f5f9',
                                   cursor: item.quantity <= 1 ? 'not-allowed' : 'pointer',
                                   fontSize: '1rem', color: item.quantity <= 1 ? '#94a3b8' : '#1e293b',
@@ -536,7 +591,7 @@ export default function CheckoutPage() {
                                 disabled={isMaxStockReached}
                                 aria-label="Increase quantity"
                                 style={{
-                                  width: '30px', height: '30px', minWidth: '30px', minHeight: '30px',
+                                  width: '44px', height: '44px', minWidth: '44px', minHeight: '44px',
                                   border: 'none', background: '#f1f5f9',
                                   cursor: isMaxStockReached ? 'not-allowed' : 'pointer',
                                   fontSize: '1rem', color: isMaxStockReached ? '#94a3b8' : '#1e293b',
@@ -557,7 +612,7 @@ export default function CheckoutPage() {
                               style={{
                                 border: 'none', background: 'transparent',
                                 color: '#94a3b8', cursor: 'pointer',
-                                padding: '4px', display: 'flex', alignItems: 'center',
+                                padding: '10px', minHeight: '44px', minWidth: '36px', display: 'flex', alignItems: 'center', justifyContent: 'center',
                                 touchAction: 'manipulation',
                               }}
                               onMouseEnter={(e) => (e.currentTarget.style.color = '#ef4444')}
@@ -582,10 +637,10 @@ export default function CheckoutPage() {
                   </div>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'flex-start', fontSize: '0.86rem', color: '#64748b' }}>
                     <div>
-                      <span>Delivery Charges</span>
+                      <span>Estimated delivery</span>
                       {formData.city ? (
                         <div style={{ fontSize: '0.72rem', color: '#64748b', marginTop: '2px' }}>
-                          <span style={{ fontWeight: 600, color: '#334155' }}>{shippingInfo.zone}</span> • {shippingInfo.courier} ({shippingInfo.deliveryTime})
+                          <span style={{ fontWeight: 600, color: '#334155' }}>{shippingInfo.zone}</span> • {shippingInfo.courier} (estimated {shippingInfo.deliveryTime})
                         </div>
                       ) : (
                         <div style={{ fontSize: '0.72rem', color: '#94a3b8', marginTop: '2px' }}>
@@ -604,7 +659,7 @@ export default function CheckoutPage() {
                               FREE
                             </>
                           ) : (
-                            'FREE (Local Hub)'
+                            'FREE (estimated)'
                           )}
                         </span>
                       ) : (
@@ -625,7 +680,7 @@ export default function CheckoutPage() {
                   </div>
 
                   {/* Delivery Promotion Banner (Discount Applied or Progress Upsell) */}
-                  {formData.city && shippingInfo.discountMessage && (
+                  {hasCity && shippingInfo.discountMessage && (
                     <div style={{
                       fontSize: '0.73rem',
                       padding: '6px 10px',
@@ -639,27 +694,29 @@ export default function CheckoutPage() {
                       gap: '6px',
                     }}>
                       <i className={shippingInfo.discountApplied ? 'fas fa-check-circle' : 'fas fa-info-circle'} />
-                      <span>{shippingInfo.discountMessage}</span>
+                      <span>Estimate: {shippingInfo.discountMessage}</span>
                     </div>
                   )}
 
                   {/* Online Advance Discount Row */}
-                  {onlineDiscount > 0 && (
+                  {hasCity && onlineDiscount > 0 && (
                     <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '0.86rem', color: '#16a34a', fontWeight: 700 }}>
-                      <span>Online Payment Discount ({paymentMethod})</span>
+                      <span>Estimated advance discount ({paymentMethod})</span>
                       <span>- Rs. {onlineDiscount.toLocaleString()}</span>
                     </div>
                   )}
 
                   <div style={{ display: 'flex', justifyContent: 'space-between', fontSize: '1.1rem', paddingTop: '10px', borderTop: '1px solid #f1f5f9' }}>
-                    <span style={{ fontWeight: 800, color: '#0f172a' }}>Total Amount</span>
+                    <span style={{ fontWeight: 800, color: '#0f172a' }}>{hasCity ? 'Estimated total' : 'Subtotal before delivery'}</span>
                     <span style={{ fontWeight: 900, color: 'var(--pd-primary, #ea580c)' }}>
-                      Rs. {grandTotal.toLocaleString()}
+                      Rs. {(hasCity ? grandTotal : cartTotal).toLocaleString()}
                     </span>
                   </div>
                 </div>
 
-                {/* Guarantee & Confidence Box */}
+                <p className="small text-muted mb-3">The site validates stock, current prices, delivery fees and applicable discounts when you submit. See the confirmed amount on your order confirmation.</p>
+
+                {/* Payment Confidence Box */}
                 <div style={{
                   background: paymentMethod === 'COD' ? '#f0fdf4' : '#eff6ff',
                   border: `1px solid ${paymentMethod === 'COD' ? '#bbf7d0' : '#bfdbfe'}`,
@@ -670,11 +727,11 @@ export default function CheckoutPage() {
                 }}>
                   <i className={paymentMethod === 'COD' ? 'fas fa-hand-holding-usd' : 'fas fa-bolt'} style={{ fontSize: '18px', flexShrink: 0, color: paymentMethod === 'COD' ? '#16a34a' : '#2563eb' }} />
                   <div>
-                    <strong>{paymentMethod === 'COD' ? 'Cash on Delivery (COD)' : `Priority Air Dispatch (${paymentMethod})`}</strong>
+                    <strong>{paymentMethod === 'COD' ? 'Cash on Delivery (COD)' : `Advance transfer (${paymentMethod})`}</strong>
                     <div style={{ fontSize: '0.7rem', color: paymentMethod === 'COD' ? '#15803d' : '#3b82f6' }}>
                       {paymentMethod === 'COD'
                         ? 'Pay with cash only when your parcel reaches your doorstep.'
-                        : 'Advance paid orders receive top-priority same-day courier dispatch!'}
+                        : 'Share your payment receipt for verification after placing the order.'}
                     </div>
                   </div>
                 </div>
@@ -714,12 +771,12 @@ export default function CheckoutPage() {
                   ) : paymentMethod === 'COD' ? (
                     <>
                       <i className="fas fa-check-circle" />
-                      <span>Complete Order (Cash On Delivery)</span>
+                      <span>Place order · Pay on delivery</span>
                     </>
                   ) : (
                     <>
                       <i className="fas fa-bolt" />
-                      <span>Place Order via {paymentMethod} (Rs. 150 OFF)</span>
+                      <span>Place order · {paymentMethod}</span>
                     </>
                   )}
                 </button>
@@ -728,6 +785,7 @@ export default function CheckoutPage() {
                 <button
                   type="button"
                   onClick={handleOrderViaWhatsApp}
+                  disabled={loading}
                   style={{
                     border: 'none',
                     borderRadius: '10px',
@@ -748,25 +806,28 @@ export default function CheckoutPage() {
                   <i className="fab fa-whatsapp" style={{ fontSize: '18px' }} />
                   <span>
                     {paymentMethod === 'COD'
-                      ? 'Order via WhatsApp (1-Click)'
-                      : `Order & Share ${paymentMethod} Receipt on WhatsApp`}
+                      ? 'Review order on WhatsApp'
+                      : 'Ask about ordering on WhatsApp'}
                   </span>
                 </button>
 
-                {/* Trust assurance footer */}
+                <p className="small text-muted mt-2 mb-0">Opens a draft message with cart and estimated price details, not your personal details. Send it and confirm delivery details in WhatsApp. It does not create a website order.</p>
+
+                {/* Policy links, without inventing terms */}
                 <div style={{
-                  display: 'flex', justifyContent: 'space-around', marginTop: '16px',
+                  display: 'flex', flexWrap: 'wrap', gap: '12px', justifyContent: 'space-around', marginTop: '16px',
                   paddingTop: '12px', borderTop: '1px solid #f1f5f9', fontSize: '0.7rem', color: '#64748b',
                 }}>
-                  <span><i className="fas fa-undo-alt me-1 text-primary" /> 7-Day Returns</span>
-                  <span><i className="fas fa-shield-alt me-1 text-success" /> 100% Original</span>
-                  <span><i className="fas fa-truck me-1 text-warning" /> 24-48h Delivery</span>
+                  <Link href="/return-policy">Return policy</Link>
+                  <Link href="/shipping-policy">Shipping policy</Link>
+                  <Link href="/privacy-policy">Privacy policy</Link>
                 </div>
 
               </div>
             </div>
 
           </div>
+          </fieldset>
         </form>
 
       </div>

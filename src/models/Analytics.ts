@@ -1,6 +1,7 @@
 import mongoose, { Schema, Document } from 'mongoose';
 
 export interface IAnalyticsDocument extends Document {
+  schemaVersion?: number;
   type: 'pageview' | 'interaction';
   path: string;
   interactionType?: 
@@ -31,6 +32,7 @@ export interface IAnalyticsDocument extends Document {
 
 const AnalyticsSchema = new Schema<IAnalyticsDocument>(
   {
+    schemaVersion: { type: Number },
     type: { type: String, enum: ['pageview', 'interaction'], required: true },
     path: { type: String, required: true },
     interactionType: { 

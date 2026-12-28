@@ -7,19 +7,30 @@ export interface FunnelStep {
   label: string;
   description: string;
   count: number;
-  conversionFromPrevious: number;
-  conversionToEnd: number;
+  conversionFromPrevious: number | null;
+  conversionToEnd: number | null;
   rate?: string;
 }
 
 
+export interface OrderLifecycle {
+  placed:number; confirmed:number; paid:number; delivered:number; refunded:number; cancelled:number; paidRevenue:number; placedValue:number;
+}
+export interface AnalyticsAttribution extends OrderLifecycle {
+  source:string; campaign?:string; visits:number; add_to_carts:number; convertedSessions:number; purchases:number; revenue:number; roas:null;
+}
 export interface AnalyticsData {
+  range?:string;
+  cohortAvailable?:boolean;
   stats: {
     revenue: number;
     orders: number;
     averageOrderValue: number;
-    conversionRate: number;
-    uniqueSessionsCount: number;
+    conversionRate: number | null;
+    orderLifecycle?:OrderLifecycle;
+    convertedSessions?:number|null;
+    cartWithoutOrder?:number|null;
+    uniqueSessionsCount: number | null;
     products?: number;
     unreadContacts?: number;
     activePromos?: number;
@@ -27,25 +38,10 @@ export interface AnalyticsData {
     cartClicks?: number;
     whatsappClicks?: number;
     searchesCount?: number;
-    abandonedCartLeak?: number;
+    abandonedCartLeak?: number | null;
   };
-  marketing: Array<{
-    source: string;
-    visits: number;
-    add_to_carts: number;
-    purchases: number;
-    revenue: number;
-    roas: number;
-  }>;
-  campaigns?: Array<{
-    campaign: string;
-    source: string;
-    visits: number;
-    add_to_carts: number;
-    purchases: number;
-    revenue: number;
-    roas: number;
-  }>;
+  marketing: AnalyticsAttribution[];
+  campaigns?: AnalyticsAttribution[];
   topProducts?: Array<{
     _id: string;
     name: string;
@@ -78,7 +74,7 @@ export interface AnalyticsData {
   charts: {
     labels: string[];
     revenue: number[];
-    conversion: number[];
+    conversion: (number|null)[];
     pageviews?: number[];
   };
 }

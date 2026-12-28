@@ -18,6 +18,7 @@ import { HomeCleanCategoryStrip } from './HomeCleanCategoryStrip';
 import { Marquee } from '@/components/ui/Marquee';
 import { SpotlightCard } from '@/components/ui/SpotlightCard';
 import { Megaphone } from 'lucide-react';
+import { storefrontAnnouncement } from '@/lib/storefrontTrustCopy';
 
 export interface HomeModernLayoutProps {
   theme: SiteTheme;
@@ -72,7 +73,7 @@ export const HomeModernLayout: React.FC<HomeModernLayoutProps> = ({
           <Marquee speed={32} gap="3.5rem" fadeEdges={false} pauseOnHover>
             <span className="announcement-inner d-inline-flex items-center gap-2">
               <Megaphone className="w-4 h-4 text-amber-400 shrink-0" />
-              <span className="leading-normal py-0.5">{theme.announcementBarText.replace(/Free Shipping on orders above PKR 5,000/gi, "Free Delivery in Rawalpindi & Islamabad")}</span>
+              <span className="leading-normal py-0.5">{storefrontAnnouncement(theme.announcementBarText)}</span>
             </span>
           </Marquee>
         </div>
@@ -285,8 +286,9 @@ export const HomeModernLayout: React.FC<HomeModernLayoutProps> = ({
             {[
               {
                 icon: 'sync',
-                title: '30-Day Easy Returns',
-                desc: 'If you aren\'t completely satisfied, return your items within 30 days for a full refund—no questions asked.',
+                title: 'Return & Replacement Support',
+                desc: 'Check eligibility, the return window and how to request assistance.',
+                href: '/return-policy',
               },
               {
                 icon: 'shipping',
@@ -295,13 +297,13 @@ export const HomeModernLayout: React.FC<HomeModernLayoutProps> = ({
               },
               {
                 icon: 'shield',
-                title: '100% Secure Checkout & COD',
-                desc: 'Shop confidently with Cash on Delivery (COD) or secure card payments. Inspect your package before you pay.',
+                title: 'Flexible Payment Options',
+                desc: 'View available Cash on Delivery and mobile wallet options during checkout.',
               },
               {
                 icon: 'star',
-                title: '100% Genuine & Verified Products',
-                desc: 'We inspect and verify every item in our inventory to ensure you receive 100% authentic, high-quality electronics.',
+                title: 'Product & Fitment Support',
+                desc: 'See product details and contact our team if you need help choosing the right accessory.',
               },
             ].map((box, i) => (
               <div key={i} className="col-md-6 col-lg-3 animate-on-scroll">
@@ -331,6 +333,7 @@ export const HomeModernLayout: React.FC<HomeModernLayoutProps> = ({
                     </div>
                     <h3 className="fw-bold mb-2" style={{fontSize:"1.05rem"}}>{box.title}</h3>
                     <p className="text-muted mb-0" style={{ fontSize: '0.8rem', lineHeight: 1.5 }}>{box.desc}</p>
+                    {box.href && <Link href={box.href} className="d-inline-block mt-2 fw-semibold" style={{ fontSize: '0.8rem' }}>Read return policy</Link>}
                   </div>
                 </SpotlightCard>
               </div>

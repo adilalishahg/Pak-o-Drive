@@ -137,8 +137,8 @@ export function getWelcomeEmailHtml({
                   <!-- Feature 2: Return Policy -->
                   <td width="48%" class="feature-col" valign="top" style="background-color: #f8fafc; border-radius: 12px; padding: 15px 20px; border: 1px solid #f1f5f9;">
                     <div style="font-size: 20px; margin-bottom: 8px;">🔄</div>
-                    <h4 style="color: #0f172a; font-size: 14px; font-weight: 700; margin-top: 0; margin-bottom: 6px;">30-Day Easy Returns</h4>
-                    <p style="color: #64748b; font-size: 12px; line-height: 1.5; margin: 0;">Not happy with the quality? Simply return/replace it hassle-free.</p>
+                    <h4 style="color: #0f172a; font-size: 14px; font-weight: 700; margin-top: 0; margin-bottom: 6px;">Return &amp; Replacement Support</h4>
+                    <p style="color: #64748b; font-size: 12px; line-height: 1.5; margin: 0;">Review current eligibility and request instructions in our <a href="${storeUrl}/return-policy">return policy</a>.</p>
                   </td>
                 </tr>
                 <tr><td height="16" colspan="3" style="font-size: 1px; line-height: 1px;">&nbsp;</td></tr>

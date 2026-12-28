@@ -26,19 +26,11 @@ export function ConversionFunnelTab({ data }: ConversionFunnelTabProps) {
     name: label,
     Revenue: chartRevenue[idx] || 0,
     Pageviews: chartPageviews[idx] || 0,
-    Conversion: chartConversion[idx] || 0,
+    Conversion: chartConversion[idx] ?? null,
   }));
 
-  const funnel = data?.funnel || [
-    { step: 1, label: 'Storefront Visitors', description: 'Total unique sessions', count: 1240, conversionFromPrevious: 100, conversionToEnd: 100 },
-    { step: 2, label: 'Product Views', description: 'Viewed item details', count: 850, conversionFromPrevious: 68.5, conversionToEnd: 68.5 },
-    { step: 3, label: 'Added to Cart', description: 'Cart badge click', count: 320, conversionFromPrevious: 37.6, conversionToEnd: 25.8 },
-    { step: 4, label: 'Initiated Checkout', description: 'Address entered', count: 180, conversionFromPrevious: 56.2, conversionToEnd: 14.5 },
-    { step: 5, label: 'Purchased / COD', description: 'Completed orders', count: 94, conversionFromPrevious: 52.2, conversionToEnd: 7.5 },
-  ];
-
-  const leakAmount = data?.stats?.abandonedCartLeak || 45000;
-
+  const funnel = data?.funnel || [];
+  const cartWithoutOrder=data?.stats?.cartWithoutOrder;
   return (
     <div className="d-flex flex-column gap-4">
       {/* Funnel Progress Steps */}
@@ -49,14 +41,16 @@ export function ConversionFunnelTab({ data }: ConversionFunnelTabProps) {
               <i className="fas fa-filter text-primary" /> E-Commerce Conversion Funnel
             </h6>
             <span className="text-muted small">
-              Analyze drop-offs between product discovery, cart additions, and order confirmations.
+              Nested sessions in this period. Steps must occur in the same recorded session (not necessarily in sequence).
             </span>
           </div>
           <div className="badge bg-danger bg-opacity-10 text-danger border border-danger border-opacity-25 p-2">
-            ⚠️ Est. PKR {leakAmount.toLocaleString()} in Abandoned Cart Leaks
+            {cartWithoutOrder==null? "Cart progress unavailable":cartWithoutOrder.toLocaleString()+" cart sessions without a recorded order"}
           </div>
         </div>
 
+        <p className="small text-muted">No reliable abandoned-cart money estimate: carts can change and orders can arrive later, through WhatsApp, or from an untracked session.</p>
+        {funnel.length===0 && <p className="small text-muted">No complete tracked cohort available.</p>}
         <div className="d-flex flex-column gap-3">
           {funnel.map((step) => (
             <div key={step.step} className="p-3 rounded-3 border bg-light">
@@ -75,7 +69,7 @@ export function ConversionFunnelTab({ data }: ConversionFunnelTabProps) {
                 <div className="text-end">
                   <span className="fw-bold text-dark font-monospace">{step.count.toLocaleString()}</span>
                   <span className="text-muted small ms-2" style={{ fontSize: '0.75rem' }}>
-                    ({step.conversionToEnd.toFixed(1)}% of total)
+                    ({step.conversionToEnd===null?"Unavailable":step.conversionToEnd.toFixed(1)+"% of total"})
                   </span>
                 </div>
               </div>
@@ -84,7 +78,7 @@ export function ConversionFunnelTab({ data }: ConversionFunnelTabProps) {
                 <div
                   className="progress-bar bg-primary rounded-pill"
                   role="progressbar"
-                  style={{ width: `${Math.max(step.conversionToEnd, 4)}%` }}
+                  style={{ width: `${step.conversionToEnd ?? 0}%` }}
                 />
               </div>
             </div>
@@ -95,10 +89,10 @@ export function ConversionFunnelTab({ data }: ConversionFunnelTabProps) {
       {/* Conversion Rate Over Time Chart */}
       <div className="card border-0 shadow-sm rounded-4 p-4 bg-white">
         <h6 className="fw-bold text-dark mb-3 d-flex align-items-center gap-2">
-          <i className="fas fa-percentage text-success" /> Conversion Rate Daily Trend
+          <i className="fas fa-percentage text-success" /> Tracked session-to-order trend
         </h6>
         <div style={{ height: '260px', width: '100%' }}>
-          <ConversionRateChart data={timeSeriesData} />
+          {timeSeriesData.some(row=>row.Conversion!=null)?<ConversionRateChart data={timeSeriesData}/>:<p className="text-muted small">No recorded session cohort for this trend.</p>}
         </div>
       </div>
     </div>

@@ -32,48 +32,7 @@ export function useOrderConfirmation() {
           setOrder(data.data);
           confetti({ particleCount: 120, spread: 70, origin: { y: 0.5 } });
 
-          // Browser-side Purchase pixel events with deduplicated event_id
-          if (typeof window !== 'undefined' && !sessionStorage.getItem(`pakodrive:purchase-tracked:${id}`)) {
-            sessionStorage.setItem(`pakodrive:purchase-tracked:${id}`, '1');
-            const eventId = `order_${data.data._id}`;
-            const value = data.data.totalAmount || 0;
-
-            // Meta Pixel — Purchase
-            if (typeof (window as any).fbq === 'function') {
-              try {
-                (window as any).fbq(
-                  'track',
-                  'Purchase',
-                  {
-                    value,
-                    currency: 'PKR',
-                    content_type: 'product',
-                    order_id: data.data._id,
-                  },
-                  { eventID: eventId }
-                );
-              } catch (pixelErr) {
-                console.error('[Meta Pixel] Purchase fire failed:', pixelErr);
-              }
-            }
-
-            // TikTok Pixel — CompletePayment
-            if (
-              typeof (window as any).ttq !== 'undefined' &&
-              typeof (window as any).ttq.track === 'function'
-            ) {
-              try {
-                (window as any).ttq.track('CompletePayment', {
-                  value,
-                  currency: 'PKR',
-                  order_id: data.data._id,
-                  event_id: eventId,
-                });
-              } catch (ttErr) {
-                console.error('[TikTok Pixel] CompletePayment fire failed:', ttErr);
-              }
-            }
-          }
+          // The receipt confirms placement, not payment; do not send ad pixel purchases.
         } else if (isMounted) {
           setError(data.error || 'Failed to load order.');
         }

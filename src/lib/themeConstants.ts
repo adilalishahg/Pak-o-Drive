@@ -2,6 +2,7 @@
  * Theme & UI Customization Constants for Pak-o-Drive Platform
  */
 
+import { DEFAULT_STORE_ANNOUNCEMENT } from '@/lib/storefrontTrustCopy';
 import { SiteTheme, SvgLogoSettings, IHeroSlideItem } from '../types/theme';
 
 export const FONT_OPTIONS = [
@@ -106,7 +107,7 @@ export const DEFAULT_THEME: SiteTheme = {
   heroGradientEnd: '#ffffff',
   iconLibrary: 'fontawesome',
   siteTagline: "Pakistan's Trusted Electronics Store",
-  announcementBarText: '🎉 Free Shipping on orders above PKR 5,000 | 📦 30-Day Easy Returns | Shop Now →',
+  announcementBarText: DEFAULT_STORE_ANNOUNCEMENT,
   announcementBarEnabled: true,
   layoutTheme: 'classic',
   svgLogo: DEFAULT_SVG_LOGO,

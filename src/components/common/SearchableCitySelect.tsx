@@ -17,6 +17,8 @@ export function SearchableCitySelect({
   className = '',
   inputStyle = {},
   popularCities = DEFAULT_POPULAR_CITIES,
+  label = 'Select city',
+  error,
 }: SearchableCitySelectProps) {
   const generatedId = useId();
   const inputId = id || generatedId;
@@ -125,6 +127,10 @@ export function SearchableCitySelect({
       <div
         id={inputId}
         role="combobox"
+        aria-label={label}
+        aria-invalid={Boolean(error) || undefined}
+        aria-describedby={error && id === "checkout-city" ? "checkout-error" : undefined}
+        aria-required={required}
         aria-expanded={isOpen}
         aria-haspopup="listbox"
         tabIndex={disabled ? -1 : 0}
@@ -247,13 +253,15 @@ export function SearchableCitySelect({
                   setHighlightedIndex(0);
                 }}
                 onKeyDown={handleKeyDown}
+                aria-label="Search cities"
+                autoComplete="off"
                 placeholder="Type city name (e.g. Lahore, Karachi, Rawalpindi)..."
                 style={{
                   width: '100%',
                   padding: '9px 34px 9px 34px',
                   borderRadius: '8px',
                   border: '1.5px solid #cbd5e1',
-                  fontSize: '0.86rem',
+                  fontSize: '16px',
                   color: '#0f172a',
                   outline: 'none',
                   background: '#fff',

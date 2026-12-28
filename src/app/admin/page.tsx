@@ -20,8 +20,6 @@ export default function AdminDashboardPage() {
     recentContacts,
     searches,
     popularProducts,
-    salesChange,
-    viewsChange,
     loading,
     error,
     getSvgPoints,
@@ -140,31 +138,24 @@ export default function AdminDashboardPage() {
         {/* Total Revenue */}
         <div className="col-12 col-sm-6 col-xl">
           <MetricCard
-            title="Total Revenue"
+            title="Paid order value"
             metricType="revenue"
+            globalRange="7days"
             initialValue={stats.revenue}
             formatValue={(val) => `PKR ${val.toLocaleString()}`}
             iconClass="fa-wallet"
             iconBg="rgba(37,99,235,0.1)"
             iconColor="#2563eb"
-            footerContent={
-              <div className="d-flex align-items-center gap-1" style={{ fontSize: '0.68rem' }}>
-                {salesChange >= 0 ? (
-                  <span className="text-success fw-bold"><i className="fas fa-caret-up" /> {salesChange.toFixed(1)}%</span>
-                ) : (
-                  <span className="text-danger fw-bold"><i className="fas fa-caret-down" /> {Math.abs(salesChange).toFixed(1)}%</span>
-                )}
-                <span className="text-muted">vs yesterday</span>
-              </div>
-            }
+            footerContent={<span className="small text-muted">Currently marked paid; refunds excluded.</span>}
           />
         </div>
 
         {/* Total Orders */}
         <div className="col-12 col-sm-6 col-xl">
           <MetricCard
-            title="Total Orders"
+            title="Orders placed"
             metricType="orders"
+            globalRange="7days"
             initialValue={stats.orders}
             formatValue={(val) => val.toString()}
             iconClass="fa-shopping-bag"
@@ -209,37 +200,30 @@ export default function AdminDashboardPage() {
           <MetricCard
             title="Page Views"
             metricType="pageviews"
+            globalRange="7days"
             initialValue={stats.pageviews}
             formatValue={(val) => val.toString()}
             iconClass="fa-eye"
             iconBg="rgba(6,182,212,0.1)"
             iconColor="#06b6d4"
-            footerContent={
-              <div className="d-flex align-items-center gap-1" style={{ fontSize: '0.68rem' }}>
-                {viewsChange >= 0 ? (
-                  <span className="text-success fw-bold"><i className="fas fa-caret-up" /> {viewsChange.toFixed(1)}%</span>
-                ) : (
-                  <span className="text-danger fw-bold"><i className="fas fa-caret-down" /> {Math.abs(viewsChange).toFixed(1)}%</span>
-                )}
-                <span className="text-muted">vs yesterday</span>
-              </div>
-            }
+            footerContent={<span className="small text-muted">First-party tracking from the current release.</span>}
           />
         </div>
 
         {/* Abandoned Cart Revenue Leak */}
         <div className="col-12 col-sm-6 col-xl">
           <MetricCard
-            title="Cart Revenue Leak"
-            metricType="abandoned_cart"
-            initialValue={stats.abandonedCartLeak || 0}
-            formatValue={(val) => `PKR ${val.toLocaleString()}`}
+            title="Cart sessions without recorded order"
+            metricType="cart_without_order"
+            globalRange="7days"
+            initialValue={stats.cartWithoutOrder ?? null}
+            formatValue={(val) => val.toLocaleString()}
             iconClass="fa-shopping-cart"
             iconBg="rgba(239, 68, 68, 0.1)"
             iconColor="#ef4444"
             footerContent={
               <div className="d-flex align-items-center gap-1" style={{ fontSize: '0.68rem' }}>
-                <span className="text-danger fw-bold"><i className="fas fa-exclamation-triangle" /> Potential leak</span>
+                <span className="text-danger fw-bold"><i className="fas fa-exclamation-triangle" /> Not a revenue loss estimate</span>
               </div>
             }
           />
@@ -283,7 +267,7 @@ export default function AdminDashboardPage() {
         <div className="col-12 col-lg-6">
           <div className="card border-0 shadow-sm rounded-4 p-3 p-md-4 bg-white h-100">
             <h5 className="fw-bold mb-3" style={{ fontSize: '0.9rem', color: '#f97316' }}>
-              Sales Revenue Trend (Last 7 Days)
+              Paid order value by placement date (Last 7 Days)
             </h5>
             <div style={{ position: 'relative', height: '150px', width: '100%' }}>
               <svg viewBox="0 0 500 150" preserveAspectRatio="none" style={{ width: '100%', height: '100%' }}>

@@ -1,12 +1,13 @@
 'use client';
 
 import React from 'react';
+import Link from 'next/link';
 
 const WHY_CARDS = [
   {
     icon: 'fa-shield-halved',
-    title: 'Verified Genuine Stock',
-    desc: 'Every item tested & certified before dispatch. No replicas or counterfeit parts.',
+    title: 'Product & Fitment Help',
+    desc: 'Check product details and ask us for help choosing compatible accessories.',
   },
   {
     icon: 'fa-truck-fast',
@@ -20,8 +21,9 @@ const WHY_CARDS = [
   },
   {
     icon: 'fa-rotate-left',
-    title: '7-Day Easy Returns',
-    desc: 'Hassle-free replacement guarantee if product arrives damaged or defective.',
+    title: 'Return & Replacement Support',
+    desc: 'See eligibility and instructions in our return policy.',
+    href: '/return-policy',
   },
 ];
 
@@ -59,7 +61,7 @@ export const HomeWhyChooseUs: React.FC = () => {
               letterSpacing: '-0.02em',
             }}
           >
-            Why Thousands of Pakistanis Trust Us
+            Why Shop With PAKODRIVE
           </h2>
           <p className="text-muted mx-auto mb-0" style={{ maxWidth: '600px', fontSize: '0.95rem' }}>
             Delivering top-tier electronics and automotive accessories with unmatched service and reliability nationwide.
@@ -103,6 +105,7 @@ export const HomeWhyChooseUs: React.FC = () => {
                 <p className="text-muted mb-0 small" style={{ lineHeight: '1.5' }}>
                   {item.desc}
                 </p>
+                {item.href && <Link href={item.href} className="small fw-semibold d-inline-block mt-2">Read return policy</Link>}
               </div>
             </div>
           ))}

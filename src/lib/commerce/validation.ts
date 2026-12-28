@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import {cleanSource, cleanMedium, cleanCampaign, cleanSessionId} from '@/lib/analytics/attribution';
 import { isSafeImageUrl, isValidPakistaniMobile } from '@/lib/security';
 
 export const CheckoutItemSchema = z.object({
@@ -26,9 +27,10 @@ export const CheckoutRequestSchema = z.object({
   items: z.array(CheckoutItemSchema).min(1, 'Your cart is empty.').max(100),
   paymentMethod: z.enum(['COD', 'JazzCash', 'Easypaisa', 'Bank Transfer']).optional().default('COD'),
   idempotencyKey: z.string().trim().min(8).max(128).optional(),
-  utmSource: z.string().trim().max(120).optional(),
-  utmMedium: z.string().trim().max(120).optional(),
-  utmCampaign: z.string().trim().max(120).optional(),
+  utmSource: z.unknown().optional().transform(v => typeof v==='string' && v ? cleanSource(v) : undefined),
+  utmMedium: z.unknown().optional().transform(cleanMedium),
+  utmCampaign: z.unknown().optional().transform(cleanCampaign),
+  analyticsSessionId: z.unknown().optional().transform(cleanSessionId),
 });
 
 export type ValidatedCheckoutInput = z.infer<typeof CheckoutRequestSchema>;

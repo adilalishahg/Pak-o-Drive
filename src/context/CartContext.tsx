@@ -3,6 +3,7 @@
 import React, { createContext, useContext, useState, useEffect } from 'react';
 import { IProduct, ICartItem, IProductVariant } from '../types';
 import { logInteraction } from '../components/common/AnalyticsTracker';
+import { readSavedDeliveryProfile } from '@/lib/commerce/savedDeliveryProfile';
 
 interface CartContextType {
   cart: ICartItem[];
@@ -21,23 +22,26 @@ export const CartProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [cart, setCart] = useState<ICartItem[]>([]);
   const [isHydrated, setIsHydrated] = useState(false);
 
-  // Load cart from localStorage on mount
+  // Storage may be unavailable on privacy-restricted browsers; keep in-memory cart usable.
+  // Clean up expired or legacy auto-saved delivery details on storefront visits as well.
   useEffect(() => {
-    const storedCart = localStorage.getItem('pakodrive_cart');
-    if (storedCart) {
-      try {
-        setCart(JSON.parse(storedCart));
-      } catch (error) {
-        console.error('Error parsing cart from localStorage', error);
+    const cleanSavedDetails = () => { try { readSavedDeliveryProfile(window.localStorage); } catch {} };
+    cleanSavedDetails();
+    window.addEventListener('focus', cleanSavedDetails);
+    try {
+      const storedCart = localStorage.getItem('pakodrive_cart');
+      if (storedCart) {
+        const parsed = JSON.parse(storedCart);
+        if (Array.isArray(parsed)) setCart(parsed);
       }
-    }
+    } catch { /* Storage blocked/malformed; the cart still works in memory. */ }
     setIsHydrated(true);
+    return () => window.removeEventListener('focus', cleanSavedDetails);
   }, []);
 
-  // Save cart to localStorage whenever it changes (only after hydration)
   useEffect(() => {
     if (isHydrated) {
-      localStorage.setItem('pakodrive_cart', JSON.stringify(cart));
+      try { localStorage.setItem('pakodrive_cart', JSON.stringify(cart)); } catch {}
     }
   }, [cart, isHydrated]);
 

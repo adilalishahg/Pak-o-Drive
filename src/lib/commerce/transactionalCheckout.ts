@@ -67,7 +67,7 @@ function replay(order: IOrderDocument, fingerprint: string): TransactionalChecko
  * fall back to nontransactional writes on an unsupported database.
  */
 export async function placeTransactionalOrder(input: ValidatedCheckoutInput): Promise<TransactionalCheckoutResult> {
-  const {customerDetails,items,paymentMethod:rawPaymentMethod,utmSource,utmMedium,utmCampaign,idempotencyKey} = input;
+  const {customerDetails,items,paymentMethod:rawPaymentMethod,utmSource,utmMedium,utmCampaign,idempotencyKey,analyticsSessionId} = input;
   const requestFingerprint = liveCheckoutFingerprint(input);
 
   // Wait for the existing unique sparse idempotency index before transactions.
@@ -199,6 +199,7 @@ export async function placeTransactionalOrder(input: ValidatedCheckoutInput): Pr
         utmSource: utmSource || undefined,
         utmMedium: utmMedium || undefined,
         utmCampaign: utmCampaign || undefined,
+        analyticsSessionId,
       });
 
 
