@@ -1,9 +1,9 @@
 import dbConnect from '@/lib/mongodb';
 import Product from '@/models/Product';
 import Job from '@/models/ProductSocialJob';
-import { isPublished, purchasable, platforms, absoluteMedia, type Platform, type SocialProduct } from './content';
+import { isPublished, purchasable, platforms, absoluteMedia, productCaption, socialPrice, correspondingTikTokJobQuery, type Platform, type SocialProduct } from './content';
 import { configured } from './config';
-import { publishProduct, refreshBufferStatus, UnknownSubmission, ChannelUnavailable, safeProviderError, verifyTarget } from './providers';
+import { publishProduct, refreshBufferStatus, UnknownSubmission, ChannelUnavailable, ProductChangedBeforePublish, safeProviderError, verifyTarget } from './providers';
 import { productRotationSlot, selectRotationProduct, rotationJobId } from './rotation';
 
 export { enqueue } from './queue';
@@ -101,12 +101,29 @@ async function dispatchNextPlatform(platform:Platform):Promise<DispatchOutcome> 
       await finish({status:'skipped',error:'Promotion window elapsed; no late automatic repost.'});
       return {platform,status:'skipped',id};
     }
-    const result=await publishProduct(p,platform,job.kind==='rotation'?'rotation':'launch');
+    const kind=job.kind==='rotation'?'rotation':'launch';
+    const assertCurrent=async()=>{
+      const latest=await Product.findById(job.productId).lean() as unknown as SocialProduct|null;
+      if(!latest||!isPublished(latest)||!purchasable(latest)||latest.image!==p.image||latest.name!==p.name||socialPrice(latest)?.label!==socialPrice(p)?.label||
+        productCaption(latest,platform,kind)!==productCaption(p,platform,kind)||
+        (job.kind==='rotation' && job.rotationExpiresAt && new Date(job.rotationExpiresAt)<=new Date())) {
+        throw new ProductChangedBeforePublish();
+      }
+    };
+    // Recheck after rendering/uploading and just before the actual provider publication.
+    const findMatchingTikTok=async()=>{
+      if(platform!=='facebook') return undefined;
+      const query=correspondingTikTokJobQuery({productId:String(job.productId),kind:job.kind,rotationSlot:job.rotationSlot});
+      if(!query) return undefined;
+      const match=await Job.findOne(query).select('postUrl').lean();
+      return match?.postUrl||undefined;
+    };
+    const result=await publishProduct(p,platform,kind,undefined,assertCurrent,findMatchingTikTok);
     await finish({...result,error:''});
     return {platform,status:result.status,id};
   } catch(e) {
     const error=safeProviderError(e);
-    const status=e instanceof UnknownSubmission?'needs_review':e instanceof ChannelUnavailable?'pending':'failed';
+    const status=e instanceof UnknownSubmission?'needs_review':e instanceof ChannelUnavailable||e instanceof ProductChangedBeforePublish?'pending':'failed';
     await finish({status,error});
     return {platform,status:status==='pending'?'blocked':status,id,error};
   }

@@ -16,19 +16,57 @@ export function absoluteMedia(value: string): string {
   } catch { return ''; }
 }
 export function isPublished(p: SocialProduct) { return (p.status || 'published') === 'published' && !p.seoNoIndex; }
-export function purchasable(p: SocialProduct) {
-  return p.variants?.length ? p.variants.some(v => v.stock > 0 && v.price > 0) : p.stock > 0 && p.price > 0;
+const validPrice = (price:number) => Number.isFinite(price) && price > 0 && Number.isSafeInteger(Math.round(price * 100)) && Math.round(price * 100) > 0;
+const availableOption = (option:{price:number;stock:number}) => Number.isFinite(option.stock) && option.stock > 0 && validPrice(option.price);
+
+/** Derive caption and artwork from the same current, in-stock catalog prices. Never infer a sale. */
+export function socialPrice(p: Pick<SocialProduct,'price'|'stock'|'variants'>) {
+  const options = p.variants?.length ? p.variants.filter(availableOption) : [];
+  const prices = p.variants?.length ? options.map(v=>v.price) : availableOption(p) ? [p.price] : [];
+  if (!prices.length) return null;
+  const minor = prices.map(price=>Math.round(price * 100));
+  const min = Math.min(...minor), max = Math.max(...minor);
+  const amount = (value:number) => (value/100).toLocaleString('en-PK',{maximumFractionDigits:2});
+  return {
+    label: min === max ? `PKR ${amount(min)}` : `PKR ${amount(min)}–${amount(max)}`,
+    variantNames: options.map(v=>v.name),
+    isVariant: Boolean(p.variants?.length),
+  };
 }
-export function productCaption(p: SocialProduct, platform: Platform, kind:'launch'|'rotation'='launch') {
-  const available = p.variants?.filter(v=>v.stock > 0 && v.price > 0) || [];
-  const prices = available.length ? available.map(v=>v.price) : [p.price];
-  const min = Math.min(...prices), max = Math.max(...prices);
-  const price = min === max ? `Rs. ${min.toLocaleString('en-PK')}` : `Rs. ${min.toLocaleString('en-PK')}–${max.toLocaleString('en-PK')}`;
-  const variants = available.length ? '\nAvailable: ' + available.map(v=>v.name).join(', ') : '';
+export function purchasable(p: SocialProduct) { return socialPrice(p) !== null; }
+
+/** Match only a fully published TikTok job for this specific launch or rotation slot. */
+export function correspondingTikTokJobQuery(job:{productId:string;kind?:string;rotationSlot?:string}) {
+  const base={productId:job.productId,platform:'tiktok',status:'published',postUrl:{$type:'string',$ne:''}};
+  if(job.kind==='rotation') return job.rotationSlot ? {...base,kind:'rotation',rotationSlot:job.rotationSlot} : null;
+  return {...base,kind:{$in:['launch',null]}};
+}
+/** Upload IDs, short links, profiles, other accounts and guessed URLs are never published as a video link. */
+export function verifiedTikTokVideoLink(value:unknown, expectedHandle:string):string|undefined {
+  if(typeof value!=='string') return;
+  try {
+    const url=new URL(value);
+    const match=url.pathname.match(/^\/@([a-z0-9_.]{2,32})\/video\/([0-9]{8,30})\/?$/i);
+    if(url.protocol!=='https:'||!['tiktok.com','www.tiktok.com'].includes(url.hostname)||url.username||url.password||url.port||!match) return;
+    if(match[1].toLowerCase()!==expectedHandle.trim().replace(/^@/,'').toLowerCase()) return;
+    return `https://www.tiktok.com/@${match[1]}/video/${match[2]}`;
+  }catch{}
+}
+export function productCaption(
+  p: SocialProduct, platform: Platform, kind:'launch'|'rotation'='launch',
+  matchingTikTok?:{url:string;account:string},
+) {
+  const price = socialPrice(p);
+  if (!price) throw new Error('No available catalog price');
   // Use only verified catalog fields; no invented claims, reviews or performance.
   const tags = [p.brand, p.category, p.subcategory].filter(Boolean).map(s=>'#'+s!.replace(/[^a-zA-Z0-9]/g,'')).filter(s=>s.length>1);
-  const cta = platform === 'facebook' ? productUrl(p) + '?utm_source=facebook&utm_medium=social&utm_campaign=product_'+kind : 'Shop at www.pakodrive.pk — search the product name';
-  return `${p.name}\n${price}${variants}\nRawalpindi & Islamabad: order online. Cash on delivery across Pakistan, subject to store policies.\n${cta}\n#Pakodrive #Rawalpindi #Islamabad #Pakistan ${[...new Set(tags)].join(' ')}`.slice(0,2000);
+  const link = platform === 'facebook' ? productUrl(p) + '?utm_source=facebook&utm_medium=social&utm_campaign=product_'+kind : 'Shop at www.pakodrive.pk — search the product name';
+  const tiktok = platform==='facebook'&&matchingTikTok ? verifiedTikTokVideoLink(matchingTikTok.url,matchingTikTok.account) : undefined;
+  const cta=link+(tiktok?'\nTikTok video: '+tiktok:'');
+  // Put both confirmed links before optional variant names/tags so long options cannot truncate them.
+  const required=`${p.name.slice(0,300)}\n${price.label}\nRawalpindi & Islamabad: order online. Cash on delivery across Pakistan, subject to store policies.\n${cta}`;
+  const variants = price.variantNames.length ? '\nAvailable: ' + price.variantNames.join(', ') : '';
+  return (required+variants+`\n#Pakodrive #Rawalpindi #Islamabad #Pakistan ${[...new Set(tags)].join(' ')}`).slice(0,2000);
 }
 export function catalogRows(p: SocialProduct) {
   if (!isPublished(p) || !absoluteMedia(p.image)) return [];

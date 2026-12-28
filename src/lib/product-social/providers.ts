@@ -1,10 +1,11 @@
-import { absoluteMedia, productCaption, type Platform, type SocialProduct } from './content';
+import { isPublished, productCaption, purchasable, type Platform, type SocialProduct } from './content';
 import { buffer, facebook, instagram, graphVersion, expectedAccount } from './config';
-import { productVideo } from './media';
+import { productPhoto, productVideo } from './media';
 
 type Published = {status:'submitted'|'published',provider:string,externalId:string,postUrl?:string,providerState?:string};
 export class UnknownSubmission extends Error {}
 export class ChannelUnavailable extends Error {}
+export class ProductChangedBeforePublish extends Error {}
 
 // Fixed diagnostic categories only: do not expose provider bodies, credentials, URLs or raw tokens.
 export function classifyBufferMutationError(type:unknown,message:unknown):Error {
@@ -21,8 +22,9 @@ export function classifyBufferMutationError(type:unknown,message:unknown):Error 
   return new Error('Buffer refused post'+(t?' ('+t+')':'')+'; inspect channel and provider validation.');
 }
 export function safeProviderError(e:unknown):string {
+  if(e instanceof ProductChangedBeforePublish) return 'Product details changed during preparation; regenerate from the current catalog.';
   if(e instanceof UnknownSubmission || e instanceof ChannelUnavailable) return e.message.slice(0,240);
-  if(e instanceof Error && /^(Cloudinary (?:media credentials missing|slideshow upload failed|slideshow format was unexpected|MP4 conversion not ready)|Primary photo (?:is unavailable|exceeds media limit)|Upload the primary photo to the store Cloudinary before generating a reel|Configured account does not match the approved |Invalid configured account ID|Buffer (?:token missing|connection failed|rejected request \(HTTP [0-9]+\)|has multiple matching approved channels|asset upload rejected \(HTTP [0-9]+\)|asset not ready|asset processing incomplete|post limit reached|rejected media|rejected automatic scheduling|rejected caption|refused post)|Configured Buffer channel was not found|Meta (?:connection failed|rejected request \(HTTP [0-9]+)|Instagram (?:did not return a media container|media processing failed|media container still processing))/.test(e.message)) return e.message.slice(0,240);
+  if(e instanceof Error && /^(Cloudinary (?:media credentials missing|slideshow upload failed|priced creative upload failed|slideshow format was unexpected|MP4 conversion not ready)|Primary photo (?:is unavailable|exceeds media limit)|Upload the primary photo to the store Cloudinary before generating a priced creative|Product price artwork font unavailable|No available catalog price|Configured account does not match the approved |Invalid configured account ID|Buffer (?:token missing|connection failed|rejected request \(HTTP [0-9]+\)|has multiple matching approved channels|asset upload rejected \(HTTP [0-9]+\)|asset not ready|asset processing incomplete|post limit reached|rejected media|rejected automatic scheduling|rejected caption|refused post)|Configured Buffer channel was not found|Meta (?:connection failed|rejected request \(HTTP [0-9]+)|Instagram (?:did not return a media container|media processing failed|media container still processing))/.test(e.message)) return e.message.slice(0,240);
   return 'Dispatch failed; review channel configuration and provider logs.';
 }
 function safeProviderState(value:unknown):string|undefined {
@@ -122,11 +124,29 @@ export async function verifyTarget(platform:Platform) {
   }
   const t=await bufferTarget(platform); return {provider:'buffer',account:t.account,channel:t.channelId};
 }
-export async function publishProduct(p:SocialProduct,platform:Platform,kind:'launch'|'rotation'='launch'):Promise<Published> {
+export async function publishProduct(
+  p:SocialProduct,platform:Platform,kind:'launch'|'rotation'='launch',
+  media={photo:productPhoto,video:productVideo},
+  assertCurrent:()=>Promise<void>=async()=>{},
+  findMatchingTikTok:()=>Promise<string|undefined>=async()=>undefined,
+):Promise<Published> {
+  // No unpriced or unavailable post, even when called outside the worker.
+  if(!isPublished(p)||!purchasable(p)) throw new Error('No available catalog price');
   const f=facebook(), i=instagram(), caption=productCaption(p,platform,kind);
+  const captionForPublication=async()=>{
+    if(platform!=='facebook') return caption;
+    // An already verified public permalink is an enhancement, never a dependency for FB.
+    try {
+      const url=await findMatchingTikTok();
+      return url?productCaption(p,platform,kind,{url,account:expectedAccount('tiktok')}):caption;
+    }catch{return caption;}
+  };
   if(platform==='facebook'&&f.id&&f.token) {
     await verifyTarget(platform);
-    const result=await graph(checkId(f.id)+'/photos',f.token,{url:absoluteMedia(p.image),caption,published:'true'},true);
+    const pricedPhoto=await media.photo(p,kind);
+    const finalCaption=await captionForPublication();
+    await assertCurrent();
+    const result=await graph(checkId(f.id)+'/photos',f.token,{url:pricedPhoto,caption:finalCaption,published:'true'},true);
     if(!result.post_id&&!result.id) throw new UnknownSubmission('Facebook did not provide a publication ID');
     const id=String(result.post_id||result.id);
     return {status:'published',provider:'facebook',externalId:id,postUrl:'https://www.facebook.com/'+id};
@@ -135,7 +155,7 @@ export async function publishProduct(p:SocialProduct,platform:Platform,kind:'lau
   const directInstagram=platform==='instagram'&&i.id&&i.token;
   const t=directInstagram?undefined:await bufferTarget(platform);
   if(directInstagram) await verifyTarget(platform);
-  const video=platform!=='facebook'?await productVideo(p,kind):'';
+  const video=platform!=='facebook'?await media.video(p,kind):'';
   if(platform==='instagram'&&i.id&&i.token) {
     const container=await graph(checkId(i.id)+'/media',i.token,{media_type:'REELS',video_url:video,caption,share_to_feed:'true'});
     if(!container.id) throw new Error('Instagram did not return a media container');
@@ -147,6 +167,7 @@ export async function publishProduct(p:SocialProduct,platform:Platform,kind:'lau
       await new Promise(resolve=>setTimeout(resolve,5000));
     }
     if(!finished) throw new Error('Instagram media container still processing; no post sent');
+    await assertCurrent();
     const post=await graph(checkId(i.id)+'/media_publish',i.token,{creation_id:String(container.id)},true);
     if(!post.id) throw new UnknownSubmission('Instagram did not provide a publication ID');
     let postUrl:string|undefined;
@@ -154,12 +175,14 @@ export async function publishProduct(p:SocialProduct,platform:Platform,kind:'lau
     return {status:'published',provider:'instagram',externalId:String(post.id),postUrl};
   }
   if(!t) throw new ChannelUnavailable('Buffer channel unavailable; verify account.');
-  const mediaUrl=video||absoluteMedia(p.image);
+  const mediaUrl=video||await media.photo(p,kind);
   const extension=video?'mp4':(new URL(mediaUrl).pathname.match(/\.(jpe?g|png|webp|avif)$/i)?.[1].toLowerCase()||'jpg');
   const asset=await bufferAsset(t.token,t.org,mediaUrl,'product.'+extension);
+  const finalCaption=await captionForPublication();
+  await assertCurrent();
   // Buffer requires an explicit Facebook post type even for a normal photo post.
   const metadata=platform==='facebook'?{facebook:{type:'post'}}:platform==='tiktok'?{tiktok:{isBrandOrganic:true,isAiGenerated:true}}:{instagram:{type:'reel',shouldShareToFeed:true}};
-  const result=await bufferQuery(t.token,'mutation($input:CreatePostInput!) { createPost(input:$input) { __typename ... on PostActionSuccess { post { id status externalLink } } ... on MutationError { message } } }',{input:{channelId:t.channelId,text:caption,schedulingType:'automatic',mode:platform==='instagram'?'addToQueue':'shareNow',metadata,assets:[video?{video:{id:asset}}:{image:{id:asset}}]}},true);
+  const result=await bufferQuery(t.token,'mutation($input:CreatePostInput!) { createPost(input:$input) { __typename ... on PostActionSuccess { post { id status externalLink } } ... on MutationError { message } } }',{input:{channelId:t.channelId,text:finalCaption,schedulingType:'automatic',mode:platform==='instagram'?'addToQueue':'shareNow',metadata,assets:[video?{video:{id:asset}}:{image:{id:asset}}]}},true);
   const post=result.createPost?.post;
   if(!post?.id) {
     if(result.createPost?.__typename && result.createPost.__typename!=='PostActionSuccess') throw classifyBufferMutationError(result.createPost.__typename,result.createPost.message);
