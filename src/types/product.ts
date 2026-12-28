@@ -143,6 +143,7 @@ export interface ProductCardListProps {
 
 export interface ShopClientProps {
   initialProducts: IProduct[];
+  initialFilterKey?: string;
 }
 
 export interface HomePageClientProps {

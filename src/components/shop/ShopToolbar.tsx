@@ -32,7 +32,7 @@ export function ShopToolbar({
   hasFilters,
 }: ShopToolbarProps) {
   return (
-    <div style={{
+    <div className="pd-shop-toolbar" style={{
       background: '#fff', borderRadius: '12px', padding: '10px 14px',
       border: '1px solid #eef2f7', marginBottom: '14px',
       boxShadow: '0 4px 18px rgba(15, 23, 42, 0.04)',
@@ -113,7 +113,7 @@ export function ShopToolbar({
       </div>
 
       {/* Row 2: Filters + Results Count + Sort + Grid/List Switcher */}
-      <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', borderTop: '1px solid #f1f5f9', paddingTop: '8px' }}>
+      <div className="pd-shop-controls" style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between', flexWrap: 'wrap', gap: '8px', borderTop: '1px solid #f1f5f9', paddingTop: '8px' }}>
         {/* Left: Mobile Filters Button & Results Count */}
         <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <button
@@ -135,7 +135,7 @@ export function ShopToolbar({
             )}
           </button>
 
-          <span style={{ fontSize: '0.76rem', color: '#64748b', fontWeight: 600 }}>
+          <span className="pd-shop-result-count" style={{ fontSize: '0.76rem', color: '#64748b', fontWeight: 600 }}>
             {loading ? 'Loading...' : `${sortedLength} ${sortedLength === 1 ? 'Item' : 'Items'}`}
             {searchQuery && (
               <span className="ms-1 fw-bold text-dark">
@@ -146,7 +146,7 @@ export function ShopToolbar({
         </div>
 
         {/* Right: Sort By + View Mode Switcher */}
-        <div style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
+        <div className="pd-shop-sort-group" style={{ display: 'flex', alignItems: 'center', gap: '8px' }}>
           <div style={{ position: 'relative', display: 'flex', alignItems: 'center' }}>
             <select
               value={sortBy}
@@ -196,7 +196,7 @@ export function ShopToolbar({
                 transition: 'all 0.15s ease',
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
               }}
-              aria-label="Grid View"
+              aria-label="Grid View" aria-pressed={viewMode === "grid"}
             >
               <i className="fas fa-th-large" />
             </button>
@@ -216,7 +216,7 @@ export function ShopToolbar({
                 transition: 'all 0.15s ease',
                 display: 'flex', alignItems: 'center', justifyContent: 'center',
               }}
-              aria-label="List View"
+              aria-label="List View" aria-pressed={viewMode === "list"}
             >
               <i className="fas fa-list" />
             </button>

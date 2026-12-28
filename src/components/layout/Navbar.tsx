@@ -84,7 +84,7 @@ export const Navbar: React.FC = () => {
     return (
       <>
         <style dangerouslySetInnerHTML={{ __html: hoverStyles }} />
-        <header className="sticky top-0 z-40 bg-white/85 backdrop-blur-md border-b border-slate-100 transition-all duration-300">
+        <header className="pd-storefront-header sticky top-0 z-40 bg-white/85 backdrop-blur-md border-b border-slate-100 transition-all duration-300">
           <div className="max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
             <div className="flex items-center justify-between h-20">
               {/* Brand Logo */}
@@ -147,7 +147,7 @@ export const Navbar: React.FC = () => {
   return (
     <>
       <style dangerouslySetInnerHTML={{ __html: hoverStyles }} />
-      <header className="sticky top-0 z-40 bg-white shadow-sm border-b border-slate-100 transition-all">
+      <header className="pd-storefront-header sticky top-0 z-40 bg-white shadow-sm border-b border-slate-100 transition-all">
         <div className="container-fluid px-3 px-lg-4">
           <div className="d-flex align-items-center justify-content-between py-2">
             <div className="d-flex align-items-center">

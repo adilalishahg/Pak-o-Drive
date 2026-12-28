@@ -425,6 +425,10 @@ export function MobileNavDrawer({
             flexShrink: 0,
           }}
         >
+          <button type="button" className="pd-mobile-chat-entry" onClick={() => {
+            onClose();
+            window.dispatchEvent(new Event('pakodrive:open-product-chat'));
+          }}>Chat with us</button>
           <a
             href="https://wa.me/923218827748"
             target="_blank"

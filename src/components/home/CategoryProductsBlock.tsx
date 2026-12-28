@@ -36,8 +36,8 @@ export function CategoryProductsBlock({
     <div className="category-products-container">
       {/* ── Quick Category Sticky / Nav Strip ── */}
       {sections.length > 1 && (
-        <div className="py-2 mb-2" style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', scrollbarWidth: 'none' }}>
-          <div className="d-flex align-items-center gap-2 px-2" style={{ flexWrap: 'nowrap', minWidth: 'max-content' }}>
+        <div className="pd-category-jump py-2 mb-2" style={{ overflowX: 'auto', WebkitOverflowScrolling: 'touch', scrollbarWidth: 'none' }}>
+          <div className="pd-category-jump-list d-flex align-items-center gap-2 px-2" style={{ flexWrap: 'nowrap', minWidth: 'max-content' }}>
             <span
               className="text-muted fw-bold d-none d-sm-inline-block me-1"
               style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '1px' }}
@@ -101,8 +101,8 @@ export function CategoryProductsBlock({
               aria-label={sec.name}
             >
               {/* Category Header */}
-              <div className="d-flex align-items-center justify-content-between mb-3 px-1">
-                <div className="d-flex align-items-center gap-2.5">
+              <div className="pd-category-block-header d-flex align-items-center justify-content-between mb-3 px-1">
+                <div className="pd-category-block-label d-flex align-items-center gap-2.5">
                   <div
                     style={{
                       width: '36px',
@@ -131,7 +131,7 @@ export function CategoryProductsBlock({
                       {sec.name}
                     </h2>
                     <span className="text-muted" style={{ fontSize: '0.75rem', fontWeight: 500 }}>
-                      {sec.products.length} {sec.products.length === 1 ? 'Product' : 'Products'} in {sec.name}
+                      {Math.min(sec.products.length, 10)} featured {sec.products.length === 1 ? 'product' : 'products'}
                     </span>
                   </div>
                 </div>
@@ -140,7 +140,7 @@ export function CategoryProductsBlock({
                 <Link
                   href={`/shop?category=${sec.slug}`}
                   aria-label={`View all ${sec.name} products`}
-                  className="d-inline-flex align-items-center gap-1.5 text-decoration-none fw-bold"
+                  className="pd-category-view-all d-inline-flex align-items-center gap-1.5 text-decoration-none fw-bold"
                   style={{
                     fontSize: '0.82rem',
                     color: 'var(--pd-primary-accessible, #9a3412)',
@@ -161,7 +161,7 @@ export function CategoryProductsBlock({
 
               {/* Products Grid */}
               <div
-                style={{ display: 'grid', gridTemplateColumns: 'repeat(2, 1fr)', gap: '10px' }}
+                style={{ display: 'grid', gridTemplateColumns: 'repeat(2, minmax(0, 1fr))', gap: '10px' }}
                 className="category-products-grid"
               >
                 <style>{`
@@ -188,7 +188,7 @@ export function CategoryProductsBlock({
                     className="btn btn-sm btn-outline-secondary rounded-pill px-4 py-1.5 fw-semibold text-decoration-none"
                     style={{ fontSize: '0.8rem' }}
                   >
-                    View All {sec.products.length} {sec.name} Products →
+                    View All {sec.name} Products →
                   </Link>
                 </div>
               )}

@@ -236,8 +236,8 @@ export const ProductCardModern: React.FC<ProductCardModernProps> = ({
           </p>
         </Link>
 
-        {/* Stars */}
-        <div className="product-card-stars" style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
+        {/* Stars: approved summaries supplied by public catalog fetchers. */}
+        {(product.reviewsCount || 0) > 0 && <div className="product-card-stars" style={{ display: 'flex', alignItems: 'center', gap: '4px' }}>
           <div style={{ display: 'flex', gap: '1px' }}>
             {Array.from({ length: 5 }, (_, i) => (
               <i
@@ -250,7 +250,7 @@ export const ProductCardModern: React.FC<ProductCardModernProps> = ({
           <span style={{ fontSize: '0.68rem', color: '#64748b', fontWeight: 500 }}>
             ({product.reviewsCount || 0})
           </span>
-        </div>
+        </div>}
 
         {/* Price */}
         <div className="product-card-price-container" style={{ marginTop: '2px' }}>

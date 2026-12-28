@@ -10,7 +10,7 @@ const SERVICES = [
   { icon: 'headset', title: 'Support 24/7', desc: 'Online WhatsApp help', color: '#8b5cf6' },
   { icon: 'gift', title: 'Bundle Deals', desc: 'Special package discounts', color: '#ec4899' },
   { icon: 'shield', title: 'Secure Payment', desc: 'Cash On Delivery (COD)', color: 'var(--pd-success)' },
-  { icon: 'star', title: 'Top Rated', desc: '4.9★ verified quality', color: '#eab308' },
+  { icon: 'star', title: 'Product Details', desc: 'Compare accessories and fitment', color: '#eab308' },
 ];
 
 export function HomeServicesSection() {

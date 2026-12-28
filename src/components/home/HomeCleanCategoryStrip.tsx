@@ -375,7 +375,7 @@ export const HomeCleanCategoryStrip: React.FC<HomeCleanCategoryStripProps> = ({
       </div>
 
       {/* 3. White Section Below with FEATURED CATEGORIES headline */}
-      <div className="bg-white pt-6 pb-3 px-4 sm:px-6">
+      <div className="pd-featured-category-heading bg-white pt-6 pb-3 px-4 sm:px-6">
         <div className="max-w-7xl mx-auto">
           {/* Accent Line */}
           <div

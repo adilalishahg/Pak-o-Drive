@@ -1,6 +1,7 @@
 'use client';
 
 import React from 'react';
+import { shopCategoryLabel } from '@/lib/shopCategoryLabel';
 
 interface ShopActiveFiltersProps {
   selectedCategory: string | null;
@@ -24,7 +25,7 @@ export function ShopActiveFilters({
   handleReset,
 }: ShopActiveFiltersProps) {
   return (
-    <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '14px', alignItems: 'center' }}>
+    <div className="pd-shop-active-filters" style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '14px', alignItems: 'center' }}>
       <span style={{ fontSize: '0.72rem', color: '#475569', fontWeight: 600 }}>Active:</span>
       {selectedCategory && (
         <span style={{
@@ -32,8 +33,13 @@ export function ShopActiveFilters({
           background: 'rgba(var(--pd-primary-rgb,234,88,12),0.1)', color: 'var(--pd-primary)',
           borderRadius: '20px', padding: '3px 10px', fontSize: '0.72rem', fontWeight: 700
         }}>
-          {selectedCategory}
-          <i className="fas fa-times" style={{ cursor: 'pointer', fontSize: '9px' }} onClick={() => setSelectedCategory(null)} />
+          {shopCategoryLabel(selectedCategory)}
+          <button type="button" className="pd-clear-filter" aria-label="Remove category filter" onClick={() => {
+            setSelectedCategory(null);
+            const url = new URL(window.location.href);
+            url.searchParams.delete('category');
+            window.history.replaceState({}, '', url.toString());
+          }}><i className="fas fa-times" aria-hidden="true" /></button>
         </span>
       )}
       {searchQuery && (
@@ -45,9 +51,8 @@ export function ShopActiveFilters({
         }}>
           <i className="fas fa-search" style={{ fontSize: '9px', opacity: 0.8 }} />
           <span>&ldquo;{searchQuery}&rdquo;</span>
-          <i
-            className="fas fa-times"
-            style={{ cursor: 'pointer', fontSize: '9px', padding: '1px' }}
+          <button type="button" className="pd-clear-filter"
+            aria-label="Remove search filter"
             onClick={() => {
               setSearchQuery(null);
               setKeywords('');
@@ -58,7 +63,7 @@ export function ShopActiveFilters({
                 window.history.replaceState({}, '', url.toString());
               }
             }}
-          />
+          ><i className="fas fa-times" aria-hidden="true" /></button>
         </span>
       )}
       {priceRange.max < 150000 && (
@@ -68,7 +73,7 @@ export function ShopActiveFilters({
           borderRadius: '20px', padding: '3px 10px', fontSize: '0.72rem', fontWeight: 700
         }}>
           ≤ PKR {priceRange.max.toLocaleString()}
-          <i className="fas fa-times" style={{ cursor: 'pointer', fontSize: '9px' }} onClick={() => setPriceRange({ min: 0, max: 150000 })} />
+          <button type="button" className="pd-clear-filter" aria-label="Remove price filter" onClick={() => setPriceRange({ min: 0, max: 150000 })}><i className="fas fa-times" aria-hidden="true" /></button>
         </span>
       )}
       <button

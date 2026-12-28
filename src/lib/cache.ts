@@ -8,7 +8,8 @@ import Product from '../models/Product';
 import Category from '../models/Category';
 import CampaignOffer from '../models/CampaignOffer';
 import Review from '../models/Review';
-import { buildCategoryTree } from './categoryTree';
+import { buildCategoryTree, getAllDescendantSlugs } from './categoryTree';
+import { SHOP_PAGE_SIZE } from './shopNavigation';
 import { publicProductFilter, isActiveOffer } from './productVisibility';
 
 /**
@@ -64,14 +65,14 @@ export const getCachedSiteSettings = cache(unstable_cache(
 
 // Public rating summaries must come from approved Review documents, not legacy
 // imported product counters. One grouped query also covers related cards.
-async function withApprovedRatings<T extends { _id: unknown }>(products: T[]): Promise<T[]> {
+export async function withApprovedRatings<T extends { _id: unknown }>(products: T[]): Promise<T[]> {
   const ids = products.map(p => String(p._id)).filter(id => mongoose.Types.ObjectId.isValid(id));
   if (!ids.length) return products;
   try {
   const values = await Review.aggregate([
     { $match: { productId: { $in: ids.map(id => new mongoose.Types.ObjectId(id)) }, isApproved: true } },
     { $group: { _id: '$productId', total: { $sum: 1 }, average: { $avg: '$rating' } } },
-  ]);
+  ]).option({ maxTimeMS: 2000 });
   const byId = new Map(values.map(row => [String(row._id), row]));
   return products.map(product => {
     const row = byId.get(String(product._id));
@@ -223,23 +224,60 @@ export const getCachedHomeProducts = unstable_cache(
         .sort({ isFeatured: -1, isTopSelling: -1, isNewArrival: -1, createdAt: -1 })
         .limit(24)
         .lean();
-      return JSON.parse(JSON.stringify(list));
+      return JSON.parse(JSON.stringify(await withApprovedRatings(list)));
     } catch (err) {
       console.error('Error in getCachedHomeProducts:', err);
       return [];
     }
   },
-  ['home-products-curated-v3'],
+  ['home-products-curated-v4'],
   { revalidate: 120, tags: ['products'] }
 );
 
-export const getShopStart = unstable_cache(async () => {
+// Category edges are public and bounded by the actual catalog, never by URL input.
+const getShopCategoryEdges = unstable_cache(async () => {
   await dbConnect();
-  const filter = { status: { $nin: ['draft', 'archived'] } };
-  const result = await Product.find(filter).select(shopProjection).sort({ createdAt: -1, _id: -1 }).limit(25).lean();
-  const total = result.length <= 24 ? result.length : await Product.countDocuments(filter);
-  return { items: JSON.parse(JSON.stringify(result.slice(0, 24))), total };
-}, ['shop-first-v4'], { revalidate: 120, tags: ['products'] });
+  const categories = await Category.find({}).select('slug parentCategory -_id').maxTimeMS(2000).lean();
+  return JSON.parse(JSON.stringify(categories)) as { slug: string; parentCategory?: string }[];
+}, ['shop-category-edges-v1'], { revalidate: 60, tags: ['categories'] });
+
+export async function getShopCategorySlugs(category: string): Promise<string[]> {
+  const edges = await getShopCategoryEdges();
+  return [category, ...getAllDescendantSlugs(category, edges)];
+}
+
+export async function loadShopStart(categorySlugs: string[]) {
+  await dbConnect();
+  const filter = {
+    ...publicProductFilter,
+    ...(categorySlugs.length ? { $or: [
+      { category: { $in: categorySlugs } },
+      { subcategory: { $in: categorySlugs } },
+    ] } : {}),
+  };
+  const result = await Product.find(filter).select(shopProjection)
+    .sort({ createdAt: -1, _id: -1 }).limit(SHOP_PAGE_SIZE + 1).maxTimeMS(2500).lean();
+  const page = result.slice(0, SHOP_PAGE_SIZE);
+  const [rated, total] = await Promise.all([
+    withApprovedRatings(page),
+    result.length <= SHOP_PAGE_SIZE ? Promise.resolve(result.length) : Product.countDocuments(filter).maxTimeMS(2500),
+  ]);
+  return { items: JSON.parse(JSON.stringify(rated)), total };
+}
+
+const getCachedShopStart = unstable_cache(loadShopStart, ['shop-first-v5-category-approved'], {
+  revalidate: 30, tags: ['products', 'categories'],
+});
+
+export async function getShopStart(category?: string | null) {
+  if (!category) return getCachedShopStart([]);
+  const edges = await getShopCategoryEdges();
+  const slugs = [category, ...getAllDescendantSlugs(category, edges)];
+  // Unknown/legacy URL categories still work, but cannot create unbounded cache keys.
+  return edges.some(edge => edge.slug === category)
+    ? getCachedShopStart(slugs)
+    : loadShopStart(slugs);
+}
 
 export const shopProjection = 'name price originalPrice category subcategory image imageAlts rating reviewsCount isFeatured isTopSelling isNewArrival stock slug heroText createdAt variants';
 
@@ -252,13 +290,13 @@ export const getCachedAllProducts = unstable_cache(
         .select(shopProjection)
         .sort({ createdAt: -1 })
         .lean();
-      return JSON.parse(JSON.stringify(list));
+      return JSON.parse(JSON.stringify(await withApprovedRatings(list)));
     } catch (err) {
       console.error('Error in getCachedAllProducts:', err);
       return [];
     }
   },
-  ['all-products-catalog-v4'],
+  ['all-products-catalog-v5-approved'],
   { revalidate: 120, tags: ['products'] }
 );
 

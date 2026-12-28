@@ -14,7 +14,7 @@ import { ShopMobileFilterDrawer } from './ShopMobileFilterDrawer';
 
 const ProductCardList = dynamic(() => import('../product/ProductCardList'));
 
-function ShopContent({ initialProducts, initialTotal }: ShopClientProps & { initialTotal: number }) {
+function ShopContent({ initialProducts, initialTotal, initialFilterKey }: ShopClientProps & { initialTotal: number }) {
   const { theme } = useSiteTheme();
   const isCleanWhite = theme.layoutTheme === 'theme1';
   const isModernGreen = theme.layoutTheme === 'modern-green';
@@ -42,7 +42,7 @@ function ShopContent({ initialProducts, initialTotal }: ShopClientProps & { init
     setMobileFilterOpen,
     handleReset,
     hasFilters,
-  } = useShopFilters({ initialProducts, initialTotal });
+  } = useShopFilters({ initialProducts, initialTotal, initialFilterKey });
 
   // Lock background scroll when mobile filter drawer is open
   React.useEffect(() => {
@@ -202,14 +202,14 @@ function ShopContent({ initialProducts, initialTotal }: ShopClientProps & { init
   );
 }
 
-export function ShopClient({ initialProducts, initialTotal }: ShopClientProps & { initialTotal: number }) {
+export function ShopClient({ initialProducts, initialTotal, initialFilterKey }: ShopClientProps & { initialTotal: number }) {
   return (
     <Suspense fallback={
       <div className="d-flex align-items-center justify-content-center min-vh-100">
         <div className="spinner-border text-primary" role="status" />
       </div>
     }>
-      <ShopContent initialTotal={initialTotal} initialProducts={initialProducts} />
+      <ShopContent initialTotal={initialTotal} initialProducts={initialProducts} initialFilterKey={initialFilterKey} />
     </Suspense>
   );
 }

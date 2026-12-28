@@ -109,7 +109,7 @@ export const HomeModernLayout: React.FC<HomeModernLayoutProps> = ({
           </div>
           <div className="d-flex align-items-center gap-2" style={{ fontSize: '0.78rem', fontWeight: 600 }}>
             <span style={{ color: '#f97316' }}>★</span>
-            <span>100% Genuine Car Parts & Accessories</span>
+            <span>Car Parts & Accessories</span>
           </div>
           <div className="d-flex align-items-center gap-2" style={{ fontSize: '0.78rem', fontWeight: 600 }}>
             <span style={{ color: '#38bdf8' }}>⚡</span>
@@ -117,7 +117,7 @@ export const HomeModernLayout: React.FC<HomeModernLayoutProps> = ({
           </div>
           <div className="d-flex align-items-center gap-2" style={{ fontSize: '0.78rem', fontWeight: 600 }}>
             <span style={{ color: '#a855f7' }}>🛡️</span>
-            <span>Inspect Before You Pay Guarantee</span>
+            <span>View Delivery & Return Policy</span>
           </div>
           <div className="d-flex align-items-center gap-2" style={{ fontSize: '0.78rem', fontWeight: 600 }}>
             <span style={{ color: '#22c55e' }}>💬</span>

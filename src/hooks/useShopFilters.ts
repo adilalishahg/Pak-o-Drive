@@ -1,12 +1,14 @@
 'use client';
 
-import { useState, useEffect, useMemo } from 'react';
+import { useState, useEffect, useMemo, useRef } from 'react';
 import { useSearchParams } from 'next/navigation';
 import { IProduct } from '@/types';
+import { DEFAULT_SHOP_FILTER_KEY, shopFilterKey, hasShopSeed } from '@/lib/shopNavigation';
 
 export interface ShopFiltersHookOptions {
   initialTotal: number;
   initialProducts: IProduct[];
+  initialFilterKey?: string;
 }
 
 export interface ShopFiltersHookReturn {
@@ -37,14 +39,15 @@ export interface ShopFiltersHookReturn {
   hasFilters: boolean;
 }
 
-export function useShopFilters({ initialProducts, initialTotal }: ShopFiltersHookOptions): ShopFiltersHookReturn {
+export function useShopFilters({ initialProducts, initialTotal, initialFilterKey = DEFAULT_SHOP_FILTER_KEY }: ShopFiltersHookOptions): ShopFiltersHookReturn {
   const searchParams = useSearchParams();
 
   const initialCat = searchParams.get('category');
   const initialSearch = searchParams.get('search') || searchParams.get('q') || null;
 
-  const [products, setProducts] = useState<IProduct[]>(initialProducts);
-  const [loading, setLoading] = useState(false);
+  const seedMatches = hasShopSeed(shopFilterKey(initialCat, initialSearch), 1, initialFilterKey, initialTotal);
+  const [products, setProducts] = useState<IProduct[]>(seedMatches ? initialProducts : []);
+  const [loading, setLoading] = useState(!seedMatches);
   const [selectedCategory, setSelectedCategory] = useState<string | null>(initialCat);
   const [searchQuery, setSearchQuery] = useState<string | null>(initialSearch);
   const [priceRange, setPriceRange] = useState({ min: 0, max: 150000 });
@@ -63,33 +66,37 @@ export function useShopFilters({ initialProducts, initialTotal }: ShopFiltersHoo
     setKeywords(s || '');
   }, [searchParams]);
 
-  const filters = new URLSearchParams({ view: 'cards', limit: '24' });
-  if (selectedCategory) filters.set('category', selectedCategory);
-  if (searchQuery) filters.set('search', searchQuery);
+  const filters = new URLSearchParams(shopFilterKey(selectedCategory, searchQuery));
   if (priceRange.min > 0) filters.set('minPrice', String(priceRange.min));
   if (priceRange.max < 150000) filters.set('maxPrice', String(priceRange.max));
   if (selectedRating) filters.set('rating', String(selectedRating));
   if (sortBy !== 'default') filters.set('sort', sortBy);
   const key = filters.toString();
   const [position, setPosition] = useState({ key, page: 1 });
-  const [total, setTotal] = useState(initialTotal);
+  const [total, setTotal] = useState(seedMatches ? initialTotal : 0);
   const [error, setError] = useState(false);
   const page = position.key === key ? position.page : 1;
-  const go = (page: number) => setPosition({key, page});
+  const [retryToken, setRetryToken] = useState(0);
+  const go = (nextPage: number) => {
+    if (nextPage === page && error) setRetryToken(t => t + 1);
+    setPosition({ key, page: nextPage });
+  };
 
+  const leftInitialSeed = useRef(false);
   useEffect(() => {
-    if (position.key !== key) setPosition({ key, page: 1 });
+    setPosition(p => p.key === key ? p : { key, page: 1 });
     setError(false);
-    if (page === 1 && key === 'view=cards&limit=24' && initialTotal >= 0) {
+    if (!leftInitialSeed.current && hasShopSeed(key, page, initialFilterKey, initialTotal)) {
       setProducts(initialProducts);
       setTotal(initialTotal);
       setLoading(false);
       return;
     }
+    leftInitialSeed.current = true;
     const controller = new AbortController();
     const { signal } = controller;
     setLoading(true);
-    const timer = setTimeout(async () => {
+    void (async () => {
       try {
         const res = await fetch('/api/products?' + key + '&page=' + page, { signal });
         const data = await res.json();
@@ -106,9 +113,9 @@ export function useShopFilters({ initialProducts, initialTotal }: ShopFiltersHoo
       } finally {
         if (!signal.aborted) setLoading(false);
       }
-    }, 180);
-    return () => { clearTimeout(timer); controller.abort(); };
-  }, [key, page, position, initialProducts, initialTotal]);
+    })();
+    return () => controller.abort();
+  }, [key, page, initialFilterKey, initialProducts, initialTotal, retryToken]);
 
   const handleReset = () => {
     setSelectedCategory(null);

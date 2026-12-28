@@ -3,11 +3,13 @@ import { publicProductFilter } from '@/lib/productVisibility';
 import { NextResponse, after } from 'next/server';
 import { queueNewlyPublishedProduct } from '@/lib/product-social/queue';
 import { revalidatePath } from 'next/cache';
-import { shopProjection, purgeCacheTags } from '@/lib/cache';
+import { shopProjection, purgeCacheTags, getShopCategorySlugs, getShopStart, withApprovedRatings } from '@/lib/cache';
 import dbConnect from '../../../lib/mongodb';
 import Product from '../../../models/Product';
 import Category from '../../../models/Category';
 import { getAllDescendantSlugs } from '@/lib/categoryTree';
+import Review from '@/models/Review';
+import { SHOP_PAGE_SIZE } from '@/lib/shopNavigation';
 import { expandSearchQuery } from '@/lib/searchDictionary';
 import { normalizeSearchQuery, parseProductPagination, parseOptionalNumber } from '@/lib/searchSafety';
 import { checkSearchRateLimit } from '@/lib/searchRateLimit';
@@ -43,13 +45,20 @@ export async function GET(request: Request) {
     if (includeUnpublished && !(await isAdminAuthenticated())) {
       return NextResponse.json({ success: false, error: 'Unauthorized' }, { status: 401 });
     }
-    await dbConnect();
+    const cards = searchParams.get('view') === 'cards';
+    const sort = searchParams.get('sort');
+    const simpleFirstPage = !includeUnpublished && cards && page === 1 && limit === SHOP_PAGE_SIZE
+      && !search && minPrice === undefined && maxPrice === undefined && rating === undefined
+      && !sort && isNewArrival !== 'true' && isFeatured !== 'true' && isTopSelling !== 'true';
+    if (!simpleFirstPage) await dbConnect();
     const query: any = includeUnpublished ? {} : { ...publicProductFilter };
 
-    if (category) {
-      const allCategories = await Category.find({}).maxTimeMS(2000).lean();
-      const descendantSlugs = getAllDescendantSlugs(category, allCategories);
-      const allCategorySlugs = [category, ...descendantSlugs];
+    if (category && !simpleFirstPage) {
+      // Administrative reads require the current category tree; public reads
+      // share the bounded tree cache with the server-rendered shop.
+      const allCategorySlugs = includeUnpublished
+        ? [category, ...getAllDescendantSlugs(category, await Category.find({}).maxTimeMS(2000).lean())]
+        : await getShopCategorySlugs(category);
       query.$or = [
         { category: { $in: allCategorySlugs } },
         { subcategory: { $in: allCategorySlugs } },
@@ -104,7 +113,7 @@ export async function GET(request: Request) {
       if (maxPrice !== undefined) query.price.$lte = maxPrice;
     }
 
-    if (rating !== undefined) {
+    if (rating !== undefined && includeUnpublished) {
       query.rating = { $gte: rating };
     }
 
@@ -120,8 +129,6 @@ export async function GET(request: Request) {
       query.isTopSelling = true;
     }
 
-    const cards = searchParams.get('view') === 'cards';
-    const sort = searchParams.get('sort');
     const order: Record<string, 1 | -1> = { createdAt: -1, _id: -1 };
     if (sort === 'price-asc' || sort === 'price-desc' || sort === 'rating-desc') {
       delete order.createdAt;
@@ -130,15 +137,52 @@ export async function GET(request: Request) {
       order._id = 1;
     }
 
-    let [totalProducts, products] = await Promise.all([
-      Product.countDocuments(query).maxTimeMS(2500),
-      Product.find(query, cards ? shopProjection : undefined)
-        .sort(order)
-        .skip(skip)
-        .limit(limit)
-        .maxTimeMS(2500)
-        .lean(),
-    ]);
+    let totalProducts: number;
+    let products: any[];
+    if (simpleFirstPage) {
+      const first = await getShopStart(category);
+      totalProducts = first.total;
+      products = first.items;
+    } else if (!includeUnpublished && (rating !== undefined || sort === 'rating-desc')) {
+      // Rating filtering/sorting must use the same approved summaries displayed
+      // on cards, before pagination, rather than stale imported product counters.
+      const pipeline: import('mongoose').PipelineStage[] = [
+        { $match: query },
+        { $lookup: {
+          from: Review.collection.name,
+          localField: '_id', foreignField: 'productId',
+          pipeline: [{ $match: { isApproved: true } }, { $group: {
+            _id: null, count: { $sum: 1 }, average: { $avg: '$rating' },
+          } }],
+          as: '_approvedSummary',
+        } },
+        { $set: {
+          rating: { $round: [{ $ifNull: [{ $arrayElemAt: ['$_approvedSummary.average', 0] }, 0] }, 1] },
+          reviewsCount: { $ifNull: [{ $arrayElemAt: ['$_approvedSummary.count', 0] }, 0] },
+        } },
+        { $unset: '_approvedSummary' },
+        ...(rating !== undefined ? [{ $match: { rating: { $gte: rating } } }] : []),
+        { $facet: {
+          total: [{ $count: 'value' }],
+          items: [
+            { $sort: order },
+            { $skip: skip },
+            { $limit: limit },
+            ...(cards ? [{ $project: Object.fromEntries(shopProjection.split(' ').map(field => [field, 1])) }] : []),
+          ],
+        } },
+      ];
+      const [result] = await Product.aggregate(pipeline).option({ maxTimeMS: 2500 });
+      totalProducts = result?.total[0]?.value ?? 0;
+      products = result?.items ?? [];
+    } else {
+      [totalProducts, products] = await Promise.all([
+        Product.countDocuments(query).maxTimeMS(2500),
+        Product.find(query, cards ? shopProjection : undefined)
+          .sort(order).skip(skip).limit(limit).maxTimeMS(2500).lean(),
+      ]);
+      if (!includeUnpublished) products = await withApprovedRatings(products);
+    }
 
     if (!sort && search && search.trim() && products.length > 1) {
       const qLower = search.toLowerCase().trim();
@@ -166,7 +210,7 @@ export async function GET(request: Request) {
     }, {
 
       headers: {
-        'Cache-Control': includeUnpublished || search ? 'private, no-store' : 'public, s-maxage=120, stale-while-revalidate=300'
+        'Cache-Control': includeUnpublished || search ? 'private, no-store' : 'public, s-maxage=30, stale-while-revalidate=30'
       }
     });
   } catch (error: any) {

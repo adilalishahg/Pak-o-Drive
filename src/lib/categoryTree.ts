@@ -121,25 +121,19 @@ export function buildCategoryTree(flatList: any[]): CategoryTreeNode[] {
 export function getAllDescendantSlugs(targetSlug: string, flatList: any[]): string[] {
   if (!targetSlug || !Array.isArray(flatList)) return [];
 
-  const targetKey = targetSlug.toLowerCase().trim();
-  const directChildren = flatList.filter((c) => {
-    const parentKey = (c.parentCategory || '').toLowerCase().trim();
-    return parentKey === targetKey;
-  });
-
+  const visited = new Set([targetSlug.toLowerCase().trim()]);
   const descendantSlugs: string[] = [];
-  for (const child of directChildren) {
-    if (!descendantSlugs.includes(child.slug)) {
+  function visit(parent: string) {
+    for (const child of flatList) {
+      if ((child.parentCategory || '').toLowerCase().trim() !== parent || typeof child.slug !== 'string') continue;
+      const key = child.slug.toLowerCase().trim();
+      if (!key || visited.has(key)) continue;
+      visited.add(key);
       descendantSlugs.push(child.slug);
-      const innerDescendants = getAllDescendantSlugs(child.slug, flatList);
-      for (const inner of innerDescendants) {
-        if (!descendantSlugs.includes(inner)) {
-          descendantSlugs.push(inner);
-        }
-      }
+      visit(key);
     }
   }
-
+  visit(targetSlug.toLowerCase().trim());
   return descendantSlugs;
 }
 

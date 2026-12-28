@@ -3,6 +3,7 @@ import { NextResponse } from 'next/server';
 import dbConnect from '@/lib/mongodb';
 import Review from '@/models/Review';
 import { isAdminAuthenticated } from '@/lib/adminAuth';
+import { purgeCacheTags } from '@/lib/cache';
 import { recalculateProductRatings } from '@/lib/commerce/reviewService';
 
 export async function GET(request: Request) {
@@ -67,6 +68,7 @@ export async function PUT(request: Request) {
     }
 
     const stats = await recalculateProductRatings(review.productId);
+    purgeCacheTags(['products', 'product-' + String(review.productId)]);
     return NextResponse.json({ success: true, data: review, productStats: stats });
   } catch (error) {
     console.error('Error moderating review:', error);

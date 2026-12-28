@@ -32,7 +32,7 @@ export async function RelatedProductsSection({ category, excludeId }: RelatedPro
         <h2 className="pd-section-title">Related products</h2>
         {relatedProducts.length > 2 && <span className="pd-related-hint">Swipe for more →</span>}
       </div>
-      <div className="pd-related-grid" role="region" aria-label="Related products, scroll for more" tabIndex={0}>
+      <div className="pd-related-grid" data-scrollable={relatedProducts.length > 2 ? "yes" : "no"} role="region" aria-label={relatedProducts.length > 2 ? "Related products, scroll for more" : "Related products"} tabIndex={relatedProducts.length > 2 ? 0 : undefined}>
         {relatedProducts.map((prod: any) => (
           <div key={prod._id} className="pd-related-item" data-reviewed={prod.reviewsCount > 0 ? "yes" : "no"}>
             <ProductCard product={prod} />
