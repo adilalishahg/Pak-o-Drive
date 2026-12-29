@@ -18,22 +18,10 @@ import {
 
 export interface PolicySchemaOptions {
   returnWindowDays?: number;
-  standardShippingFeePkr?: number;
-  freeShippingThresholdPkr?: number | null;
-  handlingDaysMin?: number;
-  handlingDaysMax?: number;
-  transitDaysMin?: number;
-  transitDaysMax?: number;
 }
 
 const DEFAULT_POLICY_SCHEMA: Required<PolicySchemaOptions> = {
   returnWindowDays: 7,
-  standardShippingFeePkr: 200,
-  freeShippingThresholdPkr: 5000,
-  handlingDaysMin: 1,
-  handlingDaysMax: 2,
-  transitDaysMin: 1,
-  transitDaysMax: 4,
 };
 
 export function buildOrganizationJsonLd(siteInfo?: any) {
@@ -123,44 +111,6 @@ export function buildBreadcrumbJsonLd(
   };
 }
 
-function buildShippingDetails(
-  price: number,
-  policy: Required<PolicySchemaOptions>
-) {
-  const qualifiesFree =
-    policy.freeShippingThresholdPkr !== null &&
-    policy.freeShippingThresholdPkr >= 0 &&
-    price >= policy.freeShippingThresholdPkr;
-
-  return {
-    '@type': 'OfferShippingDetails',
-    shippingRate: {
-      '@type': 'MonetaryAmount',
-      value: qualifiesFree ? 0 : policy.standardShippingFeePkr,
-      currency: 'PKR',
-    },
-    shippingDestination: {
-      '@type': 'DefinedRegion',
-      addressCountry: 'PK',
-    },
-    deliveryTime: {
-      '@type': 'ShippingDeliveryTime',
-      handlingTime: {
-        '@type': 'QuantitativeValue',
-        minValue: policy.handlingDaysMin,
-        maxValue: policy.handlingDaysMax,
-        unitCode: 'DAY',
-      },
-      transitTime: {
-        '@type': 'QuantitativeValue',
-        minValue: policy.transitDaysMin,
-        maxValue: policy.transitDaysMax,
-        unitCode: 'DAY',
-      },
-    },
-  };
-}
-
 function buildReturnPolicy(policy: Required<PolicySchemaOptions>) {
   return {
     '@type': 'MerchantReturnPolicy',
@@ -192,7 +142,11 @@ export function buildOfferJsonLd(
       '@type': 'Organization',
       name: BRAND_NAME,
     },
-    shippingDetails: buildShippingDetails(price, policy),
+    // Checkout fees depend on city, cart subtotal, promotions and product
+    // restrictions. Google does not support city-level Pakistan destinations
+    // in OfferShippingDetails; a country-wide fallback rate would be incorrect.
+    // The optional shippingDetails is deliberately omitted until those real
+    // rates can be represented accurately.
     hasMerchantReturnPolicy: buildReturnPolicy(policy),
   };
 }

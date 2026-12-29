@@ -59,8 +59,6 @@ export default async function ProductDetailPage({ params }: PageProps) {
 
   const policyOverrides = {
     returnWindowDays: policy.returnPolicy?.windowDays ?? 7,
-    standardShippingFeePkr: typeof policy.defaultShippingFee === 'number' ? policy.defaultShippingFee : 200,
-    freeShippingThresholdPkr: policy.defaultFreeThreshold ?? 5000,
   };
 
   const productSchema = buildProductJsonLd(

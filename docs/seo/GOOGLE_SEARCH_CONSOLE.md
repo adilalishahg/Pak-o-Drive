@@ -28,7 +28,7 @@ After publishing an important new product or substantially updating a category p
 ## 4. Weekly Monitoring Checklist
 - **Page Indexing report:** Check "Crawled - currently not indexed", "Duplicate without user-selected canonical", "Alternate page with proper canonical tag", and "Not found (404)".
 - **Performance report:** Track non-branded queries (`car perfume`, `car polish`, `wireless earbuds`, `mehran side mirror`), impressions, clicks, CTR, and average position.
-- **Shopping → Product snippets & Merchant listings:** Verify zero critical errors (`aggregateRating`, `price`, `availability`, `shippingDetails`, `hasMerchantReturnPolicy`).
+- **Shopping → Product snippets & Merchant listings:** Verify zero critical errors (`aggregateRating` only when genuine reviews exist, `price`, `availability`, `hasMerchantReturnPolicy`). Shipping rates vary by city, subtotal and policy; Pakistan city-level destinations cannot be represented reliably in Google merchant-listing markup. `shippingDetails` is optional and intentionally omitted rather than advertising a false nationwide rate; check actual checkout quotes instead.
 - **Core Web Vitals:** Monitor mobile LCP (≤ 2.5s), CLS (≤ 0.1), INP (≤ 200ms).
 - **Manual Actions & Security Issues:** Confirm both show "No issues detected".
 
