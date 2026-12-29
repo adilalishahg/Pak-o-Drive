@@ -39,10 +39,7 @@ export const ProductCardList: React.FC<ProductCardListProps> = ({ product, prior
         onMouseEnter={handleMouseEnter}
         onMouseLeave={handleMouseLeave}
         className="product-card-container product-card-list-item group relative flex items-center gap-3 sm:gap-4 p-2.5 sm:p-3.5 cursor-pointer w-full"
-        itemScope
-        itemType="https://schema.org/Product"
       >
-        <meta itemProp="name" content={product.name} />
 
         {/* ── Left Media Thumbnail (Rule 3: Dual-Layer Uncropped Media Presentation) ── */}
         <div className="product-card-image-wrapper relative flex-shrink-0 w-[104px] h-[104px] sm:w-[128px] sm:h-[128px] md:w-[136px] md:h-[136px] rounded-xl overflow-hidden bg-slate-50 border border-slate-100 flex items-center justify-center">
@@ -75,7 +72,6 @@ export const ProductCardList: React.FC<ProductCardListProps> = ({ product, prior
                 priority={priority}
                 onError={handleImageError}
                 fallbackSrc="/img/product-placeholder.png"
-                itemProp="image"
               />
             </div>
             {secondaryImg && (

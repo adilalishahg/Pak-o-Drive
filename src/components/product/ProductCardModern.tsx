@@ -54,10 +54,7 @@ export const ProductCardModern: React.FC<ProductCardModernProps> = ({
         boxShadow: '0 1px 6px rgba(0,0,0,0.07)',
         transition: 'box-shadow 0.22s ease, transform 0.22s ease',
       }}
-      itemScope
-      itemType="https://schema.org/Product"
     >
-      <meta itemProp="name" content={product.name} />
 
       {/* ── Image Area ── */}
       <Link
@@ -127,7 +124,6 @@ export const ProductCardModern: React.FC<ProductCardModernProps> = ({
             sizes="(max-width: 575px) 50vw, (max-width: 991px) 33vw, (max-width: 1439px) 25vw, 360px"
             style={{ objectFit: 'contain', padding: '6px', objectPosition: 'center', transition: 'transform 0.25s ease' }}
             onError={handleImageError}
-            itemProp="image"
             priority={priority}
           />
         )}

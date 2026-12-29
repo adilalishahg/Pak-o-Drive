@@ -1,0 +1,6 @@
+# Product-card structured data
+- Shared Modern, CleanWhite and List card renderers are used by homepage, category/shop grid/list, wishlist and related product rails. Their ordinary article, links, image alt, pricing and buy controls are preserved.
+- Only the individual product detail route publishes authoritative Product or ProductGroup JSON-LD with Offer; no rating/review is inserted without verified reviews. CollectionPage/ItemList and blog markup remain unchanged.
+- Google recommends product rich-results markup on single-product pages, not category listings: https://developers.google.com/search/docs/appearance/structured-data/merchant-listing. Product snippets require an Offer, review or aggregate rating: https://developers.google.com/search/docs/appearance/structured-data/product-snippet.
+- Regression: unit render tests for both grid themes, source invariant + synthetic browser list toggle, raw HTML and hydrated homepage/shop/product checks, and one authoritative detail Product JSON-LD.
+- Once reviewed, merged and deployed, use Search Console URL Inspection / Rich Results Test on the real homepage and affected product URLs, then request validation of the Product snippets issue. Historical invalid-item counts are not instant proof of a failed fix; Google must recrawl. No index/ranking guarantees.
