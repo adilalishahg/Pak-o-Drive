@@ -40,6 +40,27 @@ try {
           const response=await page.goto(base+item.path,{waitUntil:'domcontentloaded',timeout:45_000});
           assert.ok(response?.ok(), 'HTTP '+response?.status());
           await page.getByText(item.expected).filter({visible:true}).first().waitFor({state:'visible',timeout:20_000});
+          // Cards are ordinary product navigation, not independently marked-up
+          // products. Check raw HTML (search crawlers) and the hydrated page.
+          const html=await response.text();
+          assert.doesNotMatch(html, /itemtype=["']https?:\/\/schema\.org\/Product["']/i, 'Incomplete Product card microdata found in initial HTML');
+          const productScopes=page.locator('[itemscope][itemtype="https://schema.org/Product"], [itemscope][itemtype="http://schema.org/Product"]');
+          assert.equal(await productScopes.count(),0,'Incomplete Product card microdata found after hydration');
+          if(item.name==='home'||item.name==='category'||item.name==='product'){
+            const products=await page.locator('script[type="application/ld+json"]').evaluateAll(nodes=>
+              nodes.map(node=>JSON.parse(node.textContent)).filter(ld=>ld['@type']==='Product'||ld['@type']==='ProductGroup')
+            );
+            assert.equal(products.length,item.name==='product'?1:0,'Only the authoritative product detail schema should describe a Product');
+            if(item.name==='product'){
+              const [product]=products;
+              assert.equal(product.offers.price,500);
+              assert.equal(product.offers.priceCurrency,'PKR');
+              assert.equal(product.offers.availability,'https://schema.org/InStock');
+              assert.equal(product.aggregateRating,undefined,'Do not invent fixture reviews');
+              assert.equal(product.review,undefined,'Do not invent fixture reviews');
+            }
+            notes.push('Product card microdata absent; authoritative product detail JSON-LD preserved');
+          }
           await page.evaluate(()=>document.fonts.ready);
           const metrics=await page.evaluate(()=>{
             const visible=e=>{const r=e.getBoundingClientRect();const s=getComputedStyle(e);return r.width>0&&r.height>0&&s.display!=='none'&&s.visibility!=='hidden'};
@@ -82,6 +103,19 @@ try {
             await target.scrollIntoViewIfNeeded();
             await page.screenshot({path:resolve(output,`${width}-${item.name}-${label}.png`),animations:'disabled',timeout:15_000});
           } catch(error){issues.push(label+' evidence: '+error.message)}
+        }
+        if(item.name==='category'&&width===360){
+          try {
+            await page.getByRole('button',{name:'List View',exact:true}).click();
+            const listCard=page.locator('.product-card-list-item').first();
+            await listCard.waitFor({state:'visible',timeout:15_000});
+            assert.ok(await listCard.locator('a[href^="/product/"]').count(), 'List card still links to product page');
+            assert.equal(await page.locator('[itemscope][itemtype="https://schema.org/Product"]').count(),0,'List cards cannot emit incomplete Product microdata');
+            assert.match(await listCard.innerText(),/Rs\./);
+            await page.getByRole('button',{name:'Grid View',exact:true}).click();
+            await page.locator('.shop-grid .product-card-container').first().waitFor({state:'visible',timeout:15_000});
+            notes.push('360px list-card switch verified: link, price, no incomplete Product microdata');
+          } catch(error){issues.push('List card SEO verification: '+error.message)}
         }
         if(item.name==='home'){
           try{

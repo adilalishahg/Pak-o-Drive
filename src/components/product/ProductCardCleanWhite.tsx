@@ -42,10 +42,7 @@ export const ProductCardCleanWhite: React.FC<ProductCardCleanWhiteProps> = ({
       onMouseEnter={handleMouseEnter}
       onMouseLeave={handleMouseLeave}
       className="bg-white rounded-xl sm:rounded-2xl p-2.5 sm:p-4 border border-slate-100 shadow-sm hover:shadow-md hover:border-slate-200 transition-all flex flex-col justify-between group relative h-100 cursor-pointer"
-      itemScope
-      itemType="https://schema.org/Product"
     >
-      <meta itemProp="name" content={product.name} />
 
       {/* Top Badges */}
       <div className="absolute top-2 left-2 sm:top-3 sm:left-3 flex flex-col gap-1 z-10">
@@ -104,7 +101,6 @@ export const ProductCardCleanWhite: React.FC<ProductCardCleanWhiteProps> = ({
             sizes="(max-width: 575px) 50vw, (max-width: 991px) 33vw, (max-width: 1439px) 25vw, 360px"
             className="w-full h-full object-contain p-1.5 group-hover:scale-105 transition-transform duration-300"
             onError={handleImageError}
-            itemProp="image"
             priority={priority}
           />
         )}
