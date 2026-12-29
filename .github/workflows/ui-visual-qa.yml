@@ -36,6 +36,7 @@ jobs:
           docker pull mongo:8.0
           docker pull mcr.microsoft.com/playwright:v1.66.0-noble
           node --test tests/design-system.test.mjs
+          node --import tsx --test tests/free-compute-optimization.test.ts
       - name: Start isolated disposable MongoDB
         run: |
           set -euo pipefail
@@ -61,7 +62,7 @@ jobs:
             --env HOME=/tmp --env NEXT_TELEMETRY_DISABLED=1 \
             --env DISABLE_CRON_JOBS=true --env PRODUCT_SOCIAL_AUTO_PUBLISH=false \
             --env PRODUCT_SOCIAL_ROTATION_ENABLED=false \
-            --env READINESS_SEED_CONFIRM=ISOLATED_SYNTHETIC_ONLY \
+            --env READINESS_SEED_CONFIRM=ISOLATED_SYNTHETIC_ONLY --env ADMIN_SESSION_SECRET=synthetic-only-compute-fixture-session-key \
             --env 'MONGODB_URI=mongodb://127.0.0.1:27017/readiness_qa_catalog?replicaSet=readiness-qa' \
             --env NEXT_PUBLIC_SITE_URL=http://127.0.0.1:3578 --env NEXT_SITE_URL=http://127.0.0.1:3578 \
             --env READINESS_BASE_URL=http://127.0.0.1:3578 --env PD_PLAYWRIGHT_TOOLS=/qa-tools \
@@ -79,6 +80,7 @@ jobs:
                 sleep 2
               done
               test "$ready" = 1
+              node scripts/compute-optimization-qa.mjs
               node scripts/ui-visual-qa.mjs
             '
       - name: Upload synthetic screenshot evidence

@@ -113,7 +113,7 @@ export default function AdminBlogsPage() {
 
       {/* KPI Stats Bar */}
       <BlogKpiStats
-        total={blog.posts.length}
+        total={blog.total}
         totalPublished={blog.totalPublished}
         totalDrafts={blog.totalDrafts}
         totalMonetized={blog.totalMonetized}
@@ -134,11 +134,19 @@ export default function AdminBlogsPage() {
       {/* Blogs Table */}
       <BlogTable
         posts={blog.posts}
-        loading={blog.loading}
+        loading={blog.loading || blog.loadingEditor}
         onTogglePublish={blog.handleTogglePublish}
         onEdit={blog.handleOpenEdit}
         onDeletePrompt={blog.promptDeleteArticle}
       />
+
+      <nav aria-label="Blog pagination" className="flex flex-wrap items-center justify-between gap-3 my-4">
+        <button type="button" disabled={blog.loading || blog.page <= 1} onClick={() => blog.setPage(blog.page - 1)}
+          className="border border-slate-200 rounded-lg px-4 min-h-11 disabled:opacity-50">Previous</button>
+        <span role="status" className="text-sm text-slate-600">Page {blog.page} of {blog.totalPages} · {blog.total} articles</span>
+        <button type="button" disabled={blog.loading || blog.page >= blog.totalPages} onClick={() => blog.setPage(blog.page + 1)}
+          className="border border-slate-200 rounded-lg px-4 min-h-11 disabled:opacity-50">Next</button>
+      </nav>
 
       {/* 1-Click AI Generation Modal */}
       <BlogAiModal

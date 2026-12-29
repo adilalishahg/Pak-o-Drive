@@ -212,6 +212,7 @@ export default function AdminLayout({ children }: { children: React.ReactNode })
                   <li key={item.path} className="nav-item">
                     <Link
                       href={item.path}
+                      prefetch={false}
                       onClick={() => {
                         if (window.innerWidth <= 768) {
                           setSidebarOpen(false);

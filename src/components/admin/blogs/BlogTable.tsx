@@ -10,13 +10,13 @@ import {
   BookOpen,
   RefreshCw,
 } from 'lucide-react';
-import { BlogPostItem } from '@/hooks/useAdminBlogs';
+import { BlogListItem } from '@/hooks/useAdminBlogs';
 
 interface BlogTableProps {
-  posts: BlogPostItem[];
+  posts: BlogListItem[];
   loading: boolean;
-  onTogglePublish: (post: BlogPostItem) => void;
-  onEdit: (post: BlogPostItem) => void;
+  onTogglePublish: (post: BlogListItem) => void;
+  onEdit: (post: BlogListItem) => void;
   onDeletePrompt: (id: string, title: string) => void;
 }
 

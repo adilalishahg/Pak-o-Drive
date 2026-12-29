@@ -16,8 +16,9 @@ export async function GET(request: Request) {
     const search = searchParams.get('search') || '';
     const category = searchParams.get('category') || '';
     const status = searchParams.get('status') || ''; // 'published' | 'draft' | ''
-    const page = Math.max(1, parseInt(searchParams.get('page') || '1', 10));
-    const limit = Math.max(1, Math.min(50, parseInt(searchParams.get('limit') || '20', 10)));
+    const page = Math.max(1, Math.min(1000, parseInt(searchParams.get('page') || '1', 10) || 1));
+    const limit = Math.max(1, Math.min(50, parseInt(searchParams.get('limit') || '20', 10) || 20));
+    const listOnly = searchParams.get('view') === 'list';
 
     const query: any = {};
 
@@ -41,15 +42,15 @@ export async function GET(request: Request) {
 
     const skip = (page - 1) * limit;
 
-    const [posts, total] = await Promise.all([
-      BlogPost.find(query)
-        .sort({ createdAt: -1 })
-        .skip(skip)
-        .limit(limit)
-        .populate('featuredProducts', 'name price image images slug')
-        .lean(),
-      BlogPost.countDocuments(query),
+    const postsQuery = BlogPost.find(query).sort({ createdAt: -1, _id: -1 }).skip(skip).limit(limit);
+    if (listOnly) postsQuery.select('_id title slug coverImage category isPublished featuredProducts readTimeMinutes createdAt');
+    else postsQuery.populate('featuredProducts', 'name price image images slug');
+    const [posts, totals] = await Promise.all([
+      postsQuery.lean(),
+      BlogPost.aggregate([{ $match: query }, { $group: { _id: null, total: { $sum: 1 }, published: { $sum: { $cond: ['$isPublished', 1, 0] } }, monetized: { $sum: { $cond: [{ $gt: [{ $size: { $cond: [{ $isArray: '$featuredProducts' }, '$featuredProducts', []] } }, 0] }, 1, 0] } } } }]),
     ]);
+    const stats = totals[0] ?? { total: 0, published: 0, monetized: 0 };
+    const total = stats.total;
 
     return NextResponse.json({
       success: true,
@@ -58,6 +59,7 @@ export async function GET(request: Request) {
         total,
         page,
         totalPages: Math.ceil(total / limit) || 1,
+        stats: { published: stats.published, drafts: total - stats.published, monetized: stats.monetized },
       },
     });
   } catch (error: any) {
