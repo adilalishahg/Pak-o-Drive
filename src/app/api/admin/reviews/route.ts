@@ -67,8 +67,10 @@ export async function PUT(request: Request) {
       return NextResponse.json({ success: false, error: 'Review not found.' }, { status: 404 });
     }
 
+    // Clear public reads even if the derived rating refresh fails.
+    purgeCacheTags(['reviews', 'products', 'product-' + String(review.productId)]);
     const stats = await recalculateProductRatings(review.productId);
-    purgeCacheTags(['products', 'product-' + String(review.productId)]);
+    purgeCacheTags(['reviews', 'products', 'product-' + String(review.productId)]);
     return NextResponse.json({ success: true, data: review, productStats: stats });
   } catch (error) {
     console.error('Error moderating review:', error);

@@ -1,6 +1,8 @@
 import { NextResponse } from 'next/server';
 import { revalidatePath } from 'next/cache';
 import { purgeCacheTags } from '@/lib/cache';
+import { publicReadCaches } from '@/lib/boundedPublicCache';
+import { publicProductFilter } from '@/lib/productVisibility';
 import { resolveCategoryIcon } from '@/lib/categoryIconService';
 import { buildCategoryTree, flattenTreeWithIndentation } from '@/lib/categoryTree';
 import dbConnect from '../../../lib/mongodb';
@@ -53,49 +55,53 @@ const DEFAULT_TAXONOMY = [
 
 export async function GET() {
   try {
-    await dbConnect();
+    const payload = await publicReadCaches.categories.get('public', async () => {
+      await dbConnect();
 
-    const [categories, categoryCounts, subcategoryCounts] = await Promise.all([
-      Category.find({}).sort({ parentCategory: 1, name: 1 }).lean(),
-      Product.aggregate([
-        { $group: { _id: '$category', count: { $sum: 1 } } }
-      ]),
-      Product.aggregate([
-        { $match: { subcategory: { $exists: true, $ne: '' } } },
-        { $group: { _id: '$subcategory', count: { $sum: 1 } } }
-      ])
-    ]);
+      const [categories, categoryCounts, subcategoryCounts] = await Promise.all([
+        Category.find({}).sort({ parentCategory: 1, name: 1 }).lean(),
+        Product.aggregate([
+          { $match: publicProductFilter },
+          { $group: { _id: '$category', count: { $sum: 1 } } }
+        ]),
+        Product.aggregate([
+          { $match: { ...publicProductFilter, subcategory: { $exists: true, $ne: '' } } },
+          { $group: { _id: '$subcategory', count: { $sum: 1 } } }
+        ])
+      ]);
 
-    const countMap: Record<string, number> = {};
-    categoryCounts.forEach((c: any) => {
-      if (c._id) {
-        countMap[c._id] = (countMap[c._id] || 0) + c.count;
-      }
+      const countMap: Record<string, number> = {};
+      categoryCounts.forEach((c: any) => {
+        if (c._id) {
+          countMap[c._id] = (countMap[c._id] || 0) + c.count;
+        }
+      });
+      subcategoryCounts.forEach((c: any) => {
+        if (c._id) {
+          countMap[c._id] = (countMap[c._id] || 0) + c.count;
+        }
+      });
+
+      const populatedCategories = categories.map((cat: any) => ({
+        ...cat,
+        productCount: countMap[cat.slug] ?? countMap[cat.name] ?? 0,
+      }));
+
+      // Build N-level deep hierarchical tree and flattened options
+      const tree = buildCategoryTree(populatedCategories);
+      const flattened = flattenTreeWithIndentation(tree);
+
+      return {
+        success: true,
+        count: populatedCategories.length,
+        data: populatedCategories,
+        tree,
+        flattened,
+      };
     });
-    subcategoryCounts.forEach((c: any) => {
-      if (c._id) {
-        countMap[c._id] = (countMap[c._id] || 0) + c.count;
-      }
-    });
-
-    const populatedCategories = categories.map((cat: any) => ({
-      ...cat,
-      productCount: countMap[cat.slug] ?? countMap[cat.name] ?? cat.productCount ?? 0,
-    }));
-
-    // Build N-level deep hierarchical tree and flattened options
-    const tree = buildCategoryTree(populatedCategories);
-    const flattened = flattenTreeWithIndentation(tree);
-
-    return NextResponse.json({
-      success: true,
-      count: populatedCategories.length,
-      data: populatedCategories,
-      tree,
-      flattened,
-    }, {
+    return NextResponse.json(payload, {
       headers: {
-        'Cache-Control': 'public, s-maxage=60, stale-while-revalidate=300'
+        'Cache-Control': 'no-cache, max-age=0, must-revalidate'
       }
     });
   } catch (error: any) {

@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 
 export interface FAQItem {
   question: string;
@@ -37,6 +37,8 @@ export interface BlogPostItem {
   createdAt?: string;
 }
 
+export type BlogListItem = Pick<BlogPostItem, '_id' | 'title' | 'slug' | 'coverImage' | 'category' | 'isPublished' | 'readTimeMinutes' | 'createdAt'> & { featuredProducts?: string[] };
+
 export interface TrendingPick {
   topic: string;
   category: string;
@@ -54,11 +56,18 @@ export const TRENDING_TOPICS: TrendingPick[] = [
 ];
 
 export function useAdminBlogs() {
-  const [posts, setPosts] = useState<BlogPostItem[]>([]);
+  const [posts, setPosts] = useState<BlogListItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [search, setSearch] = useState('');
   const [filterCategory, setFilterCategory] = useState('all');
   const [filterStatus, setFilterStatus] = useState('');
+  const [page, setPage] = useState(1);
+  const [total, setTotal] = useState(0);
+  const [totalPages, setTotalPages] = useState(1);
+  const [stats, setStats] = useState({ published: 0, drafts: 0, monetized: 0 });
+  const listRequest = useRef(0);
+  const editRequest = useRef(0);
+  const [loadingEditor, setLoadingEditor] = useState(false);
 
   // Store products for featured selector
   const [availableProducts, setAvailableProducts] = useState<ProductMini[]>([]);
@@ -117,24 +126,29 @@ export function useAdminBlogs() {
 
   // Fetch blogs
   const fetchBlogs = useCallback(async () => {
+    const requestId = ++listRequest.current;
     setLoading(true);
     try {
-      const params = new URLSearchParams();
+      const params = new URLSearchParams({ view: 'list', page: String(page), limit: '20' });
       if (search) params.set('search', search);
       if (filterCategory && filterCategory !== 'all') params.set('category', filterCategory);
       if (filterStatus) params.set('status', filterStatus);
 
       const res = await fetch(`/api/admin/blogs?${params.toString()}`);
       const json = await res.json();
-      if (json.success) {
+      if (json.success && requestId === listRequest.current) {
+        if (page > json.data.totalPages) { setPage(json.data.totalPages); return; }
         setPosts(json.data.posts || []);
+        setTotal(json.data.total);
+        setTotalPages(json.data.totalPages);
+        setStats(json.data.stats);
       }
     } catch (err) {
       console.error('Failed to fetch posts:', err);
     } finally {
-      setLoading(false);
+      if (requestId === listRequest.current) setLoading(false);
     }
-  }, [search, filterCategory, filterStatus]);
+  }, [search, filterCategory, filterStatus, page]);
 
   // Fetch products for selector
   const fetchProducts = useCallback(async () => {
@@ -150,9 +164,11 @@ export function useAdminBlogs() {
   }, []);
 
   useEffect(() => {
-    fetchBlogs();
-    fetchProducts();
-  }, [fetchBlogs, fetchProducts]);
+    const timeout = setTimeout(() => void fetchBlogs(), 250);
+    return () => { clearTimeout(timeout); listRequest.current++; };
+  }, [fetchBlogs]);
+
+  useEffect(() => { if (isEditorOpen) void fetchProducts(); }, [isEditorOpen, fetchProducts]);
 
   const handleUploadCoverImage = async (e: React.ChangeEvent<HTMLInputElement>) => {
     const file = e.target.files?.[0];
@@ -187,6 +203,8 @@ export function useAdminBlogs() {
 
   // Open Create Blank
   const handleOpenCreateBlank = () => {
+    editRequest.current++;
+    setLoadingEditor(false);
     setEditingId(null);
     setTitle('');
     setSlug('');
@@ -211,7 +229,15 @@ export function useAdminBlogs() {
   };
 
   // Open Edit
-  const handleOpenEdit = (post: BlogPostItem) => {
+  const handleOpenEdit = async (summary: BlogListItem) => {
+    const requestId = ++editRequest.current;
+    setLoadingEditor(true);
+    try {
+      const res = await fetch(`/api/admin/blogs/${summary._id}`, {cache:'no-store'});
+      const json = await res.json();
+      if (!res.ok || !json.success || !json.data) throw new Error('Unable to load article');
+      if (requestId !== editRequest.current) return;
+      const post: BlogPostItem = json.data;
     setEditingId(post._id);
     setTitle(post.title || '');
     setSlug(post.slug || '');
@@ -234,6 +260,8 @@ export function useAdminBlogs() {
     setSeoKeywords((post.seoKeywords || []).join(', '));
     setActiveTab('content');
     setIsEditorOpen(true);
+    } catch { if (requestId === editRequest.current) showToast('Unable to load article. Please retry.', 'error'); }
+    finally { if (requestId === editRequest.current) setLoadingEditor(false); }
   };
 
   // AI Generation Trigger
@@ -363,7 +391,7 @@ export function useAdminBlogs() {
       const res = await fetch(`/api/admin/blogs/${deleteTarget.id}`, { method: 'DELETE' });
       const json = await res.json();
       if (json.success) {
-        setPosts((prev) => prev.filter((p) => p._id !== deleteTarget.id));
+        void fetchBlogs();
         showToast(`Article "${deleteTarget.title}" deleted.`, 'success');
         setDeleteTarget(null);
       } else {
@@ -381,7 +409,7 @@ export function useAdminBlogs() {
   };
 
   // Quick Toggle Publish
-  const handleTogglePublish = async (post: BlogPostItem) => {
+  const handleTogglePublish = async (post: BlogListItem) => {
     try {
       const res = await fetch(`/api/admin/blogs/${post._id}`, {
         method: 'PUT',
@@ -390,9 +418,7 @@ export function useAdminBlogs() {
       });
       const json = await res.json();
       if (json.success) {
-        setPosts((prev) =>
-          prev.map((p) => (p._id === post._id ? { ...p, isPublished: !p.isPublished } : p))
-        );
+        void fetchBlogs();
         showToast(
           `Article marked as ${!post.isPublished ? 'Live on Site' : 'Draft'}.`,
           'success'
@@ -460,19 +486,20 @@ export function useAdminBlogs() {
     setFaqs((prev) => prev.filter((_, i) => i !== index));
   };
 
-  const totalPublished = posts.filter((p) => p.isPublished).length;
-  const totalDrafts = posts.filter((p) => !p.isPublished).length;
-  const totalMonetized = posts.filter((p) => p.featuredProducts && p.featuredProducts.length > 0).length;
+  const totalPublished = stats.published;
+  const totalDrafts = stats.drafts;
+  const totalMonetized = stats.monetized;
 
   return {
     posts,
     loading,
     search,
-    setSearch,
+    setSearch: (v: string) => { setPage(1); setSearch(v); },
     filterCategory,
-    setFilterCategory,
+    setFilterCategory: (v: string) => { setPage(1); setFilterCategory(v); },
     filterStatus,
-    setFilterStatus,
+    setFilterStatus: (v: string) => { setPage(1); setFilterStatus(v); },
+    page, setPage, total, totalPages, loadingEditor,
     availableProducts,
     totalPublished,
     totalDrafts,

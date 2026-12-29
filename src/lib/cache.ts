@@ -11,6 +11,7 @@ import Review from '../models/Review';
 import { buildCategoryTree, getAllDescendantSlugs } from './categoryTree';
 import { SHOP_PAGE_SIZE } from './shopNavigation';
 import { publicProductFilter, isActiveOffer } from './productVisibility';
+import { invalidatePublicReadCaches } from './boundedPublicCache';
 
 /**
  * Enterprise Cross-Request Data Caching Layer
@@ -18,8 +19,9 @@ import { publicProductFilter, isActiveOffer } from './productVisibility';
  */
 
 export function purgeCacheTags(tags: string | string[]) {
+  const list = Array.isArray(tags) ? tags : [tags];
+  invalidatePublicReadCaches(list);
   try {
-    const list = Array.isArray(tags) ? tags : [tags];
     for (const t of list) {
       try {
         (revalidateTag as any)(t, 'default');

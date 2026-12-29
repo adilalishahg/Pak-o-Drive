@@ -254,8 +254,8 @@ export function useAdminAiCopilot() {
   }, []);
 
   useEffect(() => {
-    fetchSnapshot();
-  }, [fetchSnapshot]);
+    if (isOpen) void fetchSnapshot();
+  }, [isOpen, fetchSnapshot]);
 
   // High-performance client-side image downscaler to guarantee < 150KB JPEG payload
   const compressImageForUpload = useCallback(async (file: File): Promise<string> => {
