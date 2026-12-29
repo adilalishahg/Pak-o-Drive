@@ -55,7 +55,20 @@ try {
           if(metrics.hiddenOverflows.length)issues.push('clipped layout containers: '+metrics.hiddenOverflows.slice(0,5).join(', '));
           // Current first-page content, not merely an HTTP 200 or a loading placeholder.
           if(item.name==='category') await page.locator('.product-card-container').first().waitFor({state:'visible',timeout:15_000});
-          if(item.name==='product') await page.locator('.pd-product-detail').first().waitFor({state:'visible',timeout:15_000});
+          if(item.name==='product') {
+            await page.locator('.pd-product-detail').first().waitFor({state:'visible',timeout:15_000});
+            // Assert the actual storefront route emits truthful product JSON-LD.
+            const schema = await page.locator('script[type="application/ld+json"]').evaluateAll(nodes =>
+              nodes.map(node => JSON.parse(node.textContent)).find(ld => ld['@type'] === 'Product')
+            );
+            assert.ok(schema, 'Product JSON-LD missing on fixture page');
+            assert.equal(schema.offers.price, 500);
+            assert.equal(schema.offers.priceCurrency, 'PKR');
+            assert.equal(schema.offers.availability, 'https://schema.org/InStock');
+            assert.equal(Object.hasOwn(schema.offers, 'shippingDetails'), false, 'Do not advertise one nationwide fee for city-dependent checkout');
+            assert.ok(schema.offers.hasMerchantReturnPolicy, 'Return policy must remain intact');
+            notes.push('Product JSON-LD checked: price, currency, availability, return policy; no misleading nationwide shipping fee');
+          }
         } catch(error){issues.push(String(error.message||error))}
         // Screenshots contain only fixture inventory and empty local carts.
         try{await page.screenshot({path:resolve(output,`${width}-${item.name}.png`),animations:'disabled',fullPage:false,timeout:20_000})}
