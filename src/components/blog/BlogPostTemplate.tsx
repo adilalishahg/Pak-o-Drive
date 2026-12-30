@@ -318,13 +318,13 @@ export function BlogPostTemplate({
               </div>
 
               <div className="px-6 pb-6 pt-0 sm:px-7 sm:pb-7 relative">
-                <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 -mt-10 sm:-mt-9">
-                  <div className="w-20 h-20 rounded-2xl p-1 bg-white shadow-md shrink-0 border border-slate-100">
+                <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4">
+                  <div className="relative -mt-10 sm:-mt-9 w-20 h-20 rounded-2xl p-1 bg-white shadow-md shrink-0 border border-slate-100">
                     <div className="w-full h-full rounded-xl bg-gradient-to-tr from-rose-500 via-orange-500 to-amber-500 flex items-center justify-center font-bold text-white text-xl shadow-inner">
                       {post.author ? post.author.slice(0, 2).toUpperCase() : 'PO'}
                     </div>
                   </div>
-                  <div className="text-center sm:text-left flex-1 pt-1 sm:pt-10">
+                  <div className="text-center sm:text-left flex-1 pt-1">
                     <div className="flex items-center justify-center sm:justify-start gap-2 flex-wrap">
                       <h4 className="font-serif font-extrabold text-lg sm:text-xl text-slate-900 tracking-tight">
                         {authorTitle}
