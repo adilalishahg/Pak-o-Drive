@@ -314,7 +314,7 @@ export const HomeCleanCategoryStrip: React.FC<HomeCleanCategoryStripProps> = ({
           {categoryCards.map((cat, idx) => (
             <Link
               key={`${cat.slug}-${idx}`}
-              href={`/category/${encodeURIComponent(cat.slug)}`}
+              href={`/category/${encodeURIComponent(cat.slug)}`} prefetch={false}
               className="group bg-white rounded-lg shadow-[0_3px_12px_rgba(0,0,0,0.07)] hover:shadow-xl transition-all duration-300 flex flex-col justify-between overflow-hidden border border-slate-100 hover:-translate-y-1 no-underline shrink-0"
               style={{
                 width: '205px',

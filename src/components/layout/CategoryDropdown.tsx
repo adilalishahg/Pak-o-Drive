@@ -59,7 +59,7 @@ export function CategoryMenuItem({
         }}
       >
         <Link
-          href={`/shop?category=${node.slug}`}
+          href={`/shop?category=${node.slug}`} prefetch={false}
           onClick={onClose}
           style={{
             display: 'flex',

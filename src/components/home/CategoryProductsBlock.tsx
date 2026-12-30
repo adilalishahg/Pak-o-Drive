@@ -138,7 +138,7 @@ export function CategoryProductsBlock({
 
                 {/* View All Button */}
                 <Link
-                  href={`/shop?category=${sec.slug}`}
+                  href={`/shop?category=${sec.slug}`} prefetch={false}
                   aria-label={`View all ${sec.name} products`}
                   className="pd-category-view-all d-inline-flex align-items-center gap-1.5 text-decoration-none fw-bold"
                   style={{
@@ -184,7 +184,7 @@ export function CategoryProductsBlock({
               {sec.products.length > 10 && (
                 <div className="text-center mt-3 pt-2">
                   <Link
-                    href={`/shop?category=${sec.slug}`}
+                    href={`/shop?category=${sec.slug}`} prefetch={false}
                     className="btn btn-sm btn-outline-secondary rounded-pill px-4 py-1.5 fw-semibold text-decoration-none"
                     style={{ fontSize: '0.8rem' }}
                   >

@@ -62,10 +62,8 @@ export function useProductCard({ product }: UseProductCardProps) {
   const handleMouseEnter = useCallback(() => {
     if (!window.matchMedia('(hover: hover) and (pointer: fine)').matches) return;
     setIsHovered(true);
-    if (formattedId) {
-      router.prefetch(`/product/${formattedId}`);
-    }
-  }, [formattedId, router]);
+    // Hover changes the image only. Fetch the product on explicit navigation.
+  }, []);
 
   const handleMouseLeave = useCallback(() => {
     setIsHovered(false);

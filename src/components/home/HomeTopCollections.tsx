@@ -49,7 +49,7 @@ export const HomeTopCollections: React.FC<HomeTopCollectionsProps> = ({
           return (
             <Link
               key={idx}
-              href={`/shop?category=${col.slug}`}
+              href={`/shop?category=${col.slug}`} prefetch={false}
               className="flex flex-col items-center group text-decoration-none theme1-collection-item"
             >
               <div className="w-20 h-20 rounded-full bg-slate-50 flex items-center justify-center border border-slate-100 group-hover:shadow-md transition-all duration-300 overflow-hidden p-2 theme1-collection-circle">

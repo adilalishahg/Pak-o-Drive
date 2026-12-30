@@ -269,7 +269,7 @@ export default async function CategoryProgrammaticPage({ params, searchParams }:
               <React.Fragment key={a.slug}>
                 <span>/</span>
                 <Link
-                  href={`/category/${a.slug}`}
+                  href={`/category/${a.slug}`} prefetch={false}
                   className="hover:text-orange-600 transition-colors text-decoration-none"
                 >
                   {a.name}
@@ -323,7 +323,7 @@ export default async function CategoryProgrammaticPage({ params, searchParams }:
               return (
                 <Link
                   key={c.slug}
-                  href={`/category/${c.slug}`}
+                  href={`/category/${c.slug}`} prefetch={false}
                   className={`px-3 py-1.5 rounded-lg font-semibold flex-shrink-0 text-decoration-none ${
                     isCurrent
                       ? 'bg-orange-600 text-white'
@@ -346,7 +346,7 @@ export default async function CategoryProgrammaticPage({ params, searchParams }:
             <div className="flex items-center gap-2 text-xs">
               <span className="text-slate-500">Sort:</span>
               <Link
-                href={`/category/${catSlug}`}
+                href={`/category/${catSlug}`} prefetch={false}
                 className={`px-2.5 py-1 rounded-md border text-decoration-none ${
                   !sortParam ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200'
                 }`}
@@ -354,7 +354,7 @@ export default async function CategoryProgrammaticPage({ params, searchParams }:
                 Featured
               </Link>
               <Link
-                href={`/category/${catSlug}?sort=price-asc`}
+                href={`/category/${catSlug}?sort=price-asc`} prefetch={false}
                 className={`px-2.5 py-1 rounded-md border text-decoration-none ${
                   sortParam === 'price-asc' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200'
                 }`}
@@ -362,7 +362,7 @@ export default async function CategoryProgrammaticPage({ params, searchParams }:
                 Price: Low
               </Link>
               <Link
-                href={`/category/${catSlug}?sort=price-desc`}
+                href={`/category/${catSlug}?sort=price-desc`} prefetch={false}
                 className={`px-2.5 py-1 rounded-md border text-decoration-none ${
                   sortParam === 'price-desc' ? 'bg-slate-900 text-white border-slate-900' : 'bg-white text-slate-700 border-slate-200'
                 }`}
@@ -408,7 +408,7 @@ export default async function CategoryProgrammaticPage({ params, searchParams }:
                     className="bg-white rounded-xl sm:rounded-2xl border border-slate-200/80 overflow-hidden shadow-xs hover:shadow-md transition-all flex flex-col justify-between group"
                   >
                     <Link
-                      href={productUrl}
+                      href={productUrl} prefetch={false}
                       className="relative w-full aspect-square bg-slate-100 overflow-hidden block"
                     >
                       <OptimizedImage
@@ -434,7 +434,7 @@ export default async function CategoryProgrammaticPage({ params, searchParams }:
                     </Link>
 
                     <div className="p-3 sm:p-4 flex-1 flex flex-col justify-between space-y-3">
-                      <Link href={productUrl} className="text-decoration-none">
+                      <Link href={productUrl} prefetch={false} className="text-decoration-none">
                         <h3 className="text-xs sm:text-sm font-bold text-slate-900 group-hover:text-orange-600 transition-colors line-clamp-2 leading-normal py-0.5 m-0">
                           {prod.name}
                         </h3>
@@ -454,7 +454,7 @@ export default async function CategoryProgrammaticPage({ params, searchParams }:
 
                         <div className={waDigits ? 'grid grid-cols-2 gap-1.5 pt-1' : 'pt-1'}>
                           <Link
-                            href={productUrl}
+                            href={productUrl} prefetch={false}
                             className="inline-flex items-center justify-center py-1.5 px-2 rounded-lg bg-slate-100 hover:bg-slate-200 text-slate-800 text-[11px] font-bold text-decoration-none w-full"
                           >
                             View Details

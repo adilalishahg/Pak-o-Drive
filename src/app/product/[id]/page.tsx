@@ -187,7 +187,7 @@ export default async function ProductDetailPage({ params }: PageProps) {
               <span className="text-slate-500 font-semibold">Explore more:</span>
               {catSlug && (
                 <Link
-                  href={`/category/${catSlug}`}
+                  href={`/category/${catSlug}`} prefetch={false}
                   className="px-3 py-1.5 rounded-full bg-white border border-slate-200 text-slate-700 hover:border-orange-400 hover:text-orange-600 font-medium text-decoration-none"
                 >
                   {formatCategoryLabel(product.category)}
@@ -195,7 +195,7 @@ export default async function ProductDetailPage({ params }: PageProps) {
               )}
               {subSlug && subSlug !== catSlug && (
                 <Link
-                  href={`/category/${subSlug}`}
+                  href={`/category/${subSlug}`} prefetch={false}
                   className="px-3 py-1.5 rounded-full bg-white border border-slate-200 text-slate-700 hover:border-orange-400 hover:text-orange-600 font-medium text-decoration-none"
                 >
                   {formatCategoryLabel(product.subcategory)}
