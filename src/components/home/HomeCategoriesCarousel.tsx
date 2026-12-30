@@ -53,7 +53,7 @@ export function HomeCategoriesCarousel({ categories, title = 'The Top Collection
             return (
               <Link
                 key={c._id || c.id || c.slug}
-                href={`/shop?category=${c.slug}`}
+                href={`/shop?category=${c.slug}`} prefetch={false}
                 className="text-center text-decoration-none flex-shrink-0"
                 style={{ width: '110px', scrollSnapAlign: 'start' }}
               >

@@ -11,6 +11,7 @@ import { productRotationSlot, selectRotationProduct, rotationJobId } from './rot
 export { enqueue } from './queue';
 import { discoverNewProducts } from './queue';
 import { dispatchPerPlatform, summarizeBatch, type DispatchOutcome } from './batch';
+import { inspectDispatchWork } from './preflight';
 
 /** A single product per local slot, with one durable job per approved channel. */
 export async function enqueueDailyRotation(now=new Date()) {
@@ -45,8 +46,8 @@ export async function enqueueDailyRotation(now=new Date()) {
 }
 
 export async function runProductSocial({discover=false}:{discover?:boolean}={}) {
-  await dbConnect();
   if(discover && process.env.PRODUCT_SOCIAL_AUTO_PUBLISH!=='true') return {status:'disabled',results:[],processed:0};
+  await dbConnect();
   if(discover) {await discoverNewProducts(); await enqueueDailyRotation();}
   await Job.updateMany({kind:'rotation',status:'pending',rotationExpiresAt:{$lte:new Date()}},{$set:{status:'skipped',error:'Promotion window elapsed; no late automatic repost.'}});
   // A crashed/expired worker may have already submitted a post; never silently repost.
@@ -71,16 +72,20 @@ export async function runProductSocial({discover=false}:{discover?:boolean}={}) 
 
 async function dispatchNextPlatform(platform:Platform):Promise<DispatchOutcome> {
   const now=new Date();
-  // Do not stack a second concurrent publish on the same social account.
-  if(await Job.exists({platform,status:'processing'})) return {platform,status:'deferred'};
   const acceptedStatus=['submitted','published','needs_review'];
   const lastTenMinutes=new Date(now.getTime()-10*60*1000);
   const lastDay=new Date(now.getTime()-24*60*60*1000);
-  if(await Job.exists({platform,status:{$in:acceptedStatus},lockedAt:{$gte:lastTenMinutes}})) return {platform,status:'deferred'};
-  if(await Job.countDocuments({platform,status:{$in:acceptedStatus},lockedAt:{$gte:lastDay}})>=8) return {platform,status:'deferred'};
   const query={status:'pending',platform,$or:[{kind:{$ne:'rotation'}},{rotationExpiresAt:{$gt:now}}]};
-  const next=await Job.findOne(query).sort({createdAt:1}).select('_id').lean();
-  if(!next) return {platform,status:'idle'};
+  // A channel without due work never needs the cooldown or rolling-day history scans.
+  // Processing lock, cooldown and cap are all still checked before provider preflight/atomic claim.
+  const preflight=await inspectDispatchWork({
+    hasProcessing:async()=>Boolean(await Job.exists({platform,status:'processing'})),
+    findPending:async()=>await Job.findOne(query).sort({createdAt:1}).select('_id').lean(),
+    hasCooldown:async()=>Boolean(await Job.exists({platform,status:{$in:acceptedStatus},lockedAt:{$gte:lastTenMinutes}})),
+    atDailyCap:async()=>await Job.countDocuments({platform,status:{$in:acceptedStatus},lockedAt:{$gte:lastDay}})>=8,
+  });
+  if(preflight.status!=='ready') return {platform,status:preflight.status};
+  const next=preflight.next;
   // Preflight before spending media resources or consuming a job attempt. A disconnected
   // channel stays queued for the owner to reconnect while healthy channels keep working.
   try { await verifyTarget(platform); }

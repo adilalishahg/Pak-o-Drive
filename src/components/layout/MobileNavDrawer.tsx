@@ -55,7 +55,7 @@ function MobileCategoryTreeItem({
         }}
       >
         <Link
-          href={`/shop?category=${node.slug}`}
+          href={`/shop?category=${node.slug}`} prefetch={false}
           onClick={onClose}
           style={{
             display: 'inline-flex',
