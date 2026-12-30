@@ -64,9 +64,9 @@ export function BlogPostTemplate({
   const hubTitle = isAuto ? 'Auto Journal' : 'Journal';
   const hubPath = isAuto ? '/auto' : '/blog';
   const defaultCategory = isAuto ? 'Auto Guide' : 'Featured Article';
-  const authorTitle = post.author || (isAuto ? 'Pak-o-Drive Specialist' : 'Pak-o-Drive Specialist');
-  const authorRole = isAuto ? 'Automotive Specialist' : 'Editorial Specialist';
-  const authorBadge = isAuto ? 'Verified Automotive Specialist' : 'Verified Editorial Lead';
+  const authorTitle = post.author || 'Pak-o-Drive Editorial';
+  const authorRole = isAuto ? 'Automotive desk' : 'Editorial desk';
+  const authorBadge = isAuto ? 'Automotive guides' : 'Pak-o-Drive journal';
 
   const defaultTags = isAuto
     ? ['Summer Heat', 'Engine Oils', 'Mehran Mileage', 'Motorway Fog', 'Car Care', 'Tuning', 'AC Cooling']
@@ -132,7 +132,6 @@ export function BlogPostTemplate({
               <div>
                 <div className="flex items-center gap-1.5 font-bold text-slate-900 text-xs sm:text-sm">
                   <span>{authorTitle}</span>
-                  <CheckCircle2 className="w-4 h-4 text-rose-500 shrink-0" />
                 </div>
                 <div className="flex items-center gap-2 text-slate-400 text-[11px] mt-0.5">
                   <span className="flex items-center gap-1">
@@ -319,8 +318,8 @@ export function BlogPostTemplate({
               </div>
 
               <div className="px-6 pb-6 pt-0 sm:px-7 sm:pb-7 relative">
-                <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4 -mt-10 sm:-mt-9">
-                  <div className="w-20 h-20 rounded-2xl p-1 bg-white shadow-md shrink-0 border border-slate-100">
+                <div className="flex flex-col sm:flex-row items-center sm:items-start gap-4">
+                  <div className="relative -mt-10 sm:-mt-9 w-20 h-20 rounded-2xl p-1 bg-white shadow-md shrink-0 border border-slate-100">
                     <div className="w-full h-full rounded-xl bg-gradient-to-tr from-rose-500 via-orange-500 to-amber-500 flex items-center justify-center font-bold text-white text-xl shadow-inner">
                       {post.author ? post.author.slice(0, 2).toUpperCase() : 'PO'}
                     </div>
@@ -330,22 +329,22 @@ export function BlogPostTemplate({
                       <h4 className="font-serif font-extrabold text-lg sm:text-xl text-slate-900 tracking-tight">
                         {authorTitle}
                       </h4>
-                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-emerald-700 bg-emerald-50 border border-emerald-200/80 px-2 py-0.5 rounded-full">
-                        <CheckCircle2 className="w-3 h-3 text-emerald-600" /> Verified Editorial Lead
+                      <span className="inline-flex items-center gap-1 text-[11px] font-bold text-slate-600 bg-slate-100 border border-slate-200/80 px-2 py-0.5 rounded-full">
+                        Editorial byline
                       </span>
                     </div>
                     <p className="text-xs sm:text-sm text-slate-600 mt-2 leading-relaxed">
                       {isAuto
-                        ? 'Pakistani automotive technician and specialist reviewer. Covering summer cooling solutions, engine oils, suspension setups, and verified accessories tested across Pakistani highways and urban climate.'
-                        : 'Pak-o-Drive senior technical researcher and car enthusiast. Covering practical automotive tech, accessories, and maintenance hacks tested for local driving conditions.'}
+                        ? 'Practical shopping and vehicle-care guides for Pakistani drivers. Check product and vehicle-specific instructions before use.'
+                        : 'Articles about technology, accessories and everyday shopping in Pakistan.'}
                     </p>
                   </div>
                 </div>
 
                 <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4 mt-5 pt-4 border-t border-slate-100">
                   <div className="flex items-center justify-center sm:justify-start gap-2 flex-wrap text-[11px] font-semibold text-slate-500">
-                    <span className="bg-slate-100 px-2.5 py-1 rounded-lg border border-slate-200/60">🚗 Diagnostic Teardowns</span>
-                    <span className="bg-slate-100 px-2.5 py-1 rounded-lg border border-slate-200/60">🇵🇰 Pakistan Roads & Heat Certified</span>
+                    <span className="bg-slate-100 px-2.5 py-1 rounded-lg border border-slate-200/60">Automotive guides</span>
+                    <span className="bg-slate-100 px-2.5 py-1 rounded-lg border border-slate-200/60">Pakistan shopping context</span>
                   </div>
                   <div className="flex items-center justify-center gap-3 text-slate-400">
                     <a
@@ -447,13 +446,13 @@ export function BlogPostTemplate({
                 <div className="space-y-2 max-w-xl">
                   <div className="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 text-[11px] font-bold tracking-wide">
                     <span className="w-2 h-2 rounded-full bg-[#25D366] animate-pulse" />
-                    <span>Live WhatsApp Support • Instant Fitment Check</span>
+                    <span>WhatsApp product enquiries</span>
                   </div>
                   <h4 className="text-base sm:text-lg lg:text-xl font-bold text-white tracking-tight leading-snug">
                     Confused about vehicle fitment or part compatibility?
                   </h4>
                   <p className="text-xs sm:text-sm text-emerald-100/85 leading-relaxed">
-                    Consult directly with our automotive specialist on WhatsApp. Get instant sizing confirmation &amp; 100% Cash on Delivery across Pakistan.
+                    Ask the store team about product details and compatibility. Share your vehicle model and check the listing before ordering.
                   </p>
                 </div>
 
@@ -545,15 +544,14 @@ export function BlogPostTemplate({
                 </div>
                 <div className="flex items-center justify-center gap-1.5 font-serif font-bold text-base text-slate-900">
                   <span>{authorTitle}</span>
-                  <CheckCircle2 className="w-4 h-4 text-rose-500 shrink-0" />
                 </div>
                 <span className="inline-block px-2.5 py-0.5 rounded-full bg-slate-100 text-slate-600 text-[10px] font-bold uppercase tracking-wider mt-1 border border-slate-200/60">
                   {authorRole}
                 </span>
                 <p className="text-xs text-slate-600 leading-relaxed mt-2.5">
                   {isAuto
-                    ? 'Tested and verified according to Pakistani road, climate, and mechanical specifications.'
-                    : 'Practical guides & tested automotive product reviews for Pakistani car owners.'}
+                    ? 'Vehicle-care and shopping guides for Pakistani drivers.'
+                    : 'Technology and shopping guides for Pakistani readers.'}
                 </p>
                 <div className="flex items-center justify-center gap-3 text-slate-400 pt-4 mt-4 border-t border-slate-100">
                   <a

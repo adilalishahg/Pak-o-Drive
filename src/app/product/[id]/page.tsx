@@ -212,7 +212,7 @@ export default async function ProductDetailPage({ params }: PageProps) {
 
           {!(product as any).isBundle && (
             <Suspense fallback={<RelatedProductsSkeleton />}>
-              <RelatedProductsSection category={product.subcategory || product.category} excludeId={product._id} />
+              <RelatedProductsSection name={product.name} category={product.category} subcategory={product.subcategory || ''} excludeId={product._id} />
             </Suspense>
           )}
         </div>
