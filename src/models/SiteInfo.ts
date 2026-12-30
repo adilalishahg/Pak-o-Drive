@@ -165,7 +165,7 @@ const SiteInfoSchema = new Schema<ISiteInfoDocument>(
     },
     shippingPolicy: {
       type: String,
-      default: `## Shipping Policy\n\n### Delivery Areas\nWe deliver across Pakistan from our Rawalpindi dispatch hub.\n\n### Estimated Delivery Timeline\n- **Rawalpindi & Islamabad:** Same-day / 1 business day\n- **Lahore, Peshawar, Gujranwala, Faisalabad:** 1-2 business days\n- **Karachi, Multan, Sialkot & Major Cities:** 2-3 business days\n- **Remote Areas, AJK & Gilgit-Baltistan:** 3-5 business days\n\n### Shipping Charges\nShipping rates are calculated transparently at checkout based on your delivery zone and order subtotal.\n\n### Tracking\nCourier tracking updates are provided after dispatch.`,
+      default: `## Shipping Policy\n\n### Delivery Areas\nWe deliver across Pakistan from our Rawalpindi dispatch hub.\n\n### Estimated Delivery Timeline\n- **Rawalpindi & Islamabad:** Same-day / 1 business day\n- **Lahore, Peshawar, Gujranwala, Faisalabad:** 1-2 business days\n- **Karachi, Multan, Sialkot & Major Cities:** 2-3 business days\n- **Remote Areas, AJK & Gilgit-Baltistan:** 3-5 business days\n\n### Shipping Charges\nFree delivery in Rawalpindi, Islamabad, Wah Cantt and Taxila. Free nationwide at merchandise subtotals of Rs. 5,000+. Below this threshold, regional delivery rates apply; the exact fee is shown at checkout.\n\n### Tracking\nCourier tracking updates are provided after dispatch.`,
     },
     aboutUs: {
       type: String,

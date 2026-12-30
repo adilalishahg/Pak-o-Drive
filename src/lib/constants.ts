@@ -3,6 +3,8 @@
  * Rules: Never hardcode constants inside TSX components/pages. Always import from this file.
  */
 
+import { FREE_DELIVERY_THRESHOLD_PKR, FREE_DELIVERY_THRESHOLD_LABEL } from './shippingRates';
+
 export const ORDER_STATUSES = {
   PENDING: 'Pending',
   PROCESSING: 'Processing',
@@ -100,7 +102,7 @@ export const PAKISTAN_MAJOR_CITIES = [
 ] as const;
 
 export const DEFAULT_SHIPPING_RATES = {
-  FREE_SHIPPING_THRESHOLD: 2500, // Free shipping on PKR 2,500+
+  FREE_SHIPPING_THRESHOLD: FREE_DELIVERY_THRESHOLD_PKR,
   STANDARD_DELIVERY_FEE: 199,
   MAJOR_CITIES_ESTIMATE_DAYS: '24-48 Hours',
   OTHER_CITIES_ESTIMATE_DAYS: '2-4 Business Days',
@@ -131,7 +133,7 @@ export const TRUST_BADGES = [
   {
     icon: 'Truck',
     title: 'Free Local Delivery',
-    subtitle: 'Free in Rawalpindi & Islamabad; nationwide free delivery on orders of Rs. 8,000+',
+    subtitle: `Free in Rawalpindi & Islamabad; nationwide free delivery on orders of ${FREE_DELIVERY_THRESHOLD_LABEL}`,
   },
   {
     icon: 'Truck',

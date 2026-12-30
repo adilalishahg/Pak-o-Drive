@@ -286,14 +286,14 @@ export const HomeModernLayout: React.FC<HomeModernLayoutProps> = ({
             {[
               {
                 icon: 'sync',
-                title: 'Return & Replacement Support',
-                desc: 'Check eligibility, the return window and how to request assistance.',
+                title: '7-Day Return & Replacement Support',
+                desc: 'Eligibility applies; see the return policy for how to request assistance.',
                 href: '/return-policy',
               },
               {
                 icon: 'shipping',
                 title: 'Free Local Delivery',
-                desc: 'Free delivery in Rawalpindi and Islamabad. Other cities have zone-based rates and order-value discounts, shown at checkout.',
+                desc: 'Free local delivery in Rawalpindi and Islamabad; free nationwide at Rs. 5,000+. Exact rates at checkout.',
               },
               {
                 icon: 'shield',

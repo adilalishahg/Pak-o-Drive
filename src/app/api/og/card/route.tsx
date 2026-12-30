@@ -361,7 +361,7 @@ export async function GET(req: NextRequest) {
               >
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>
                   <span style={{ fontSize: '16px' }}>🛡️</span>
-                  <span style={{ fontSize: '12px', fontWeight: 700, color: '#cbd5e1' }}>7-Day Warranty</span>
+                  <span style={{ fontSize: '12px', fontWeight: 700, color: '#cbd5e1' }}>7-Day Returns</span>
                 </div>
                 <span style={{ color: '#475569' }}>•</span>
                 <div style={{ display: 'flex', alignItems: 'center', gap: '6px' }}>

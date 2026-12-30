@@ -7,6 +7,8 @@ import CommercePolicy, {
 } from '@/models/CommercePolicy';
 import {
   BASE_SHIPPING_RATES,
+  calculateDeliveryFee,
+  FREE_DELIVERY_THRESHOLD_PKR,
   PUNJAB_KPK_CITIES,
   REMOTE_BALOCHISTAN_AJK_CITIES,
   SINDH_CITIES,
@@ -57,8 +59,8 @@ export interface PolicySnapshot {
 }
 
 /**
- * Legacy fallback policy mirroring the pre-Phase-1 production shipping rules
- * so live customer checkout rates NEVER silently change before owner approval.
+ * Legacy fallback policy mirrors checkout: owner-confirmed nationwide free
+ * threshold and unchanged local eligibility / regional fees.
  */
 export function buildLegacyFallbackPolicy(): PolicySnapshot {
   return {
@@ -89,7 +91,7 @@ export function buildLegacyFallbackPolicy(): PolicySnapshot {
         cities: [...SINDH_CITIES],
         cityOverrides: [],
         standardFee: BASE_SHIPPING_RATES.SINDH,
-        freeDeliveryThreshold: 8000,
+        freeDeliveryThreshold: FREE_DELIVERY_THRESHOLD_PKR,
         freeDeliveryEligible: true,
         remoteSurcharge: 0,
         codAvailable: true,
@@ -105,7 +107,7 @@ export function buildLegacyFallbackPolicy(): PolicySnapshot {
         cities: [...PUNJAB_KPK_CITIES],
         cityOverrides: [],
         standardFee: BASE_SHIPPING_RATES.PUNJAB_KPK,
-        freeDeliveryThreshold: 5000,
+        freeDeliveryThreshold: FREE_DELIVERY_THRESHOLD_PKR,
         freeDeliveryEligible: true,
         remoteSurcharge: 0,
         codAvailable: true,
@@ -121,7 +123,7 @@ export function buildLegacyFallbackPolicy(): PolicySnapshot {
         cities: [...REMOTE_BALOCHISTAN_AJK_CITIES],
         cityOverrides: [],
         standardFee: BASE_SHIPPING_RATES.REMOTE,
-        freeDeliveryThreshold: 8000,
+        freeDeliveryThreshold: FREE_DELIVERY_THRESHOLD_PKR,
         freeDeliveryEligible: true,
         remoteSurcharge: 0,
         codAvailable: true,
@@ -132,7 +134,7 @@ export function buildLegacyFallbackPolicy(): PolicySnapshot {
       },
     ],
     defaultShippingFee: BASE_SHIPPING_RATES.DEFAULT,
-    defaultFreeThreshold: 8000,
+    defaultFreeThreshold: FREE_DELIVERY_THRESHOLD_PKR,
     defaultDeliveryEstimate: '2-4 business days',
     productShippingRestrictions: [],
     promotionalShippingRules: [],
@@ -326,6 +328,10 @@ export function calculateShippingFromPolicy(
     now?: Date;
   }
 ): ResolvedShippingQuote {
+  if (source === 'legacy_fallback') {
+    const subtotal = Math.max(0, Number.isFinite(input.subtotalPkr) ? input.subtotalPkr : 0);
+    return { ...calculateDeliveryFee(input.city, subtotal), codAvailable: true, policyVersion: policy.version, policySource: source };
+  }
   const now = input.now || new Date();
   const cleanCity = (input.city || '').trim().toLowerCase();
   const cleanProvince = (input.province || '').trim().toLowerCase();

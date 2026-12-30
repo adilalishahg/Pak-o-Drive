@@ -39,7 +39,7 @@ test('no false nationwide rate/free-shipping promise at subtotal thresholds', ()
     assert.equal(Object.hasOwn(offers, 'shippingDetails'), false);
   }
   assert.equal(calculateDeliveryFee('Lahore', 5000).rate, 0);
-  assert.equal(calculateDeliveryFee('Karachi', 5000).rate, 150);
+  assert.equal(calculateDeliveryFee('Karachi', 5000).rate, 0);
   assert.equal(calculateDeliveryFee('Karachi', 8000).rate, 0);
 });
 

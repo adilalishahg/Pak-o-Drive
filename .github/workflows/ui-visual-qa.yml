@@ -39,6 +39,7 @@ jobs:
           docker pull mcr.microsoft.com/playwright:v1.66.0-noble
           node --test tests/design-system.test.mjs
           node --import tsx --test tests/free-compute-optimization.test.ts tests/shopping-relevance.test.ts
+          node --import tsx --test tests/confirmed-delivery-return-policy.test.ts tests/seo-shipping-schema.test.ts tests/storefront-trust-copy.test.ts
       - name: Start isolated disposable MongoDB
         run: |
           set -euo pipefail
@@ -83,6 +84,7 @@ jobs:
               done
               test "$ready" = 1
               node scripts/compute-optimization-qa.mjs
+              node scripts/confirmed-policy-qa.mjs
               node scripts/ui-visual-qa.mjs
               node scripts/shopping-relevance-qa.mjs
             '

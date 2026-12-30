@@ -160,8 +160,8 @@ export const BlogFooter: React.FC = () => {
                 <ShieldCheck className="w-3.5 h-3.5" />
               </div>
               <div className="min-w-0">
-                <h6 className="text-[11px] sm:text-xs font-bold text-white leading-tight truncate">7-Day Warranty</h6>
-                <p className="text-[10px] text-slate-400 mt-0.5 leading-snug truncate">Easy Replacement</p>
+                <h6 className="text-[11px] sm:text-xs font-bold text-white leading-tight truncate">7-Day Returns</h6>
+                <p className="text-[10px] text-slate-400 mt-0.5 leading-snug truncate">Eligibility applies</p>
               </div>
             </div>
 

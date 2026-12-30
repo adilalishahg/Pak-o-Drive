@@ -18,14 +18,14 @@ test('non-Cloudinary, signed and already optimized image URLs are unchanged', ()
     assert.equal(responsiveCloudinarySrcSet(url), undefined);
   }
 });
-test('shipping remains free for local buyers, with regional thresholds preserved', () => {
+test('shipping remains free for local buyers, with the approved nationwide threshold', () => {
   assert.equal(calculateDeliveryFee('Rawalpindi', 299).rate, 0);
   assert.equal(calculateDeliveryFee('Islamabad', 299).rate, 0);
   assert.equal(calculateDeliveryFee('Lahore', 4999).rate, 200);
   assert.equal(calculateDeliveryFee('Lahore', 5000).rate, 0);
-  assert.equal(calculateDeliveryFee('Karachi', 5000).rate, 150);
+  assert.equal(calculateDeliveryFee('Karachi', 5000).rate, 0);
   assert.equal(calculateDeliveryFee('Karachi', 8000).rate, 0);
-  assert.equal(calculateDeliveryFee('Quetta', 5000).rate, 175);
+  assert.equal(calculateDeliveryFee('Quetta', 5000).rate, 0);
 });
 
 test('rendered product image has responsive source candidates and fill geometry', async () => {

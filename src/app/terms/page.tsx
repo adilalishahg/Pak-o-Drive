@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { useSiteInfo } from '../../components/common/SiteInfoProvider';
 import { parseMarkdown } from '../../lib/markdown';
+import { approvedTermsConditions } from '@/lib/commerce/approvedPolicyCopy';
 
 export default function TermsConditionsPage() {
   const { info, loading } = useSiteInfo();
@@ -55,7 +56,7 @@ export default function TermsConditionsPage() {
               ) : info.termsConditions ? (
                 <div 
                   className="policy-content text-dark"
-                  dangerouslySetInnerHTML={{ __html: parseMarkdown(info.termsConditions) }}
+                  dangerouslySetInnerHTML={{ __html: parseMarkdown(approvedTermsConditions(info.termsConditions)) }}
                 />
               ) : (
                 <div className="text-center py-5">
