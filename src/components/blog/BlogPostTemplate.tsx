@@ -324,7 +324,7 @@ export function BlogPostTemplate({
                       {post.author ? post.author.slice(0, 2).toUpperCase() : 'PO'}
                     </div>
                   </div>
-                  <div className="text-center sm:text-left flex-1 pt-1">
+                  <div className="text-center sm:text-left flex-1 pt-1 sm:pt-10">
                     <div className="flex items-center justify-center sm:justify-start gap-2 flex-wrap">
                       <h4 className="font-serif font-extrabold text-lg sm:text-xl text-slate-900 tracking-tight">
                         {authorTitle}

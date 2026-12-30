@@ -58,7 +58,14 @@ try {
    assert.equal(await rail.locator('.pd-related-item').count(),1);
    assert.match(await rail.innerText(),/QA USB Charger Alternative/);
    assert.doesNotMatch(await rail.innerText(),/Wax Polish|Draft|Unavailable|Hidden|QA 3-Port Car Charger/);
-   await rail.scrollIntoViewIfNeeded(); await page.screenshot({path:resolve(output,width+'-relevant-products.png'),animations:'disabled'});
+   const card=rail.locator('.pd-related-item').first();
+   const title=card.getByText('QA USB Charger Alternative',{exact:true});
+   await title.waitFor({state:'visible'});
+   await title.scrollIntoViewIfNeeded();
+   await page.evaluate(()=>document.fonts.ready);
+   // Wait for browser paint after hydration/scroll positioning. The exact card must be visible and appropriately sized.
+   await page.waitForFunction(()=>{const node=document.querySelector('.pd-related-item'); const box=node?.getBoundingClientRect();return box&&box.width>0&&box.width<=360&&box.bottom>0&&box.top<window.innerHeight&&getComputedStyle(node).opacity==='1';});
+   await card.screenshot({path:resolve(output,width+'-relevant-products.png'),animations:'disabled'});
    response=await page.goto(base+'/auto/'+guideSlug,{waitUntil:'domcontentloaded'});
    assert.ok(response?.ok(),'Article route failed');
    const article=page.locator('article').first();
