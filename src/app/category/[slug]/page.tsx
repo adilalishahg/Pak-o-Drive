@@ -2,6 +2,7 @@ import React from 'react';
 import { notFound, permanentRedirect } from 'next/navigation';
 import type { Metadata } from 'next';
 import { OptimizedImage } from '@/components/common/OptimizedImage';
+import { categoryGuideCriteria } from '@/lib/shoppingRelevance';
 import { LOCAL_CATEGORY_CONTENT } from '@/lib/seo/localCategoryContent';
 import Link from 'next/link';
 import dbConnect from '@/lib/mongodb';
@@ -176,6 +177,7 @@ export default async function CategoryProgrammaticPage({ params, searchParams }:
         ? { price: -1, _id: -1 }
         : { isTopSelling: -1, isFeatured: -1, createdAt: -1 };
 
+  const guideCriteria = categoryGuideCriteria(catSlug, catName);
   const [totalProducts, products, siteInfo, relatedGuides] = await Promise.all([
     Product.countDocuments(query),
     Product.find(query)
@@ -184,17 +186,11 @@ export default async function CategoryProgrammaticPage({ params, searchParams }:
       .limit(PAGE_SIZE)
       .lean<IProduct[]>(),
     getCachedSiteInfo(),
-    BlogPost.find({
-      isPublished: true,
-      $or: [
-        { tags: { $regex: catName.split(' ')[0], $options: 'i' } },
-        { title: { $regex: catName.split(' ')[0], $options: 'i' } },
-      ],
-    })
+    guideCriteria ? BlogPost.find({ isPublished: true, ...guideCriteria })
       .sort({ publishedAt: -1 })
       .limit(4)
       .select('title slug hub excerpt')
-      .lean<any[]>(),
+      .lean<any[]>() : Promise.resolve([]),
   ]);
 
   if (!category && totalProducts === 0) {

@@ -60,7 +60,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
       type: 'article',
       publishedTime: post.publishedAt ? new Date(post.publishedAt).toISOString() : undefined,
       modifiedTime: post.updatedAt ? new Date(post.updatedAt).toISOString() : undefined,
-      authors: [post.author || 'Pak-o-Drive Automotive Specialist'],
+      authors: [post.author || 'Pak-o-Drive Editorial'],
       section: post.category,
       tags: post.tags,
       images: [

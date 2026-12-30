@@ -1615,6 +1615,14 @@ ins.adsbygoogle:empty {
 .pd-related-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 0 4px 8px; }
 .pd-related-hint { display: none; color: #64748b; font-size: .7rem; }
 .pd-product-page .pd-related-grid { gap: 8px; padding: 2px 2px 8px; }
+/* Keep one or two highly relevant cards at normal catalog-card width; do not stretch them across the page. */
+@media (min-width: 768px) {
+  .pd-product-page .pd-related-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}
+@media (min-width: 1024px) {
+  .pd-product-page .pd-related-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+}
+
 .pd-related-item[data-reviewed="no"] .product-card-stars { display: none !important; }
 .pd-product-page .pd-inline-product-help { color: #1d4ed8; font-size: .75rem; min-height: 36px; padding: 0; font-weight: 600; text-decoration: none; border: 0; background: transparent; margin-top: 4px; }
 @media (max-width: 767px) {
