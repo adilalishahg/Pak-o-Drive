@@ -9,6 +9,8 @@ on:
       - 'src/lib/**'
       - 'tests/design-system.test.mjs'
       - 'scripts/ui-visual-qa.mjs'
+      - 'scripts/shopping-relevance-qa.mjs'
+      - 'tests/shopping-relevance.test.ts'
       - '.github/workflows/ui-visual-qa.yml'
       - 'design.md'
       - 'AGENTS.md'
@@ -36,7 +38,7 @@ jobs:
           docker pull mongo:8.0
           docker pull mcr.microsoft.com/playwright:v1.66.0-noble
           node --test tests/design-system.test.mjs
-          node --import tsx --test tests/free-compute-optimization.test.ts
+          node --import tsx --test tests/free-compute-optimization.test.ts tests/shopping-relevance.test.ts
       - name: Start isolated disposable MongoDB
         run: |
           set -euo pipefail
@@ -82,6 +84,7 @@ jobs:
               test "$ready" = 1
               node scripts/compute-optimization-qa.mjs
               node scripts/ui-visual-qa.mjs
+              node scripts/shopping-relevance-qa.mjs
             '
       - name: Upload synthetic screenshot evidence
         if: always()

@@ -11,6 +11,7 @@ import Review from '../models/Review';
 import { buildCategoryTree, getAllDescendantSlugs } from './categoryTree';
 import { SHOP_PAGE_SIZE } from './shopNavigation';
 import { publicProductFilter, isActiveOffer } from './productVisibility';
+import { relatedProductCriteria } from './shoppingRelevance';
 import { invalidatePublicReadCaches } from './boundedPublicCache';
 
 /**
@@ -185,14 +186,16 @@ export async function getCachedVerifiedProductReviews(productId: string) {
 }
 
 const relatedProductsFetcher = unstable_cache(
-  async (cat: string, exc: string) => {
+  async (name: string, cat: string, subcat: string, exc: string) => {
     try {
+      const criteria = relatedProductCriteria(name, cat, subcat);
+      if (!criteria) return [];
       await dbConnect();
       const query: any = {
         ...publicProductFilter,
         seoNoIndex: { $ne: true },
-        stock: { $ne: 0 },
-        $or: [{ category: cat }, { subcategory: cat }],
+        stock: { $gt: 0 },
+        ...criteria,
       };
       if (mongoose.Types.ObjectId.isValid(exc)) {
         query._id = { $ne: exc };
@@ -208,12 +211,12 @@ const relatedProductsFetcher = unstable_cache(
       return [];
     }
   },
-  ['related-products-cache-v6-approved-ratings'],
+  ['related-products-cache-v7-relevant-approved-ratings'],
   { revalidate: 180, tags: ['products'] }
 );
 
-export async function getCachedRelatedProducts(category: string, excludeId: string) {
-  return relatedProductsFetcher(category || 'all', excludeId || 'none');
+export async function getCachedRelatedProducts(name: string, category: string, subcategory: string, excludeId: string) {
+  return relatedProductsFetcher(name || '', category || '', subcategory || '', excludeId || 'none');
 }
 
 export const getCachedHomeProducts = unstable_cache(

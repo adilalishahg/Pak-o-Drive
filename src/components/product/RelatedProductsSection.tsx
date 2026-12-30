@@ -3,7 +3,9 @@ import { getCachedRelatedProducts } from '@/lib/cache';
 import { ProductCard } from './ProductCard';
 
 export interface RelatedProductsSectionProps {
+  name: string;
   category: string;
+  subcategory: string;
   excludeId: string;
 }
 
@@ -22,8 +24,8 @@ export function RelatedProductsSkeleton() {
   );
 }
 
-export async function RelatedProductsSection({ category, excludeId }: RelatedProductsSectionProps) {
-  const relatedProducts = await getCachedRelatedProducts(category, excludeId);
+export async function RelatedProductsSection({ name, category, subcategory, excludeId }: RelatedProductsSectionProps) {
+  const relatedProducts = await getCachedRelatedProducts(name, category, subcategory, excludeId);
   if (!relatedProducts || relatedProducts.length === 0) return null;
 
   return (
