@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { useSiteInfo } from '../../components/common/SiteInfoProvider';
 import { parseMarkdown } from '../../lib/markdown';
+import { approvedReturnPolicy } from '@/lib/commerce/approvedPolicyCopy';
 
 export default function ReturnPolicyPage() {
   const { info, loading } = useSiteInfo();
@@ -55,7 +56,7 @@ export default function ReturnPolicyPage() {
               ) : info.returnPolicy ? (
                 <div 
                   className="policy-content text-dark"
-                  dangerouslySetInnerHTML={{ __html: parseMarkdown(info.returnPolicy) }}
+                  dangerouslySetInnerHTML={{ __html: parseMarkdown(approvedReturnPolicy(info.returnPolicy)) }}
                 />
               ) : (
                 <div className="text-center py-5">

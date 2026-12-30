@@ -4,6 +4,7 @@ import React from 'react';
 import Link from 'next/link';
 import { useSiteInfo } from '../../components/common/SiteInfoProvider';
 import { parseMarkdown } from '../../lib/markdown';
+import { approvedShippingPolicy } from '@/lib/commerce/approvedPolicyCopy';
 
 export default function ShippingPolicyPage() {
   const { info, loading } = useSiteInfo();
@@ -55,7 +56,7 @@ export default function ShippingPolicyPage() {
               ) : info.shippingPolicy ? (
                 <div 
                   className="policy-content text-dark"
-                  dangerouslySetInnerHTML={{ __html: parseMarkdown(info.shippingPolicy) }}
+                  dangerouslySetInnerHTML={{ __html: parseMarkdown(approvedShippingPolicy(info.shippingPolicy)) }}
                 />
               ) : (
                 <div className="text-center py-5">

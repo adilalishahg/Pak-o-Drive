@@ -54,6 +54,9 @@ try {
     seoTitle: 'Pakodrive QA', seoDescription: 'Synthetic isolated test, not a live shop.',
     city: 'Rawalpindi', country: 'Pakistan',
     phone: '', whatsapp: '', facebook: '', instagram: '', tiktok: '',
+    shippingPolicy: '## Shipping Policy\n\n### Shipping Charges\n- Free shipping on orders above PKR 5,000\n- Standard shipping: PKR 200 for orders below PKR 5,000\n\n### Tracking\nSynthetic tracking copy',
+    returnPolicy: '## Return Policy\n\nWe offer a hassle-free **30-day return policy**.\n\n- Product not as described\n\n1. Contact us via WhatsApp or email within 30 days\n2. Share your order ID and reason for return',
+    termsConditions: '## Terms & Conditions\n\n### Returns\n- 30-day return policy on all products\n- Items must be in original condition and packaging',
   });
   assert.equal(await collection.countDocuments({ status: 'published' }), total);
   assert.equal(await db.collection('orders').countDocuments(), 0);

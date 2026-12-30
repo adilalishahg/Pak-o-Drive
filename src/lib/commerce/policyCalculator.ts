@@ -11,6 +11,7 @@ import type {
   IShippingZoneConfig,
 } from '@/models/CommercePolicy';
 import { calculatePercentDiscountMinor, fromMinorUnits, toMinorUnits } from './money';
+import { calculateDeliveryFee } from '../shippingRates';
 
 export interface ResolvedShippingQuote {
   zone: string;
@@ -65,6 +66,10 @@ export function calculateShippingFromPolicy(
     now?: Date;
   }
 ): ResolvedShippingQuote {
+  if (source === 'legacy_fallback') {
+    const subtotal = Math.max(0, Number.isFinite(input.subtotalPkr) ? input.subtotalPkr : 0);
+    return { ...calculateDeliveryFee(input.city, subtotal), codAvailable: true, policyVersion: policy.version, policySource: source };
+  }
   const now = input.now || new Date();
   const cleanCity = (input.city || '').trim().toLowerCase();
   const cleanProvince = (input.province || '').trim().toLowerCase();

@@ -3,11 +3,12 @@ import test from 'node:test';
 import { readFileSync } from 'node:fs';
 import { DEFAULT_STORE_ANNOUNCEMENT, storefrontAnnouncement } from '../src/lib/storefrontTrustCopy.ts';
 
-test('legacy announcement gets neutral policy copy; custom offers stay unchanged', () => {
+test('legacy announcement gets approved policy copy; custom offers stay unchanged', () => {
   assert.equal(storefrontAnnouncement('🎉 Free Shipping on orders above PKR 5,000 | 📦 30-Day Easy Returns | Shop Now →'),
-    '🎉 Free Delivery in Rawalpindi & Islamabad | 📦 View return policy | Shop Now →');
+    '🎉 Free nationwide delivery on Rs. 5,000+ | 📦 7-Day Returns: Eligibility Applies | Shop Now →');
   assert.equal(storefrontAnnouncement('Weekend deal | Shop now'), 'Weekend deal | Shop now');
-  assert.doesNotMatch(DEFAULT_STORE_ANNOUNCEMENT, /30-Day|5,000/);
+  assert.doesNotMatch(DEFAULT_STORE_ANNOUNCEMENT, /30-Day/);
+  assert.match(DEFAULT_STORE_ANNOUNCEMENT, /5,000/);
 });
 test('homepage and new welcome emails do not promise unverified returns, card or package inspection', () => {
   const homepage = readFileSync('src/components/home/HomeModernLayout.tsx','utf8');

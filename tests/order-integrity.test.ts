@@ -13,8 +13,8 @@ test('shipping keeps real rates and rejects substring city matches',()=>{
  for(const city of ['ra','is','lah','Islamabad fake']) assert.equal(calculateDeliveryFee(city,100).rate,250);
  assert.equal(calculateDeliveryFee('Lahore',4999).rate,200);
  assert.equal(calculateDeliveryFee('Lahore',5000).rate,0);
- assert.equal(calculateDeliveryFee('Karachi',5000).rate,150);
- assert.equal(calculateDeliveryFee('Quetta',5000).rate,175);
+ assert.equal(calculateDeliveryFee('Karachi',5000).rate,0);
+ assert.equal(calculateDeliveryFee('Quetta',5000).rate,0);
  assert.equal(calculateDeliveryFee('Quetta',8000).rate,0);
 });
 test('courier without working provider never fabricates a consignment',async()=>{

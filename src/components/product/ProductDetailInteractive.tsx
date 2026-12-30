@@ -209,8 +209,8 @@ export const ProductDetailInteractive: React.FC<ProductDetailInteractiveProps> =
               <span className="flex items-center gap-1.5"><Headphones className="w-4 h-4 text-orange-600 shrink-0" /> WhatsApp support</span>
             </div>
             <div className="flex flex-wrap gap-x-3 gap-y-1 mt-2 text-xs">
-              <Link href="/shipping-policy" className="text-blue-700 underline">Shipping details</Link>
-              <Link href="/return-policy" className="text-blue-700 underline">Return policy</Link>
+              <Link href="/shipping-policy" className="text-blue-700 underline">Shipping details (free nationwide Rs. 5,000+)</Link>
+              <Link href="/return-policy" className="text-blue-700 underline">7-day return policy</Link>
             </div>
           </div>
         </div>

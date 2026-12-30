@@ -818,7 +818,7 @@ export default function CheckoutPage() {
                   display: 'flex', flexWrap: 'wrap', gap: '12px', justifyContent: 'space-around', marginTop: '16px',
                   paddingTop: '12px', borderTop: '1px solid #f1f5f9', fontSize: '0.7rem', color: '#64748b',
                 }}>
-                  <Link href="/return-policy">Return policy</Link>
+                  <Link href="/return-policy">7-day return policy</Link>
                   <Link href="/shipping-policy">Shipping policy</Link>
                   <Link href="/privacy-policy">Privacy policy</Link>
                 </div>
