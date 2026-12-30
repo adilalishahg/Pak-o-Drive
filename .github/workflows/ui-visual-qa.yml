@@ -81,8 +81,8 @@ jobs:
                 sleep 2
               done
               test "$ready" = 1
-              node scripts/confirmed-policy-qa.mjs
               node scripts/compute-optimization-qa.mjs
+              node scripts/confirmed-policy-qa.mjs
               node scripts/ui-visual-qa.mjs
             '
       - name: Upload synthetic screenshot evidence
